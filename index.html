@@ -11,8 +11,19 @@
       --primary-light: #f0f9ff;
       --bg: #f8fafc;
       --surface: #ffffff;
+      --surface-subtle: #f8fafc;
+      --surface-muted: #f1f5f9;
+      --surface-muted-hover: #e2e8f0;
+      --input-bg: #ffffff;
+      --header-bg: #0f172a;
+      --header-border: transparent;
       --border: #e2e8f0;
+      --border-subtle: #f1f5f9;
+      --border-input: #cbd5e1;
       --text-main: #0f172a;
+      --text-strong: #1e293b;
+      --text-body: #334155;
+      --text-secondary: #475569;
       --text-muted: #64748b;
       --green: #16a34a;
       --green-bg: #dcfce7;
@@ -22,23 +33,102 @@
       --purple-bg: #f3e8ff;
       --red: #dc2626;
       --red-bg: #fee2e2;
+      --red-border: #fecaca;
+      --badge-fresh-bg: #dcfce7;
+      --badge-fresh-text: #15803d;
+      --badge-fresh-border: #86efac;
+      --badge-modalidad-bg: #e0f2fe;
+      --badge-modalidad-text: #0369a1;
+      --pinned-bg: #e0f2fe;
+      --pinned-border: #38bdf8;
+      --pinned-text: #0369a1;
+      --preset-pinned-bg: #f0f9ff;
+      --preset-pinned-border: #7dd3fc;
+      --card-hover-border: #93c5fd;
+      --crm-bg: #fffbeb;
+      --crm-border: #fde68a;
+      --crm-label: #92400e;
+      --crm-input-border: #fcd34d;
+      --save-hover-bg: #fef3c7;
+      --save-hover-border: #f59e0b;
+      --save-hover-text: #b45309;
+      --error-bg: #fef2f2;
+      --error-border: #fecaca;
+      --error-text: #991b1b;
       --radius: 10px;
       --shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
       --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.07), 0 2px 4px -2px rgba(0, 0, 0, 0.05);
       --shadow-hover: 0 10px 15px -3px rgba(0, 0, 0, 0.08), 0 4px 6px -4px rgba(0, 0, 0, 0.04);
     }
 
+    [data-theme="dark"] {
+      color-scheme: dark;
+      --primary: #0ea5e9;
+      --primary-hover: #0284c7;
+      --primary-light: rgba(14, 165, 233, 0.16);
+      --bg: #0b1120;
+      --surface: #1e293b;
+      --surface-subtle: #0f172a;
+      --surface-muted: #334155;
+      --surface-muted-hover: #475569;
+      --input-bg: #0f172a;
+      --header-bg: #020617;
+      --header-border: #1e293b;
+      --border: #334155;
+      --border-subtle: #334155;
+      --border-input: #475569;
+      --text-main: #f1f5f9;
+      --text-strong: #f8fafc;
+      --text-body: #e2e8f0;
+      --text-secondary: #cbd5e1;
+      --text-muted: #94a3b8;
+      --green: #4ade80;
+      --green-bg: rgba(34, 197, 94, 0.16);
+      --amber: #fbbf24;
+      --amber-bg: rgba(245, 158, 11, 0.18);
+      --purple: #c4b5fd;
+      --purple-bg: rgba(139, 92, 246, 0.2);
+      --red: #f87171;
+      --red-bg: rgba(239, 68, 68, 0.18);
+      --red-border: rgba(248, 113, 113, 0.4);
+      --badge-fresh-bg: rgba(34, 197, 94, 0.18);
+      --badge-fresh-text: #4ade80;
+      --badge-fresh-border: rgba(74, 222, 128, 0.35);
+      --badge-modalidad-bg: rgba(56, 189, 248, 0.18);
+      --badge-modalidad-text: #7dd3fc;
+      --pinned-bg: rgba(56, 189, 248, 0.2);
+      --pinned-border: #38bdf8;
+      --pinned-text: #7dd3fc;
+      --preset-pinned-bg: rgba(14, 165, 233, 0.14);
+      --preset-pinned-border: #0284c7;
+      --card-hover-border: #38bdf8;
+      --crm-bg: rgba(245, 158, 11, 0.12);
+      --crm-border: rgba(251, 191, 36, 0.35);
+      --crm-label: #fcd34d;
+      --crm-input-border: rgba(251, 191, 36, 0.45);
+      --save-hover-bg: rgba(245, 158, 11, 0.2);
+      --save-hover-border: #f59e0b;
+      --save-hover-text: #fbbf24;
+      --error-bg: rgba(239, 68, 68, 0.14);
+      --error-border: rgba(248, 113, 113, 0.4);
+      --error-text: #fca5a5;
+      --shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.3);
+      --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.35), 0 2px 4px -2px rgba(0, 0, 0, 0.25);
+      --shadow-hover: 0 10px 15px -3px rgba(0, 0, 0, 0.45), 0 4px 6px -4px rgba(0, 0, 0, 0.3);
+    }
+
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
-    body { background-color: var(--bg); color: var(--text-main); padding-bottom: 70px; line-height: 1.5; }
+    body { background-color: var(--bg); color: var(--text-main); padding-bottom: 70px; line-height: 1.5; transition: background-color 0.2s ease, color 0.2s ease; }
 
     /* Barra Superior */
     header {
-      background: #0f172a;
+      background: var(--header-bg);
       color: white;
       padding: 14px 24px;
       position: sticky;
       top: 0;
       z-index: 50;
+      border-bottom: 1px solid var(--header-border);
       box-shadow: 0 2px 10px rgba(0,0,0,0.18);
     }
     .header-inner {
@@ -136,9 +226,9 @@
       gap: 8px;
       margin-bottom: 14px;
       padding-bottom: 10px;
-      border-bottom: 1px solid #f1f5f9;
+      border-bottom: 1px solid var(--border-subtle);
     }
-    .filter-card-title { font-size: 1rem; font-weight: 700; color: #1e293b; }
+    .filter-card-title { font-size: 1rem; font-weight: 700; color: var(--text-strong); }
 
     /* Perfiles Rápidos en Explorador */
     .presets-bar {
@@ -150,9 +240,9 @@
     }
     .presets-label { font-size: 0.75rem; font-weight: 700; color: var(--text-muted); text-transform: uppercase; }
     .preset-chip {
-      background: #f1f5f9;
-      border: 1px solid #cbd5e1;
-      color: #334155;
+      background: var(--surface-muted);
+      border: 1px solid var(--border-input);
+      color: var(--text-body);
       padding: 5px 12px;
       border-radius: 20px;
       font-size: 0.78rem;
@@ -164,11 +254,11 @@
       transition: all 0.15s;
     }
     .preset-chip:hover { background: var(--primary-light); border-color: var(--primary); color: var(--primary-hover); }
-    .preset-chip.is-pinned { background: #e0f2fe; border-color: #38bdf8; color: #0369a1; }
+    .preset-chip.is-pinned { background: var(--pinned-bg); border-color: var(--pinned-border); color: var(--pinned-text); }
     .preset-chip-edit {
       background: transparent;
-      border: 1px dashed #94a3b8;
-      color: #64748b;
+      border: 1px dashed var(--text-muted);
+      color: var(--text-muted);
       padding: 4px 10px;
       border-radius: 20px;
       font-size: 0.75rem;
@@ -182,8 +272,10 @@
       flex: 1;
       padding: 11px 16px;
       font-size: 0.95rem;
-      border: 2px solid #cbd5e1;
+      border: 2px solid var(--border-input);
       border-radius: 8px;
+      background: var(--input-bg);
+      color: var(--text-main);
       outline: none;
       transition: border-color 0.2s;
     }
@@ -199,7 +291,7 @@
       display: block;
       font-size: 0.73rem;
       font-weight: 700;
-      color: #475569;
+      color: var(--text-secondary);
       text-transform: uppercase;
       margin-bottom: 4px;
     }
@@ -210,7 +302,8 @@
       border-radius: 6px;
       font-size: 0.87rem;
       outline: none;
-      background: #fff;
+      background: var(--input-bg);
+      color: var(--text-main);
       transition: border 0.2s, box-shadow 0.2s;
     }
     .field input:focus, .field select:focus {
@@ -225,7 +318,7 @@
       flex-wrap: wrap;
       gap: 10px;
       padding-top: 14px;
-      border-top: 1px solid #f1f5f9;
+      border-top: 1px solid var(--border-subtle);
     }
     .btn {
       padding: 9px 18px;
@@ -241,10 +334,10 @@
     }
     .btn-main { background: var(--primary); color: white; }
     .btn-main:hover { background: var(--primary-hover); }
-    .btn-sec { background: #f1f5f9; color: #334155; border: 1px solid var(--border); }
-    .btn-sec:hover { background: #e2e8f0; }
-    .btn-danger { background: var(--red-bg); color: var(--red); border: 1px solid #fecaca; padding: 6px 11px; font-size: 0.8rem; }
-    .btn-danger:hover { background: #fecaca; }
+    .btn-sec { background: var(--surface-muted); color: var(--text-body); border: 1px solid var(--border); }
+    .btn-sec:hover { background: var(--surface-muted-hover); }
+    .btn-danger { background: var(--red-bg); color: var(--red); border: 1px solid var(--red-border); padding: 6px 11px; font-size: 0.8rem; }
+    .btn-danger:hover { opacity: 0.9; }
 
     /* Tarjetas de Contratos */
     .contracts-list { display: flex; flex-direction: column; gap: 15px; }
@@ -262,7 +355,7 @@
     .contract-card:hover {
       transform: translateY(-2px);
       box-shadow: var(--shadow-hover);
-      border-color: #93c5fd;
+      border-color: var(--card-hover-border);
     }
     .contract-card.is-saved { border-left: 4px solid #f59e0b; }
 
@@ -282,17 +375,17 @@
       text-transform: uppercase;
       letter-spacing: 0.3px;
     }
-    .badge-fresh { background: #dcfce7; color: #15803d; border: 1px solid #86efac; }
-    .badge-modalidad { background: #e0f2fe; color: #0369a1; }
-    .badge-tipo { background: #f1f5f9; color: #475569; }
+    .badge-fresh { background: var(--badge-fresh-bg); color: var(--badge-fresh-text); border: 1px solid var(--badge-fresh-border); }
+    .badge-modalidad { background: var(--badge-modalidad-bg); color: var(--badge-modalidad-text); }
+    .badge-tipo { background: var(--surface-muted); color: var(--text-secondary); }
     .badge-unspsc { background: var(--purple-bg); color: var(--purple); }
     .badge-fase { background: var(--amber-bg); color: var(--amber); }
 
-    .card-ref { font-family: ui-monospace, SFMono-Regular, monospace; font-size: 0.8rem; color: #64748b; font-weight: 600; }
-    .card-title { font-size: 1.1rem; font-weight: 700; color: #0f172a; line-height: 1.4; }
+    .card-ref { font-family: ui-monospace, SFMono-Regular, monospace; font-size: 0.8rem; color: var(--text-muted); font-weight: 600; }
+    .card-title { font-size: 1.1rem; font-weight: 700; color: var(--text-main); line-height: 1.4; }
     .card-desc {
       font-size: 0.88rem;
-      color: #475569;
+      color: var(--text-secondary);
       display: -webkit-box;
       -webkit-line-clamp: 3;
       -webkit-box-orient: vertical;
@@ -303,19 +396,19 @@
     .meta-grid {
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(205px, 1fr));
-      background: #f8fafc;
+      background: var(--surface-subtle);
       padding: 12px 16px;
       border-radius: 8px;
       gap: 10px;
       font-size: 0.84rem;
-      border: 1px solid #f1f5f9;
+      border: 1px solid var(--border-subtle);
     }
     .meta-grid strong { display: block; font-size: 0.69rem; color: var(--text-muted); text-transform: uppercase; }
 
     /* Caja de Seguimiento CRM */
     .crm-box {
-      background: #fffbeb;
-      border: 1px solid #fde68a;
+      background: var(--crm-bg);
+      border: 1px solid var(--crm-border);
       border-radius: 8px;
       padding: 12px 14px;
       display: grid;
@@ -324,14 +417,15 @@
       align-items: center;
     }
     @media (max-width: 680px) { .crm-box { grid-template-columns: 1fr; } }
-    .crm-box label { display: block; font-size: 0.68rem; font-weight: 700; color: #92400e; text-transform: uppercase; margin-bottom: 3px; }
+    .crm-box label { display: block; font-size: 0.68rem; font-weight: 700; color: var(--crm-label); text-transform: uppercase; margin-bottom: 3px; }
     .crm-box select, .crm-box input {
       width: 100%;
       padding: 7px 10px;
-      border: 1px solid #fcd34d;
+      border: 1px solid var(--crm-input-border);
       border-radius: 6px;
       font-size: 0.84rem;
-      background: #fff;
+      background: var(--input-bg);
+      color: var(--text-main);
       outline: none;
     }
 
@@ -342,7 +436,7 @@
       flex-wrap: wrap;
       gap: 12px;
       padding-top: 12px;
-      border-top: 1px solid #f1f5f9;
+      border-top: 1px solid var(--border-subtle);
     }
     .price-tag strong { display: block; font-size: 0.7rem; color: var(--text-muted); text-transform: uppercase; }
     .price-val { font-size: 1.28rem; font-weight: 800; color: var(--green); }
@@ -363,28 +457,28 @@
     }
     .btn-direct:hover { background: var(--primary-hover); }
     .btn-save {
-      background: #fff;
+      background: var(--surface);
       border: 1px solid var(--border);
-      color: #475569;
+      color: var(--text-secondary);
       padding: 8px 12px;
       font-size: 0.82rem;
       font-weight: 600;
       border-radius: 6px;
       cursor: pointer;
     }
-    .btn-save:hover { background: #fef3c7; border-color: #f59e0b; color: #b45309; }
-    .btn-save.saved { background: #fef3c7; border-color: #f59e0b; color: #b45309; }
+    .btn-save:hover { background: var(--save-hover-bg); border-color: var(--save-hover-border); color: var(--save-hover-text); }
+    .btn-save.saved { background: var(--save-hover-bg); border-color: var(--save-hover-border); color: var(--save-hover-text); }
     .btn-copy {
-      background: #f1f5f9;
+      background: var(--surface-muted);
       border: 1px solid var(--border);
-      color: #334155;
+      color: var(--text-body);
       padding: 8px 11px;
       font-size: 0.82rem;
       font-weight: 600;
       border-radius: 6px;
       cursor: pointer;
     }
-    .btn-copy:hover { background: #e2e8f0; }
+    .btn-copy:hover { background: var(--surface-muted-hover); }
 
     /* Paginación */
     .pagination-bar {
@@ -394,14 +488,14 @@
       gap: 12px;
       margin-top: 22px;
     }
-    .page-indicator { font-size: 0.88rem; font-weight: 600; color: #475569; }
+    .page-indicator { font-size: 0.88rem; font-weight: 600; color: var(--text-secondary); }
 
     /* Pestaña de Configuración de Búsquedas Rápidas */
     .preset-item-card {
       border: 1px solid var(--border);
       border-radius: 8px;
       padding: 14px 16px;
-      background: #f8fafc;
+      background: var(--surface-subtle);
       display: flex;
       justify-content: space-between;
       align-items: center;
@@ -410,11 +504,11 @@
       margin-bottom: 10px;
     }
     .preset-item-card.pinned {
-      background: #f0f9ff;
-      border-color: #7dd3fc;
+      background: var(--preset-pinned-bg);
+      border-color: var(--preset-pinned-border);
     }
-    .preset-item-title { font-weight: 700; font-size: 0.95rem; color: #0f172a; display: flex; align-items: center; gap: 8px; }
-    .preset-item-meta { font-size: 0.8rem; color: #64748b; margin-top: 3px; }
+    .preset-item-title { font-weight: 700; font-size: 0.95rem; color: var(--text-main); display: flex; align-items: center; gap: 8px; }
+    .preset-item-meta { font-size: 0.8rem; color: var(--text-muted); margin-top: 3px; }
     .checkbox-row {
       display: flex;
       align-items: center;
@@ -422,7 +516,7 @@
       margin-top: 6px;
       font-size: 0.86rem;
       font-weight: 600;
-      color: #1e293b;
+      color: var(--text-strong);
       cursor: pointer;
     }
     .checkbox-row input { width: 16px; height: 16px; cursor: pointer; }
@@ -456,6 +550,9 @@
         </button>
         <button class="nav-tab" id="tabPresets" onclick="cambiarVista('presets')">
           ⚙️ Búsquedas Rápidas
+        </button>
+        <button class="nav-tab" id="btnThemeToggle" type="button" onclick="toggleTema()" aria-label="Cambiar entre modo oscuro y claro" title="Cambiar modo oscuro / claro">
+          🌙 Modo Oscuro
         </button>
         <a href="https://community.secop.gov.co/Public/Tendering/ContractNoticeManagement/Index" target="_blank" rel="noreferrer" class="btn-secop-direct">
           SECOP II Web ↗
@@ -827,6 +924,7 @@
 
     const STORAGE_SAVED_KEY = 'secop_radar_saved_v1';
     const STORAGE_PRESETS_KEY = 'secop_radar_presets_v1';
+    const STORAGE_THEME_KEY = 'secop_radar_theme_v1';
 
     const DEFAULT_PRESETS = [
       { id: 'p1', nombre: 'Huila: Ingeniería y Consultoría', depto: 'Huila', ciudad: '', query: '', unspsc: '8110', modalidad: 'SOLO_OFERTABLES', tipo: '', fecha: '30', fija: false },
@@ -846,7 +944,27 @@
     let vistaActual = 'explorador';
     let paginaActual = 0;
 
+    function aplicarTema(tema) {
+      const esOscuro = tema === 'dark';
+      document.documentElement.setAttribute('data-theme', esOscuro ? 'dark' : 'light');
+      const btnTheme = document.getElementById('btnThemeToggle');
+      if (btnTheme) {
+        btnTheme.textContent = esOscuro ? '☀️ Modo Claro' : '🌙 Modo Oscuro';
+        btnTheme.setAttribute('aria-pressed', String(esOscuro));
+      }
+    }
+
+    function toggleTema() {
+      const actual = document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light';
+      const siguiente = actual === 'dark' ? 'light' : 'dark';
+      localStorage.setItem(STORAGE_THEME_KEY, siguiente);
+      aplicarTema(siguiente);
+    }
+
+    aplicarTema(localStorage.getItem(STORAGE_THEME_KEY) === 'dark' ? 'dark' : 'light');
+
     window.addEventListener('DOMContentLoaded', () => {
+      aplicarTema(localStorage.getItem(STORAGE_THEME_KEY) === 'dark' ? 'dark' : 'light');
       actualizarContadorGuardados();
       renderizarBarraPresets();
       renderizarListaConfigPresets();
@@ -1034,7 +1152,7 @@
     function renderizarListaConfigPresets() {
       const cont = document.getElementById('listaPresetsGuardados');
       if (presetsList.length === 0) {
-        cont.innerHTML = `<p style="color:#64748b; font-size:0.9rem;">No tienes búsquedas rápidas configuradas.</p>`;
+        cont.innerHTML = `<p style="color:var(--text-muted); font-size:0.9rem;">No tienes búsquedas rápidas configuradas.</p>`;
         return;
       }
 
@@ -1370,7 +1488,7 @@
         const esTimeout = err.name === 'AbortError';
         document.getElementById('barraPaginacion').style.display = 'none';
         contenedor.innerHTML = `
-          <div style="background:#fef2f2; border:1px solid #fecaca; color:#991b1b; padding:20px; border-radius:8px;">
+          <div style="background:var(--error-bg); border:1px solid var(--error-border); color:var(--error-text); padding:20px; border-radius:8px;">
             <strong>${esTimeout ? 'Tiempo de espera agotado:' : 'Aviso:'}</strong> 
             ${esTimeout ? 'La consulta tardó más de 9 segundos. Reduce la ventana de fecha o selecciona un Departamento.' : escapeHtml(err.message)}
           </div>
@@ -1386,9 +1504,9 @@
 
       if (!lista || lista.length === 0) {
         contenedor.innerHTML = `
-          <div style="background:#fff; border:1px dashed #cbd5e1; padding:36px; text-align:center; border-radius:10px;">
-            <h3 style="color:#334155; margin-bottom:6px;">Sin registros para mostrar</h3>
-            <p style="color:#64748b; font-size:0.9rem;">
+          <div style="background:var(--surface); border:1px dashed var(--border-input); padding:36px; text-align:center; border-radius:10px;">
+            <h3 style="color:var(--text-body); margin-bottom:6px;">Sin registros para mostrar</h3>
+            <p style="color:var(--text-muted); font-size:0.9rem;">
               ${vistaActual === 'explorador'
                 ? 'Amplía la ventana de fecha o limpia alguno de los filtros.'
                 : 'Usa el botón "☆ Guardar" en cualquier proceso del Explorador para hacerle seguimiento aquí.'}
