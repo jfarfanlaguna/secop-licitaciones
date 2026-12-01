@@ -1,0 +1,33 @@
+name: Gemini Dispatch
+
+on:
+  issue_comment:
+    types: [created]
+  issues:
+    types: [opened, edited]
+  pull_request_review_comment:
+    types: [created]
+
+jobs:
+  dispatch:
+    if: |
+      contains(github.event.comment.body, '@gemini-cli') ||
+      contains(github.event.issue.body, '@gemini-cli')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      issues: write
+      pull-requests: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Run Gemini CLI
+        uses: google-github-actions/run-gemini-cli@v0
+        with:
+          gemini_api_key: ${{ secrets.GEMINI_API_KEY }}
+          prompt: |
+            Atiende la solicitud del usuario en este Issue o comentario de GitHub.
+            Lee primero el archivo GEMINI.md si existe para respetar las reglas del proyecto.
+            Si el usuario solicita cambios en el código (como index.html), realiza las modificaciones directamente en los archivos, crea una nueva rama, haz commit de los cambios y abre un Pull Request explicando lo realizado.
+            Si es una pregunta, responde directamente en el hilo.
