@@ -23,13 +23,29 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Configure Git
+        run: |
+          git config user.name "gemini-cli[bot]"
+          git config user.email "gemini-cli[bot]@users.noreply.github.com"
 
       - name: Run Gemini CLI
         uses: google-github-actions/run-gemini-cli@v0
+        env:
+          GEMINI_CLI_TRUST_WORKSPACE: "true"
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
           gemini_api_key: ${{ secrets.GEMINI_API_KEY }}
+          args: "--skip-trust"
           prompt: |
-            Atiende la solicitud del usuario en este Issue o comentario de GitHub.
-            Lee primero el archivo GEMINI.md si existe para respetar las reglas del proyecto.
-            Si el usuario solicita cambios en el código (como index.html), realiza las modificaciones directamente en los archivos, crea una nueva rama, haz commit de los cambios y abre un Pull Request explicando lo realizado.
-            Si es una pregunta, responde directamente en el hilo.
+            Atiende la solicitud del usuario en este Issue o comentario de GitHub:
+            Título: ${{ github.event.issue.title }}
+            Contenido: ${{ github.event.comment.body || github.event.issue.body }}
+
+            Instrucciones:
+            1. Lee primero el archivo GEMINI.md si existe para respetar las reglas del proyecto.
+            2. Si el usuario solicita cambios en el código (como index.html), realiza las modificaciones directamente en los archivos.
+            3. Crea una nueva rama (ej. git checkout -b feat/mejora-gemini), haz commit de los cambios, haz push de la rama y abre un Pull Request usando el comando `gh pr create --fill` explicando lo realizado.
+            4. Si es solo una pregunta, responde en el Issue usando `gh issue comment ${{ github.event.issue.number }} --body "..."`.
