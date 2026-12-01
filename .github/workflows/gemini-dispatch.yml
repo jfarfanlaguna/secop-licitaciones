@@ -24,24 +24,30 @@ jobs:
         with:
           fetch-depth: 0
 
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
       - name: Configure Git
         run: |
           git config user.name "gemini-cli[bot]"
           git config user.email "gemini-cli[bot]@users.noreply.github.com"
 
-      - name: Run Gemini CLI
-        uses: google-github-actions/run-gemini-cli@v0
+      - name: Install and Run Gemini CLI
         env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_CLI_TRUST_WORKSPACE: "true"
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        with:
-          gemini_api_key: ${{ secrets.GEMINI_API_KEY }}
-          prompt: |
-            Atiende la solicitud del usuario en este Issue o comentario de GitHub:
-            Título: ${{ github.event.issue.title }}
-            Contenido: ${{ github.event.comment.body || github.event.issue.body }}
+        run: |
+          npm install -g @google/gemini-cli
+          gemini --skip-trust --yolo -p "Atiende la solicitud del usuario en este Issue o comentario de GitHub:
+          Título: ${{ github.event.issue.title }}
+          Contenido: ${{ github.event.comment.body || github.event.issue.body }}
 
-            Instrucciones:
-            1. Lee primero el archivo GEMINI.md si existe para respetar las reglas del proyecto.
-            2. Si el usuario solicita cambios en el código (como index.html), realiza las modificaciones directamente en los archivos.
-            3. Crea una nueva rama (ej. git checkout -b feat/mejora-gemini), haz commit de los cambios, haz push de la rama y abre un Pull Request usando el comando `gh pr create --fill` explicando lo realizado.
-            4. Si es solo una pregunta, responde en el Issue usando `gh issue comment ${{ github.event.issue.number }} --body "..."`.
+          Instrucciones obligatorias:
+          1. Lee primero el archivo GEMINI.md si existe para respetar todas las reglas del proyecto.
+          2. Si el usuario solicita cambios en el código (como index.html), realiza las modificaciones directamente en los archivos.
+          3. Crea una rama nueva (ejemplo: git checkout -b feat/mejora-gemini-$(date +%s)), haz git add ., git commit y git push origin HEAD.
+          4. Abre un Pull Request hacia main usando el comando: gh pr create --fill --base main
+          5. Si es solo una pregunta o confirmación, responde en el Issue usando: gh issue comment ${{ github.event.issue.number }} --body 'Tu respuesta aquí'"
