@@ -20,6 +20,8 @@
       --amber-bg: #fef3c7;
       --purple: #7c3aed;
       --purple-bg: #f3e8ff;
+      --red: #dc2626;
+      --red-bg: #fee2e2;
       --radius: 10px;
       --shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
       --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.07), 0 2px 4px -2px rgba(0, 0, 0, 0.05);
@@ -117,8 +119,8 @@
     .metric-val { font-size: 1.35rem; font-weight: 800; color: var(--text-main); }
     .metric-sub { font-size: 0.75rem; color: var(--text-muted); }
 
-    /* Panel de Filtros */
-    .filter-card {
+    /* Paneles */
+    .filter-card, .config-card {
       background: var(--surface);
       border: 1px solid var(--border);
       border-radius: var(--radius);
@@ -138,7 +140,7 @@
     }
     .filter-card-title { font-size: 1rem; font-weight: 700; color: #1e293b; }
 
-    /* Perfiles Rápidos */
+    /* Perfiles Rápidos en Explorador */
     .presets-bar {
       display: flex;
       align-items: center;
@@ -151,14 +153,29 @@
       background: #f1f5f9;
       border: 1px solid #cbd5e1;
       color: #334155;
-      padding: 5px 11px;
+      padding: 5px 12px;
       border-radius: 20px;
       font-size: 0.78rem;
       font-weight: 600;
       cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
       transition: all 0.15s;
     }
     .preset-chip:hover { background: var(--primary-light); border-color: var(--primary); color: var(--primary-hover); }
+    .preset-chip.is-pinned { background: #e0f2fe; border-color: #38bdf8; color: #0369a1; }
+    .preset-chip-edit {
+      background: transparent;
+      border: 1px dashed #94a3b8;
+      color: #64748b;
+      padding: 4px 10px;
+      border-radius: 20px;
+      font-size: 0.75rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .preset-chip-edit:hover { border-color: var(--primary); color: var(--primary); }
 
     .quick-search { display: flex; gap: 10px; margin-bottom: 16px; }
     .quick-search input {
@@ -200,7 +217,6 @@
       border-color: var(--primary);
       box-shadow: 0 0 0 3px rgba(2, 132, 199, 0.12);
     }
-    .field-hint { font-size: 0.69rem; color: var(--text-muted); margin-top: 3px; }
 
     .actions-row {
       display: flex;
@@ -227,8 +243,8 @@
     .btn-main:hover { background: var(--primary-hover); }
     .btn-sec { background: #f1f5f9; color: #334155; border: 1px solid var(--border); }
     .btn-sec:hover { background: #e2e8f0; }
-
-    #lblStatus { font-size: 0.92rem; font-weight: 600; color: #334155; margin-bottom: 14px; }
+    .btn-danger { background: var(--red-bg); color: var(--red); border: 1px solid #fecaca; padding: 6px 11px; font-size: 0.8rem; }
+    .btn-danger:hover { background: #fecaca; }
 
     /* Tarjetas de Contratos */
     .contracts-list { display: flex; flex-direction: column; gap: 15px; }
@@ -296,7 +312,7 @@
     }
     .meta-grid strong { display: block; font-size: 0.69rem; color: var(--text-muted); text-transform: uppercase; }
 
-    /* Caja de Seguimiento CRM (Visible cuando el proceso está guardado) */
+    /* Caja de Seguimiento CRM */
     .crm-box {
       background: #fffbeb;
       border: 1px solid #fde68a;
@@ -370,6 +386,47 @@
     }
     .btn-copy:hover { background: #e2e8f0; }
 
+    /* Paginación */
+    .pagination-bar {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      gap: 12px;
+      margin-top: 22px;
+    }
+    .page-indicator { font-size: 0.88rem; font-weight: 600; color: #475569; }
+
+    /* Pestaña de Configuración de Búsquedas Rápidas */
+    .preset-item-card {
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 14px 16px;
+      background: #f8fafc;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 10px;
+    }
+    .preset-item-card.pinned {
+      background: #f0f9ff;
+      border-color: #7dd3fc;
+    }
+    .preset-item-title { font-weight: 700; font-size: 0.95rem; color: #0f172a; display: flex; align-items: center; gap: 8px; }
+    .preset-item-meta { font-size: 0.8rem; color: #64748b; margin-top: 3px; }
+    .checkbox-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-top: 6px;
+      font-size: 0.86rem;
+      font-weight: 600;
+      color: #1e293b;
+      cursor: pointer;
+    }
+    .checkbox-row input { width: 16px; height: 16px; cursor: pointer; }
+
     .loader {
       display: inline-block;
       width: 15px;
@@ -397,6 +454,9 @@
         <button class="nav-tab" id="tabSeguimiento" onclick="cambiarVista('seguimiento')">
           ⭐ Mis Procesos (<span id="savedCounter">0</span>)
         </button>
+        <button class="nav-tab" id="tabPresets" onclick="cambiarVista('presets')">
+          ⚙️ Búsquedas Rápidas
+        </button>
         <a href="https://community.secop.gov.co/Public/Tendering/ContractNoticeManagement/Index" target="_blank" rel="noreferrer" class="btn-secop-direct">
           SECOP II Web ↗
         </a>
@@ -407,11 +467,11 @@
   <div class="container">
 
     <!-- Métricas -->
-    <div class="metrics-bar">
+    <div class="metrics-bar" id="barraMetricas">
       <div class="metric-card">
         <div class="metric-label" id="lblMetricCount">Procesos Ofertables</div>
         <div class="metric-val" id="metricCount">0</div>
-        <div class="metric-sub" id="subMetricCount">Licitaciones disponibles en pantalla</div>
+        <div class="metric-sub" id="subMetricCount">Licitaciones en pantalla</div>
       </div>
       <div class="metric-card">
         <div class="metric-label">Presupuesto Oficial Acumulado</div>
@@ -425,27 +485,19 @@
       </div>
     </div>
 
-    <!-- Panel de Búsqueda (Oculto en la pestaña de seguimiento) -->
+    <!-- VISTA 1: Panel de Búsqueda -->
     <div class="filter-card" id="panelFiltros">
       <div class="filter-card-header">
         <div class="filter-card-title">Filtros de Búsqueda de Licitaciones</div>
-        <span style="font-size: 0.78rem; color: #15803d; font-weight: 600;">✓ Modo Competitivo (Excluye Directa y Régimen Especial)</span>
       </div>
 
-      <!-- Perfiles Rápidos de 1 Clic -->
-      <div class="presets-bar">
-        <span class="presets-label">Búsquedas rápidas:</span>
-        <button class="preset-chip" onclick="aplicarPreset('HUILA_ING')">🏗️ Huila: Ingeniería y Consultoría</button>
-        <button class="preset-chip" onclick="aplicarPreset('HUILA_AMB')">🌿 Huila: Ambiental e Hídrico</button>
-        <button class="preset-chip" onclick="aplicarPreset('HUILA_OBRA')">🛣️ Huila: Obras</button>
-        <button class="preset-chip" onclick="aplicarPreset('HUILA_MINIMA')">⚡ Huila: Mínima Cuantía</button>
-        <button class="preset-chip" onclick="aplicarPreset('NACIONAL_RECIENTE')">🇨🇴 Todo Colombia (Últimos 7 días)</button>
-      </div>
+      <!-- Perfiles Rápidos Dinámicos -->
+      <div class="presets-bar" id="barraPresetsExplorador"></div>
 
       <!-- Buscador Rápido -->
       <div class="quick-search">
-        <input type="text" id="filtroUniversal" placeholder="🔍 Palabras clave en el objeto o descripción (ej: hidráulica, monitoreo, interventoría, acueducto, obra...)" onkeydown="if(event.key==='Enter') ejecutarConsulta();">
-        <button class="btn btn-main" id="btnBuscar" onclick="ejecutarConsulta()">
+        <input type="text" id="filtroUniversal" placeholder="🔍 Palabras clave en el objeto o descripción (ej: hidráulica, monitoreo, interventoría, acueducto, obra...)" onkeydown="if(event.key==='Enter') nuevaConsulta();">
+        <button class="btn btn-main" id="btnBuscar" onclick="nuevaConsulta()">
           <span id="btnText">Buscar</span>
         </button>
       </div>
@@ -490,7 +542,6 @@
             <option value="Vaupés">Vaupés</option>
             <option value="Vichada">Vichada</option>
           </select>
-          <div class="field-hint">Selecciona para desplegar municipios</div>
         </div>
 
         <!-- Municipio -->
@@ -499,7 +550,6 @@
           <div id="contenedorCiudad">
             <input type="text" id="txtCiudadLibre" list="dlCiudadesPrincipales" placeholder="Cualquier municipio (ej: Neiva)">
           </div>
-          <div class="field-hint" id="hintCiudad">Funciona con o sin departamento</div>
         </div>
 
         <datalist id="dlCiudadesPrincipales">
@@ -524,7 +574,6 @@
         <div class="field">
           <label for="filtroEntidad">Entidad Estatal</label>
           <input type="text" id="filtroEntidad" placeholder="Ej: CAM, Alcaldía, Gobernación...">
-          <div class="field-hint">Nombre o sigla</div>
         </div>
 
         <!-- Modalidad -->
@@ -560,8 +609,7 @@
         <!-- Código UNSPSC -->
         <div class="field">
           <label for="filtroUnspsc">Código UNSPSC (Categoría)</label>
-          <input type="text" id="filtroUnspsc" list="dlUnspsc" placeholder="Ej: 8110, 7710, 7210...">
-          <div class="field-hint">81=Ingeniería, 77=Ambiental, 72=Obra</div>
+          <input type="text" id="filtroUnspsc" list="dlUnspsc" placeholder="Ej: 8110, 7710, 7017...">
         </div>
 
         <datalist id="dlUnspsc">
@@ -598,13 +646,13 @@
           </select>
         </div>
 
-        <!-- Límite -->
+        <!-- Por Página -->
         <div class="field">
-          <label for="filtroLimite">Resultados</label>
-          <select id="filtroLimite">
-            <option value="25" selected>25 más recientes</option>
-            <option value="50">50 más recientes</option>
-            <option value="100">100 más recientes</option>
+          <label for="filtroLimite">Por página</label>
+          <select id="filtroLimite" onchange="nuevaConsulta()">
+            <option value="25" selected>25</option>
+            <option value="50">50</option>
+            <option value="100">100</option>
           </select>
         </div>
       </div>
@@ -615,8 +663,128 @@
       </div>
     </div>
 
-    <div id="lblStatus">Iniciando consulta de licitaciones públicas en SECOP II...</div>
+    <!-- VISTA 3: Configuración de Búsquedas Rápidas -->
+    <div class="config-card" id="panelPresetsConfig" style="display:none;">
+      <div class="filter-card-header">
+        <div class="filter-card-title">Configurar Búsquedas Rápidas y Perfil Fijo</div>
+        <button class="btn btn-sec" onclick="restaurarPresetsDefecto()">Restaurar ejemplos iniciales</button>
+      </div>
+
+      <div class="grid-filters">
+        <div class="field">
+          <label for="cfgNombre">Nombre del botón *</label>
+          <input type="text" id="cfgNombre" placeholder="Ej: Huila Hídrico e Ingeniería">
+        </div>
+        <div class="field">
+          <label for="cfgUnspsc">Códigos UNSPSC (separados por coma)</label>
+          <input type="text" id="cfgUnspsc" placeholder="Ej: 8110, 7710, 7017">
+        </div>
+        <div class="field">
+          <label for="cfgQuery">Palabras clave</label>
+          <input type="text" id="cfgQuery" placeholder="Ej: consultoría, monitoreo, caudal">
+        </div>
+        <div class="field">
+          <label for="cfgDepto">Departamento</label>
+          <select id="cfgDepto">
+            <option value="">Todos los departamentos</option>
+            <option value="Amazonas">Amazonas</option>
+            <option value="Antioquia">Antioquia</option>
+            <option value="Arauca">Arauca</option>
+            <option value="Atlántico">Atlántico</option>
+            <option value="Bogotá D.C.">Bogotá D.C.</option>
+            <option value="Bolívar">Bolívar</option>
+            <option value="Boyacá">Boyacá</option>
+            <option value="Caldas">Caldas</option>
+            <option value="Caquetá">Caquetá</option>
+            <option value="Casanare">Casanare</option>
+            <option value="Cauca">Cauca</option>
+            <option value="Cesar">Cesar</option>
+            <option value="Chocó">Chocó</option>
+            <option value="Córdoba">Córdoba</option>
+            <option value="Cundinamarca">Cundinamarca</option>
+            <option value="Guainía">Guainía</option>
+            <option value="Guaviare">Guaviare</option>
+            <option value="Huila">Huila</option>
+            <option value="La Guajira">La Guajira</option>
+            <option value="Magdalena">Magdalena</option>
+            <option value="Meta">Meta</option>
+            <option value="Nariño">Nariño</option>
+            <option value="Norte de Santander">Norte de Santander</option>
+            <option value="Putumayo">Putumayo</option>
+            <option value="Quindío">Quindío</option>
+            <option value="Risaralda">Risaralda</option>
+            <option value="San Andrés y Providencia">San Andrés y Providencia</option>
+            <option value="Santander">Santander</option>
+            <option value="Sucre">Sucre</option>
+            <option value="Tolima">Tolima</option>
+            <option value="Valle del Cauca">Valle del Cauca</option>
+            <option value="Vaupés">Vaupés</option>
+            <option value="Vichada">Vichada</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="cfgCiudad">Municipio / Ciudad</label>
+          <input type="text" id="cfgCiudad" placeholder="Ej: Neiva (opcional)">
+        </div>
+        <div class="field">
+          <label for="cfgModalidad">Modalidad</label>
+          <select id="cfgModalidad">
+            <option value="SOLO_OFERTABLES">Solo Ofertables (Sin Directa ni Rég. Especial)</option>
+            <option value="Mínima cuantía">Mínima Cuantía</option>
+            <option value="Licitación pública">Licitación Pública</option>
+            <option value="Selección abreviada menor cuantía">Selección Abreviada Menor Cuantía</option>
+            <option value="Concurso de méritos">Concurso de Méritos</option>
+            <option value="TODAS">Todas las modalidades</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="cfgTipo">Tipo de Contrato</label>
+          <select id="cfgTipo">
+            <option value="">Todos los tipos</option>
+            <option value="Obra">Obra</option>
+            <option value="Consultoría">Consultoría</option>
+            <option value="Suministro">Suministro</option>
+            <option value="Prestación de servicios">Prestación de Servicios</option>
+            <option value="Compraventa">Compraventa</option>
+            <option value="Interventoría">Interventoría</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="cfgFecha">Ventana de Fecha</label>
+          <select id="cfgFecha">
+            <option value="30">Últimos 30 días</option>
+            <option value="15">Últimos 15 días</option>
+            <option value="7">Últimos 7 días</option>
+            <option value="90">Últimos 3 meses</option>
+          </select>
+        </div>
+      </div>
+
+      <label class="checkbox-row">
+        <input type="checkbox" id="cfgFija">
+        📌 Fijar como búsqueda predeterminada al abrir la página
+      </label>
+
+      <div class="actions-row" style="margin-top:14px;">
+        <button class="btn btn-sec" onclick="limpiarFormularioPreset()">Limpiar campos</button>
+        <button class="btn btn-main" onclick="guardarPresetPersonalizado()">+ Guardar Búsqueda Rápida</button>
+      </div>
+
+      <div style="margin-top:24px;">
+        <div class="filter-card-title" style="margin-bottom:12px;">Búsquedas Rápidas Guardadas</div>
+        <div id="listaPresetsGuardados"></div>
+      </div>
+    </div>
+
+    <!-- Listado de Contratos -->
     <div class="contracts-list" id="contenedor"></div>
+
+    <!-- Controles de Paginación -->
+    <div class="pagination-bar" id="barraPaginacion" style="display:none;">
+      <button class="btn btn-sec" id="btnPrevPage" onclick="cambiarPagina(-1)">← Anterior</button>
+      <span class="page-indicator" id="lblPagina">Página 1</span>
+      <button class="btn btn-sec" id="btnNextPage" onclick="cambiarPagina(1)">Siguiente →</button>
+    </div>
 
   </div>
 
@@ -657,90 +825,256 @@
       "San Andrés y Providencia": ["San Andrés", "Providencia"]
     };
 
-    const STORAGE_KEY = 'secop_radar_saved_v1';
+    const STORAGE_SAVED_KEY = 'secop_radar_saved_v1';
+    const STORAGE_PRESETS_KEY = 'secop_radar_presets_v1';
+
+    const DEFAULT_PRESETS = [
+      { id: 'p1', nombre: 'Huila: Ingeniería y Consultoría', depto: 'Huila', ciudad: '', query: '', unspsc: '8110', modalidad: 'SOLO_OFERTABLES', tipo: '', fecha: '30', fija: false },
+      { id: 'p2', nombre: 'Huila: Ambiental e Hídrico', depto: 'Huila', ciudad: '', query: '', unspsc: '7710, 7711, 7017', modalidad: 'SOLO_OFERTABLES', tipo: '', fecha: '30', fija: false },
+      { id: 'p3', nombre: 'Huila: Obras', depto: 'Huila', ciudad: '', query: '', unspsc: '', modalidad: 'SOLO_OFERTABLES', tipo: 'Obra', fecha: '30', fija: false },
+      { id: 'p4', nombre: 'Huila: Mínima Cuantía', depto: 'Huila', ciudad: '', query: '', unspsc: '', modalidad: 'Mínima cuantía', tipo: '', fecha: '30', fija: false }
+    ];
+
     let ultimosDatos = [];
-    let guardadosMap = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
+    let guardadosMap = JSON.parse(localStorage.getItem(STORAGE_SAVED_KEY) || '{}');
+    let presetsList = JSON.parse(localStorage.getItem(STORAGE_PRESETS_KEY) || 'null');
+    if (!Array.isArray(presetsList)) {
+      presetsList = [...DEFAULT_PRESETS];
+      localStorage.setItem(STORAGE_PRESETS_KEY, JSON.stringify(presetsList));
+    }
+
     let vistaActual = 'explorador';
+    let paginaActual = 0;
 
     window.addEventListener('DOMContentLoaded', () => {
       actualizarContadorGuardados();
-      ejecutarConsulta();
+      renderizarBarraPresets();
+      renderizarListaConfigPresets();
+
+      const presetFijo = presetsList.find(p => p.fija);
+      if (presetFijo) {
+        aplicarPresetPorId(presetFijo.id);
+      } else {
+        ejecutarConsulta();
+      }
     });
 
     function cambiarVista(vista) {
       vistaActual = vista;
       const tabExp = document.getElementById('tabExplorador');
       const tabSeg = document.getElementById('tabSeguimiento');
+      const tabPre = document.getElementById('tabPresets');
+
       const panelFiltros = document.getElementById('panelFiltros');
-      const status = document.getElementById('lblStatus');
+      const panelPresets = document.getElementById('panelPresetsConfig');
+      const barraMetricas = document.getElementById('barraMetricas');
+      const contenedor = document.getElementById('contenedor');
+      const barraPag = document.getElementById('barraPaginacion');
+
+      tabExp.classList.remove('active');
+      tabSeg.classList.remove('active');
+      tabPre.classList.remove('active');
 
       if (vista === 'explorador') {
         tabExp.classList.add('active');
-        tabSeg.classList.remove('active');
         panelFiltros.style.display = 'block';
+        panelPresets.style.display = 'none';
+        barraMetricas.style.display = 'grid';
+        contenedor.style.display = 'flex';
         document.getElementById('lblMetricCount').textContent = 'Procesos Ofertables';
-        document.getElementById('subMetricCount').textContent = 'Licitaciones disponibles en pantalla';
+        document.getElementById('subMetricCount').textContent = 'Licitaciones en pantalla';
         actualizarMetricas(ultimosDatos);
         renderizarLista(ultimosDatos);
-        status.textContent = `Mostrando ${ultimosDatos.length} procesos en el explorador:`;
-      } else {
-        tabExp.classList.remove('active');
+        actualizarPaginacion(ultimosDatos.length);
+      } else if (vista === 'seguimiento') {
         tabSeg.classList.add('active');
         panelFiltros.style.display = 'none';
+        panelPresets.style.display = 'none';
+        barraMetricas.style.display = 'grid';
+        contenedor.style.display = 'flex';
+        barraPag.style.display = 'none';
         const listaGuardados = Object.values(guardadosMap);
         document.getElementById('lblMetricCount').textContent = 'Procesos en Seguimiento';
         document.getElementById('subMetricCount').textContent = 'Guardados en tu navegador';
         actualizarMetricas(listaGuardados);
         renderizarLista(listaGuardados);
-        status.textContent = listaGuardados.length > 0
-          ? `Tienes ${listaGuardados.length} proceso(s) guardado(s) en seguimiento (los cambios en estado y notas se guardan automáticamente):`
-          : 'Aún no has guardado procesos. Usa el botón "☆ Guardar" en cualquier licitación del explorador.';
+      } else if (vista === 'presets') {
+        tabPre.classList.add('active');
+        panelFiltros.style.display = 'none';
+        panelPresets.style.display = 'block';
+        barraMetricas.style.display = 'none';
+        contenedor.style.display = 'none';
+        barraPag.style.display = 'none';
+        renderizarListaConfigPresets();
       }
     }
 
-    function aplicarPreset(tipo) {
-      document.getElementById('filtroUniversal').value = '';
-      document.getElementById('selDepto').value = '';
+    /* Gestión de Búsquedas Rápidas */
+    function renderizarBarraPresets() {
+      const barra = document.getElementById('barraPresetsExplorador');
+      let html = `<span class="presets-label">Búsquedas rápidas:</span>`;
+
+      presetsList.forEach(p => {
+        html += `<button class="preset-chip ${p.fija ? 'is-pinned' : ''}" onclick="aplicarPresetPorId('${p.id}')">${p.fija ? '📌 ' : ''}${escapeHtml(p.nombre)}</button>`;
+      });
+
+      html += `<button class="preset-chip-edit" onclick="cambiarVista('presets')">+ Configurar</button>`;
+      barra.innerHTML = html;
+    }
+
+    function aplicarPresetPorId(id) {
+      const p = presetsList.find(item => item.id === id);
+      if (!p) return;
+
+      document.getElementById('filtroUniversal').value = p.query || '';
+      document.getElementById('selDepto').value = p.depto || '';
       onDepartamentoChange();
+
+      if (p.depto && p.ciudad) {
+        const selCiudad = document.getElementById('selCiudadDepto');
+        if (selCiudad) {
+          const existe = Array.from(selCiudad.options).some(o => o.value === p.ciudad);
+          if (existe) {
+            selCiudad.value = p.ciudad;
+          } else {
+            selCiudad.value = '__MANUAL__';
+            onCiudadSelectChange();
+            const txtManual = document.getElementById('txtCiudadManual');
+            if (txtManual) txtManual.value = p.ciudad;
+          }
+        }
+      } else if (!p.depto && p.ciudad) {
+        const txtLibre = document.getElementById('txtCiudadLibre');
+        if (txtLibre) txtLibre.value = p.ciudad;
+      }
+
       document.getElementById('filtroEntidad').value = '';
-      document.getElementById('filtroModalidad').value = 'SOLO_OFERTABLES';
-      document.getElementById('filtroTipo').value = '';
-      document.getElementById('filtroUnspsc').value = '';
+      document.getElementById('filtroModalidad').value = p.modalidad || 'SOLO_OFERTABLES';
+      document.getElementById('filtroTipo').value = p.tipo || '';
+      document.getElementById('filtroUnspsc').value = p.unspsc || '';
       document.getElementById('filtroMinPrice').value = '';
       document.getElementById('filtroMaxPrice').value = '';
-      document.getElementById('filtroFecha').value = '30';
+      document.getElementById('filtroFecha').value = p.fecha || '30';
 
-      if (tipo === 'HUILA_ING') {
-        document.getElementById('selDepto').value = 'Huila';
-        onDepartamentoChange();
-        document.getElementById('filtroTipo').value = 'Consultoría';
-      } else if (tipo === 'HUILA_AMB') {
-        document.getElementById('selDepto').value = 'Huila';
-        onDepartamentoChange();
-        document.getElementById('filtroUniversal').value = 'ambiental';
-      } else if (tipo === 'HUILA_OBRA') {
-        document.getElementById('selDepto').value = 'Huila';
-        onDepartamentoChange();
-        document.getElementById('filtroTipo').value = 'Obra';
-      } else if (tipo === 'HUILA_MINIMA') {
-        document.getElementById('selDepto').value = 'Huila';
-        onDepartamentoChange();
-        document.getElementById('filtroModalidad').value = 'Mínima cuantía';
-      } else if (tipo === 'NACIONAL_RECIENTE') {
-        document.getElementById('filtroFecha').value = '7';
+      if (vistaActual !== 'explorador') {
+        cambiarVista('explorador');
       }
-
-      ejecutarConsulta();
+      nuevaConsulta();
     }
 
+    function guardarPresetPersonalizado() {
+      const nombre = document.getElementById('cfgNombre').value.trim();
+      if (!nombre) {
+        alert('Ingresa un nombre para identificar la búsqueda rápida.');
+        return;
+      }
+
+      const esFija = document.getElementById('cfgFija').checked;
+      if (esFija) {
+        presetsList = presetsList.map(p => ({ ...p, fija: false }));
+      }
+
+      const nuevo = {
+        id: 'preset_' + Date.now(),
+        nombre,
+        unspsc: document.getElementById('cfgUnspsc').value.trim(),
+        query: document.getElementById('cfgQuery').value.trim(),
+        depto: document.getElementById('cfgDepto').value,
+        ciudad: document.getElementById('cfgCiudad').value.trim(),
+        modalidad: document.getElementById('cfgModalidad').value,
+        tipo: document.getElementById('cfgTipo').value,
+        fecha: document.getElementById('cfgFecha').value,
+        fija: esFija
+      };
+
+      presetsList.push(nuevo);
+      localStorage.setItem(STORAGE_PRESETS_KEY, JSON.stringify(presetsList));
+
+      limpiarFormularioPreset();
+      renderizarBarraPresets();
+      renderizarListaConfigPresets();
+    }
+
+    function toggleFijarPreset(id) {
+      presetsList = presetsList.map(p => ({
+        ...p,
+        fija: p.id === id ? !p.fija : false
+      }));
+      localStorage.setItem(STORAGE_PRESETS_KEY, JSON.stringify(presetsList));
+      renderizarBarraPresets();
+      renderizarListaConfigPresets();
+    }
+
+    function eliminarPreset(id) {
+      presetsList = presetsList.filter(p => p.id !== id);
+      localStorage.setItem(STORAGE_PRESETS_KEY, JSON.stringify(presetsList));
+      renderizarBarraPresets();
+      renderizarListaConfigPresets();
+    }
+
+    function restaurarPresetsDefecto() {
+      presetsList = [...DEFAULT_PRESETS];
+      localStorage.setItem(STORAGE_PRESETS_KEY, JSON.stringify(presetsList));
+      renderizarBarraPresets();
+      renderizarListaConfigPresets();
+    }
+
+    function limpiarFormularioPreset() {
+      document.getElementById('cfgNombre').value = '';
+      document.getElementById('cfgUnspsc').value = '';
+      document.getElementById('cfgQuery').value = '';
+      document.getElementById('cfgDepto').value = '';
+      document.getElementById('cfgCiudad').value = '';
+      document.getElementById('cfgModalidad').value = 'SOLO_OFERTABLES';
+      document.getElementById('cfgTipo').value = '';
+      document.getElementById('cfgFecha').value = '30';
+      document.getElementById('cfgFija').checked = false;
+    }
+
+    function renderizarListaConfigPresets() {
+      const cont = document.getElementById('listaPresetsGuardados');
+      if (presetsList.length === 0) {
+        cont.innerHTML = `<p style="color:#64748b; font-size:0.9rem;">No tienes búsquedas rápidas configuradas.</p>`;
+        return;
+      }
+
+      cont.innerHTML = presetsList.map(p => {
+        const detalles = [
+          p.depto ? `Depto: ${p.depto}` : 'Todo Colombia',
+          p.ciudad ? `Municipio: ${p.ciudad}` : '',
+          p.unspsc ? `UNSPSC: ${p.unspsc}` : '',
+          p.query ? `Texto: "${p.query}"` : '',
+          p.tipo ? `Tipo: ${p.tipo}` : ''
+        ].filter(Boolean).join(' · ');
+
+        return `
+          <div class="preset-item-card ${p.fija ? 'pinned' : ''}">
+            <div>
+              <div class="preset-item-title">
+                ${escapeHtml(p.nombre)}
+                ${p.fija ? '<span class="badge badge-modalidad">📌 Fija al iniciar</span>' : ''}
+              </div>
+              <div class="preset-item-meta">${escapeHtml(detalles)}</div>
+            </div>
+            <div style="display:flex; gap:8px; flex-wrap:wrap;">
+              <button class="btn btn-sec" style="padding:6px 11px; font-size:0.8rem;" onclick="aplicarPresetPorId('${p.id}')">▶ Usar ahora</button>
+              <button class="btn btn-sec" style="padding:6px 11px; font-size:0.8rem;" onclick="toggleFijarPreset('${p.id}')">
+                ${p.fija ? 'Quitar fija' : '📌 Fijar'}
+              </button>
+              <button class="btn btn-danger" onclick="eliminarPreset('${p.id}')">Eliminar</button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    /* Selectores Geográficos */
     function onDepartamentoChange() {
       const depto = document.getElementById('selDepto').value;
       const contenedor = document.getElementById('contenedorCiudad');
-      const hint = document.getElementById('hintCiudad');
 
       if (!depto) {
         contenedor.innerHTML = `<input type="text" id="txtCiudadLibre" list="dlCiudadesPrincipales" placeholder="Cualquier municipio (ej: Neiva)">`;
-        hint.textContent = 'Funciona con o sin departamento';
       } else {
         const municipios = MUNICIPIOS_POR_DEPTO[depto] || ["Todos los municipios"];
         let options = municipios.map(m => {
@@ -752,7 +1086,6 @@
 
         options += `<option value="__MANUAL__">✍️ Escribir otro municipio...</option>`;
         contenedor.innerHTML = `<select id="selCiudadDepto" onchange="onCiudadSelectChange()">${options}</select>`;
-        hint.textContent = `Municipios de ${depto}`;
       }
     }
 
@@ -760,8 +1093,7 @@
       const sel = document.getElementById('selCiudadDepto');
       if (sel && sel.value === '__MANUAL__') {
         const contenedor = document.getElementById('contenedorCiudad');
-        contenedor.innerHTML = `<input type="text" id="txtCiudadManual" placeholder="Escribe el municipio de ${document.getElementById('selDepto').value}...">`;
-        document.getElementById('hintCiudad').textContent = 'Ingresa el nombre del municipio';
+        contenedor.innerHTML = `<input type="text" id="txtCiudadManual" placeholder="Escribe el municipio...">`;
       }
     }
 
@@ -786,13 +1118,45 @@
       document.getElementById('filtroMinPrice').value = '';
       document.getElementById('filtroMaxPrice').value = '';
       document.getElementById('filtroFecha').value = '30';
+      nuevaConsulta();
+    }
+
+    function nuevaConsulta() {
+      paginaActual = 0;
       ejecutarConsulta();
     }
 
-    function extraerEnlace(item) {
-      if (item.urlproceso && item.urlproceso.url) {
-        return item.urlproceso.url;
+    function cambiarPagina(delta) {
+      if (paginaActual + delta < 0) return;
+      paginaActual += delta;
+      ejecutarConsulta();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function actualizarPaginacion(cantidadRecibida) {
+      const barra = document.getElementById('barraPaginacion');
+      const limit = parseInt(document.getElementById('filtroLimite').value, 10);
+
+      if (vistaActual !== 'explorador' || (paginaActual === 0 && cantidadRecibida < limit)) {
+        barra.style.display = 'none';
+        return;
       }
+
+      barra.style.display = 'flex';
+      document.getElementById('lblPagina').textContent = `Página ${paginaActual + 1}`;
+      document.getElementById('btnPrevPage').disabled = paginaActual === 0;
+      document.getElementById('btnNextPage').disabled = cantidadRecibida < limit;
+    }
+
+    /* Utilidades */
+    function escapeHtml(str) {
+      return String(str || '').replace(/[&<>"']/g, m => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      }[m]));
+    }
+
+    function extraerEnlace(item) {
+      if (item.urlproceso && item.urlproceso.url) return item.urlproceso.url;
       if (item.id_del_proceso) {
         return `https://community.secop.gov.co/Public/Tendering/OpportunityDetail/Index?noticeUID=${encodeURIComponent(item.id_del_proceso)}&isFromPublicArea=True&isModal=False`;
       }
@@ -827,6 +1191,7 @@
       return item.id_del_proceso || item.referencia_del_proceso || item.nombre_del_procedimiento;
     }
 
+    /* Seguimiento en localStorage */
     function toggleGuardar(index) {
       const listaFuente = vistaActual === 'explorador' ? ultimosDatos : Object.values(guardadosMap);
       const item = listaFuente[index];
@@ -844,7 +1209,7 @@
         };
       }
 
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(guardadosMap));
+      localStorage.setItem(STORAGE_SAVED_KEY, JSON.stringify(guardadosMap));
       actualizarContadorGuardados();
 
       if (vistaActual === 'explorador') {
@@ -860,22 +1225,21 @@
       const clave = decodeURIComponent(claveEncoded);
       if (!guardadosMap[clave]) return;
       guardadosMap[clave][campo] = valor;
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(guardadosMap));
+      localStorage.setItem(STORAGE_SAVED_KEY, JSON.stringify(guardadosMap));
     }
 
     function actualizarContadorGuardados() {
       document.getElementById('savedCounter').textContent = Object.keys(guardadosMap).length;
     }
 
+    /* Consulta API SECOP II */
     async function ejecutarConsulta() {
       const btn = document.getElementById('btnBuscar');
       const btnText = document.getElementById('btnText');
-      const status = document.getElementById('lblStatus');
       const contenedor = document.getElementById('contenedor');
 
       btn.disabled = true;
-      btnText.innerHTML = '<span class="loader"></span> Buscando...';
-      status.textContent = 'Consultando licitaciones competitivas en SECOP II...';
+      btnText.innerHTML = '<span class="loader"></span>';
 
       const q = document.getElementById('filtroUniversal').value.trim();
       const depto = document.getElementById('selDepto').value.trim();
@@ -883,11 +1247,12 @@
       const entidad = document.getElementById('filtroEntidad').value.trim();
       const modalidad = document.getElementById('filtroModalidad').value;
       const tipoContrato = document.getElementById('filtroTipo').value;
-      const unspsc = document.getElementById('filtroUnspsc').value.trim();
+      const unspscRaw = document.getElementById('filtroUnspsc').value.trim();
       const minPrice = document.getElementById('filtroMinPrice').value.trim();
       const maxPrice = document.getElementById('filtroMaxPrice').value.trim();
       const diasVentana = parseInt(document.getElementById('filtroFecha').value, 10);
-      const limit = document.getElementById('filtroLimite').value;
+      const limit = parseInt(document.getElementById('filtroLimite').value, 10);
+      const offset = paginaActual * limit;
 
       const columnas = [
         'id_del_proceso',
@@ -915,7 +1280,8 @@
       let params = new URLSearchParams();
       params.append('$select', columnas);
       params.append('$order', 'fecha_de_publicacion_del DESC');
-      params.append('$limit', limit);
+      params.append('$limit', String(limit));
+      params.append('$offset', String(offset));
 
       if (q) {
         params.append('$q', q);
@@ -953,9 +1319,18 @@
       if (tipoContrato) {
         condiciones.push(`upper(tipo_de_contrato) like upper('%${tipoContrato}%')`);
       }
-      if (unspsc) {
-        condiciones.push(`upper(codigo_principal_de_categoria) like upper('%${unspsc.replace(/'/g, "''")}%')`);
+
+      // Soporte para uno o varios códigos UNSPSC separados por coma
+      if (unspscRaw) {
+        const codigos = unspscRaw.split(',').map(c => c.trim()).filter(Boolean);
+        if (codigos.length === 1) {
+          condiciones.push(`upper(codigo_principal_de_categoria) like upper('%${codigos[0].replace(/'/g, "''")}%')`);
+        } else if (codigos.length > 1) {
+          const orClauses = codigos.map(c => `upper(codigo_principal_de_categoria) like upper('%${c.replace(/'/g, "''")}%')`);
+          condiciones.push(`(${orClauses.join(' OR ')})`);
+        }
       }
+
       if (minPrice) {
         condiciones.push(`precio_base >= ${minPrice}`);
       }
@@ -987,20 +1362,17 @@
 
         actualizarMetricas(data);
         renderizarLista(data);
-
-        status.textContent = data.length > 0
-          ? `Se encontraron ${data.length} procesos vigentes/ofertables ordenados por fecha de publicación:`
-          : 'No se encontraron licitaciones con esos filtros en la ventana de fecha seleccionada.';
+        actualizarPaginacion(data.length);
 
       } catch (err) {
         clearTimeout(timeoutId);
         console.error(err);
         const esTimeout = err.name === 'AbortError';
-        status.textContent = esTimeout ? 'El servidor tardó en responder.' : 'Aviso al consultar la base de datos.';
+        document.getElementById('barraPaginacion').style.display = 'none';
         contenedor.innerHTML = `
           <div style="background:#fef2f2; border:1px solid #fecaca; color:#991b1b; padding:20px; border-radius:8px;">
             <strong>${esTimeout ? 'Tiempo de espera agotado:' : 'Aviso:'}</strong> 
-            ${esTimeout ? 'La consulta tardó más de 9 segundos. Prueba reduciendo la ventana a "Últimos 15 días" o seleccionando un Departamento.' : err.message}
+            ${esTimeout ? 'La consulta tardó más de 9 segundos. Reduce la ventana de fecha o selecciona un Departamento.' : escapeHtml(err.message)}
           </div>
         `;
       } finally {
@@ -1018,8 +1390,8 @@
             <h3 style="color:#334155; margin-bottom:6px;">Sin registros para mostrar</h3>
             <p style="color:#64748b; font-size:0.9rem;">
               ${vistaActual === 'explorador'
-                ? 'Prueba ampliando la Fecha de Publicación o limpiando alguno de los filtros.'
-                : 'Haz clic en "☆ Guardar" sobre cualquier contrato en el Explorador para hacerle seguimiento aquí.'}
+                ? 'Amplía la ventana de fecha o limpia alguno de los filtros.'
+                : 'Usa el botón "☆ Guardar" en cualquier proceso del Explorador para hacerle seguimiento aquí.'}
             </p>
           </div>
         `;
@@ -1052,8 +1424,8 @@
               </select>
             </div>
             <div>
-              <label>Notas / Recordatorios (Plazos, visita técnica, pólizas)</label>
-              <input type="text" value="${(registroGuardado._notaSeguimiento || '').replace(/"/g, '&quot;')}" placeholder="Escribe aquí tus notas sobre esta licitación..." oninput="actualizarCRM('${claveEnc}', '_notaSeguimiento', this.value)">
+              <label>Notas / Recordatorios</label>
+              <input type="text" value="${escapeHtml(registroGuardado._notaSeguimiento || '')}" placeholder="Escribe aquí tus notas sobre esta licitación..." oninput="actualizarCRM('${claveEnc}', '_notaSeguimiento', this.value)">
             </div>
           </div>
         ` : '';
@@ -1063,20 +1435,20 @@
             <div class="card-top">
               <div class="badges">
                 ${frescura ? `<span class="badge badge-fresh">${frescura}</span>` : ''}
-                <span class="badge badge-modalidad">${item.modalidad_de_contratacion || 'Modalidad General'}</span>
-                <span class="badge badge-tipo">${item.tipo_de_contrato || 'Contrato'}</span>
-                ${unspscClean ? `<span class="badge badge-unspsc">UNSPSC: ${unspscClean}</span>` : ''}
-                <span class="badge badge-fase">${item.fase || 'En Curso'}</span>
+                <span class="badge badge-modalidad">${escapeHtml(item.modalidad_de_contratacion || 'Modalidad General')}</span>
+                <span class="badge badge-tipo">${escapeHtml(item.tipo_de_contrato || 'Contrato')}</span>
+                ${unspscClean ? `<span class="badge badge-unspsc">UNSPSC: ${escapeHtml(unspscClean)}</span>` : ''}
+                <span class="badge badge-fase">${escapeHtml(item.fase || 'En Curso')}</span>
               </div>
-              <span class="card-ref">${ref}</span>
+              <span class="card-ref">${escapeHtml(ref)}</span>
             </div>
 
-            <div class="card-title">${item.nombre_del_procedimiento || 'Sin título registrado'}</div>
-            <div class="card-desc">${item.descripci_n_del_procedimiento || 'Consulte los pliegos y anexos en el expediente oficial de SECOP II.'}</div>
+            <div class="card-title">${escapeHtml(item.nombre_del_procedimiento || 'Sin título registrado')}</div>
+            <div class="card-desc">${escapeHtml(item.descripci_n_del_procedimiento || 'Consulte los pliegos y anexos en el expediente oficial de SECOP II.')}</div>
 
             <div class="meta-grid">
-              <div><strong>Entidad Contratante</strong>${item.entidad || 'N/D'}</div>
-              <div><strong>Ubicación</strong>${item.ciudad_entidad || ''}, ${item.departamento_entidad || 'Colombia'}</div>
+              <div><strong>Entidad Contratante</strong>${escapeHtml(item.entidad || 'N/D')}</div>
+              <div><strong>Ubicación</strong>${escapeHtml(item.ciudad_entidad || '')}, ${escapeHtml(item.departamento_entidad || 'Colombia')}</div>
               <div><strong>Fecha Publicación</strong>📅 ${pub}</div>
               <div><strong>Último Movimiento</strong>🔄 ${act}</div>
             </div>
@@ -1092,7 +1464,7 @@
                 <button class="btn-save ${estaGuardado ? 'saved' : ''}" onclick="toggleGuardar(${idx})">
                   ${estaGuardado ? '★ Guardado' : '☆ Guardar'}
                 </button>
-                <button class="btn-copy" onclick="copiarRef('${ref}')">📋 Copiar Ref</button>
+                <button class="btn-copy" onclick="copiarRef('${escapeHtml(ref)}')">📋 Copiar Ref</button>
                 <a href="${directUrl}" target="_blank" rel="noreferrer noopener" referrerpolicy="no-referrer" class="btn-direct">
                   Ver Expediente en SECOP II ↗
                 </a>
