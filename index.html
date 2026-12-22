@@ -4,21 +4,26 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <meta name="description" content="Plataforma de consulta y seguimiento de licitaciones públicas en Colombia (SECOP I y SECOP II).">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://www.gstatic.com https://apis.google.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self' https://www.datos.gov.co https://*.googleapis.com https://*.firebaseio.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com; frame-src https://essential-castle-0m2sj.firebaseapp.com https://accounts.google.com; object-src 'none'; base-uri 'self'; form-action 'self'">
   <title>SECOP Licitaciones</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='15' fill='%23dce6df' stroke='%234b6e5a' stroke-width='2'/%3E%3Ccircle cx='14' cy='14' r='6' fill='none' stroke='%231e2d25' stroke-width='2.6'/%3E%3Cline x1='18.5' y1='18.5' x2='24' y2='24' stroke='%231e2d25' stroke-width='2.6' stroke-linecap='round'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://www.datos.gov.co" crossorigin>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
+  <a href="#mainContent" class="skip-link">Saltar al contenido principal</a>
+  <div id="srStatus" class="sr-only" aria-live="polite" aria-atomic="true"></div>
 
   <!-- ==================================================================== -->
   <!-- BARRA SUPERIOR LIMPIA                                                -->
   <!-- ==================================================================== -->
   <header class="topbar">
     <div class="topbar-left">
-      <button type="button" class="brand-logo" onclick="switchView('todos')" aria-label="Inicio">
+      <button type="button" class="brand-logo" id="btnBrandHome" aria-label="Ir a Contratos">
         <span>SECOP</span>
         <span class="brand-icon" aria-hidden="true">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
@@ -31,14 +36,14 @@
     </div>
 
     <div class="topbar-right">
-      <a href="https://community.secop.gov.co/Public/Tendering/ContractNoticeManagement/Index" target="_blank" rel="noreferrer noopener" class="topbar-link hide-md">
+      <a href="https://community.secop.gov.co/Public/Tendering/ContractNoticeManagement/Index" target="_blank" rel="noopener noreferrer" class="topbar-link hide-md">
         SECOP II ↗
       </a>
-      <a href="https://www.contratos.gov.co/consultas/inicioConsulta.do" target="_blank" rel="noreferrer noopener" class="topbar-link hide-md">
+      <a href="https://www.contratos.gov.co/consultas/inicioConsulta.do" target="_blank" rel="noopener noreferrer" class="topbar-link hide-md">
         SECOP I ↗
       </a>
 
-      <button type="button" class="notif-btn" id="btnNotificaciones" onclick="abrirModalNotificaciones()" aria-label="Notificaciones" title="Alertas y novedades">
+      <button type="button" class="notif-btn" id="btnNotificaciones" aria-label="Alertas y novedades" title="Alertas y novedades">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path>
           <path d="M13.73 21a2 2 0 0 1-3.46 0"></path>
@@ -46,7 +51,7 @@
         <span class="notif-dot" id="badgeNotif">0</span>
       </button>
 
-      <button type="button" class="user-pill" id="btnCuentaTopbar" onclick="onCuentaTopbarClick()" title="Ingresar con Google">
+      <button type="button" class="user-pill" id="btnCuentaTopbar" title="Ingresar con Google">
         <span class="user-avatar" id="userAvatarInitials" aria-hidden="true">G</span>
         <span class="user-name" id="lblUsuarioTopbar">Ingresar con Google</span>
       </button>
@@ -56,17 +61,23 @@
   <!-- ==================================================================== -->
   <!-- NAVEGACIÓN LATERAL (ESCRITORIO) / INFERIOR (CELULAR)                 -->
   <!-- ==================================================================== -->
-  <nav class="sidebar" aria-label="Navegación principal">
+  <nav class="sidebar" aria-label="Principal">
     <div class="side-group">
-      <button type="button" class="side-item" id="nav-perfiles" onclick="switchView('perfiles')">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/></svg>
-        <span>Perfiles</span>
+      <button type="button" class="side-item active" id="nav-todos" data-view="todos" aria-current="page">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><line x1="7" y1="9" x2="17" y2="9"/><line x1="7" y1="13" x2="13" y2="13"/><line x1="7" y1="17" x2="11" y2="17"/></svg>
+        <span>Contratos</span>
       </button>
-      <button type="button" class="side-expand-btn" onclick="toggleFlyout('perfiles')" title="Ver perfiles" aria-label="Desplegar perfiles">»</button>
     </div>
 
     <div class="side-group">
-      <button type="button" class="side-item" id="nav-seguimientos" onclick="switchView('seguimientos')">
+      <button type="button" class="side-item" id="nav-perfiles" data-view="perfiles">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/></svg>
+        <span>Perfiles</span>
+      </button>
+    </div>
+
+    <div class="side-group">
+      <button type="button" class="side-item" id="nav-seguimientos" data-view="seguimientos">
         <span class="side-badge" id="badgeSeguimientos">0</span>
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.9 19.1C1 15.2 1 8.8 4.9 4.9"/><path d="M7.8 16.2c-2.3-2.3-2.3-6.1 0-8.5"/><circle cx="12" cy="12" r="2"/><path d="M16.2 7.8c2.3 2.3 2.3 6.1 0 8.5"/><path d="M19.1 4.9C23 8.8 23 15.1 19.1 19"/></svg>
         <span>Seguimientos</span>
@@ -74,22 +85,15 @@
     </div>
 
     <div class="side-group">
-      <button type="button" class="side-item" id="nav-carpetas" onclick="switchView('carpetas')">
+      <button type="button" class="side-item" id="nav-carpetas" data-view="carpetas">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
         <span>Carpetas</span>
       </button>
-      <button type="button" class="side-expand-btn" onclick="toggleFlyout('carpetas')" title="Ver carpetas" aria-label="Desplegar carpetas">»</button>
+      <button type="button" class="side-expand-btn" id="btnFlyoutCarpetas" title="Ver carpetas" aria-label="Desplegar carpetas">»</button>
     </div>
 
     <div class="side-group">
-      <button type="button" class="side-item active" id="nav-todos" onclick="switchView('todos')">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><line x1="7" y1="9" x2="17" y2="9"/><line x1="7" y1="13" x2="13" y2="13"/><line x1="7" y1="17" x2="11" y2="17"/></svg>
-        <span>Contratos</span>
-      </button>
-    </div>
-
-    <div class="side-group">
-      <button type="button" class="side-item" id="nav-papelera" onclick="switchView('papelera')">
+      <button type="button" class="side-item" id="nav-papelera" data-view="papelera">
         <span class="side-badge muted" id="badgePapelera">0</span>
         <svg viewBox="0 0 24 24" aria-hidden="true"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>
         <span>Papelera</span>
@@ -97,66 +101,54 @@
     </div>
 
     <div class="side-group">
-      <button type="button" class="side-item" id="nav-ajustes" onclick="switchView('ajustes')">
+      <button type="button" class="side-item" id="nav-ajustes" data-view="ajustes">
         <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l-.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
         <span>Cuenta</span>
       </button>
     </div>
   </nav>
 
-  <!-- Paneles Flyout Rápidos -->
-  <aside class="flyout-drawer" id="flyoutPerfiles" aria-label="Mis perfiles">
-    <div class="flyout-header">
-      <h2>Mis perfiles</h2>
-      <button type="button" class="btn-clear-col" onclick="closeFlyouts()" aria-label="Cerrar">✕</button>
-    </div>
-    <div class="flyout-body" id="flyoutPerfilesBody"></div>
-    <div class="flyout-footer">
-      <button type="button" class="btn btn-primary" style="width:100%;" onclick="closeFlyouts(); iniciarNuevoPerfilWizard();">+ Crear perfil</button>
-    </div>
-  </aside>
-
+  <!-- Panel Flyout de Carpetas -->
   <aside class="flyout-drawer" id="flyoutCarpetas" aria-label="Carpetas">
     <div class="flyout-header">
       <h2>Carpetas</h2>
-      <button type="button" class="btn-clear-col" onclick="closeFlyouts()" aria-label="Cerrar">✕</button>
+      <button type="button" class="btn-clear-col" id="btnCloseFlyoutCarpetas" aria-label="Cerrar carpetas">✕</button>
     </div>
     <div class="flyout-body" id="flyoutCarpetasBody"></div>
     <div class="flyout-footer">
-      <button type="button" class="btn btn-primary" style="width:100%;" onclick="closeFlyouts(); abrirModalNuevaCarpeta();">+ Nueva carpeta</button>
+      <button type="button" class="btn btn-primary btn-full" id="btnFlyoutNewCarpeta">+ Nueva carpeta</button>
     </div>
   </aside>
 
   <!-- ==================================================================== -->
   <!-- CONTENIDO PRINCIPAL                                                  -->
   <!-- ==================================================================== -->
-  <main class="main" onclick="closeFlyouts()">
+  <main class="main" id="mainContent" tabindex="-1">
 
-    <!-- VISTA 1: TODOS LOS CONTRATOS -->
+    <!-- ================================================================ -->
+    <!-- VISTA 1: TODOS LOS CONTRATOS (Limpia, sin KPIs ni pills perfiles) -->
+    <!-- ================================================================ -->
     <section id="view-todos" class="view-section active" aria-labelledby="heading-todos">
-      <h1 id="heading-todos" class="sr-only">Licitaciones SECOP I y SECOP II</h1>
-
-      <div class="context-bar">
-        <div class="presets-strip" id="barraPresetsExplorador"></div>
-        <div class="kpi-strip">
-          <span class="kpi-pill">Visibles: <strong id="metricCount">0</strong> <span id="metricPortalSplit" style="color:var(--brand-accent); font-weight:600;"></span></span>
-          <span class="kpi-pill">Acumulado: <strong id="metricTotal">$ 0</strong></span>
-          <span class="kpi-pill">Promedio: <strong id="metricAvg">$ 0</strong></span>
-        </div>
-      </div>
+      <h1 id="heading-todos" class="sr-only">Monitor de licitaciones SECOP I y SECOP II</h1>
 
       <div class="toolbar">
         <div class="toolbar-left">
           <div class="quick-search">
-            <input type="search" id="filtroUniversal" aria-label="Búsqueda rápida" placeholder="Buscar por objeto, entidad o código..." onkeydown="if(event.key==='Enter') nuevaConsulta();">
-            <button type="button" class="quick-search-btn" onclick="nuevaConsulta()" aria-label="Buscar">
+            <input type="search" id="filtroUniversal" aria-label="Buscar por objeto, entidad o código" placeholder="Buscar por objeto, entidad o código...">
+            <button type="button" class="quick-search-btn" id="btnQuickSearch" aria-label="Ejecutar búsqueda">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
             </button>
           </div>
 
+          <div class="source-segmented" role="group" aria-label="Fuente de contratos" id="todosPortalGroup">
+            <button type="button" class="seg-btn is-active" data-portal="ALL" aria-pressed="true">Todos</button>
+            <button type="button" class="seg-btn" data-portal="S2" aria-pressed="false">SECOP II</button>
+            <button type="button" class="seg-btn" data-portal="S1" aria-pressed="false">SECOP I</button>
+          </div>
+
           <div class="ctrl-group">
             <label for="viewFilterMode">Ver:</label>
-            <select id="viewFilterMode" class="ctrl-select" onchange="renderizarVistaPrincipal()">
+            <select id="viewFilterMode" class="ctrl-select">
               <option value="all">Todos</option>
               <option value="tracked">En seguimiento</option>
               <option value="starred">Favoritos</option>
@@ -165,15 +157,11 @@
             </select>
           </div>
 
-          <span class="active-location-crumb" id="activeContextCrumb">
-            <strong id="lblActiveProfile">Todos los contratos</strong>
-          </span>
-
-          <button type="button" class="btn btn-primary" id="btnBuscar" onclick="nuevaConsulta()">
+          <button type="button" class="btn btn-primary" id="btnBuscar">
             <span id="btnText">Buscar</span>
           </button>
 
-          <button type="button" class="btn" id="btnToggleDrawer" onclick="toggleApiDrawer()" aria-expanded="false" aria-controls="apiDrawer">
+          <button type="button" class="btn" id="btnToggleDrawer" aria-expanded="false" aria-controls="apiDrawer">
             ⚙ Filtros
           </button>
         </div>
@@ -181,66 +169,49 @@
         <div class="toolbar-right">
           <div class="ctrl-group">
             <label for="layoutMode">Vista:</label>
-            <select id="layoutMode" class="ctrl-select" onchange="onLayoutModeChange()">
+            <select id="layoutMode" class="ctrl-select">
               <option value="auto" selected>Automática</option>
               <option value="table">Tabla</option>
               <option value="cards">Tarjetas</option>
             </select>
           </div>
 
-          <div class="ctrl-group">
-            <label for="filtroLimite">Límite:</label>
-            <select id="filtroLimite" class="ctrl-select" onchange="nuevaConsulta()">
-              <option value="25" selected>25</option>
-              <option value="50">50</option>
-              <option value="100">100</option>
-            </select>
-          </div>
+          <button type="button" class="btn" id="btnRefreshTodos" title="Actualizar datos desde Datos Abiertos (ignorar caché)">↻ Actualizar</button>
+          <button type="button" class="btn" id="btnExportTodos" title="Exportar CSV seguro">⬇ CSV</button>
 
-          <button type="button" class="btn" onclick="exportarCSV('explorador')" title="Exportar CSV">⬇ CSV</button>
-
-          <div class="pagination" aria-label="Paginación">
-            <button type="button" class="page-btn" id="btnFirstPage" onclick="irAPagina(0)" aria-label="Primera página">«</button>
-            <button type="button" class="page-btn" id="btnPrevPage" onclick="cambiarPagina(-1)" aria-label="Anterior">‹</button>
+          <div class="pagination" aria-label="Paginación de contratos">
+            <button type="button" class="page-btn" id="btnPrevPage" aria-label="Página anterior" title="Página anterior">‹ Anterior</button>
             <span class="page-range" id="lblPagina">Pág. 1</span>
-            <button type="button" class="page-btn" id="btnNextPage" onclick="cambiarPagina(1)" aria-label="Siguiente">›</button>
+            <button type="button" class="page-btn" id="btnNextPage" aria-label="Página siguiente" title="Página siguiente">Siguiente ›</button>
           </div>
         </div>
       </div>
+
+      <!-- Chips de filtros activos (limpieza en 1 clic) -->
+      <div class="active-filters-bar" id="activeFiltersBar" hidden aria-label="Filtros activos"></div>
 
       <!-- Barra de acciones masivas -->
       <div class="bulk-bar" id="bulkActionBar" role="region" aria-label="Acciones masivas">
         <span><strong id="bulkCount">0</strong> seleccionado(s)</span>
-        <div style="display:flex; gap:8px; flex-wrap:wrap;">
-          <button type="button" class="btn btn-sm btn-primary" onclick="bulkSeguir()">Seguir</button>
-          <button type="button" class="btn btn-sm" onclick="bulkAgregarCarpeta()">Carpeta</button>
-          <button type="button" class="btn btn-sm btn-danger" onclick="bulkPapelera()">Papelera</button>
-          <button type="button" class="btn btn-sm" onclick="limpiarSeleccionMasiva()">Cancelar</button>
+        <div class="btn-row">
+          <button type="button" class="btn btn-sm btn-primary" id="btnBulkSeguir">Seguir</button>
+          <button type="button" class="btn btn-sm" id="btnBulkCarpeta">Carpeta</button>
+          <button type="button" class="btn btn-sm btn-danger" id="btnBulkPapelera">Papelera</button>
+          <button type="button" class="btn btn-sm" id="btnBulkCancelar">Cancelar</button>
         </div>
       </div>
 
-      <!-- Filtros Avanzados -->
+      <!-- Panel colapsable de filtros avanzados -->
       <div class="api-drawer" id="apiDrawer">
         <div class="drawer-title-row">
           <h2>Filtros avanzados</h2>
-          <div class="portal-toggle-group">
-            <label class="portal-check-pill">
-              <input type="checkbox" id="chkPortalS2" checked onchange="syncPortalFilterLabel()">
-              <span class="portal-badge s2" style="width:20px; height:20px; font-size:0.65rem;">S2</span>
-              SECOP II
-            </label>
-            <label class="portal-check-pill">
-              <input type="checkbox" id="chkPortalS1" checked onchange="syncPortalFilterLabel()">
-              <span class="portal-badge s1" style="width:20px; height:20px; font-size:0.65rem;">S1</span>
-              SECOP I
-            </label>
-          </div>
+          <span class="drawer-hint">Límite fijo: 50 contratos por página</span>
         </div>
 
         <div class="grid-filters">
           <div class="field">
             <label for="selDepto">Departamento</label>
-            <select id="selDepto" onchange="onDepartamentoChange()">
+            <select id="selDepto">
               <option value="" selected>Todos</option>
               <option value="Amazonas">Amazonas</option>
               <option value="Antioquia">Antioquia</option>
@@ -377,58 +348,53 @@
         </div>
 
         <div class="drawer-actions">
-          <div style="display:flex; gap:8px; flex-wrap:wrap;">
-            <button type="button" class="btn" onclick="limpiarFiltros()">Limpiar</button>
-            <button type="button" class="btn btn-outline-green" onclick="guardarFiltrosComoPerfil()">+ Guardar perfil</button>
-          </div>
-          <button type="button" class="btn btn-primary" onclick="nuevaConsulta()">Aplicar</button>
+          <button type="button" class="btn" id="btnLimpiarFiltros">Limpiar filtros</button>
+          <button type="button" class="btn btn-primary" id="btnAplicarFiltros">Aplicar filtros</button>
         </div>
       </div>
 
       <!-- TABLA (Escritorio) -->
       <div class="table-wrapper" id="tableContainer" tabindex="0" role="region" aria-label="Tabla de procesos">
         <table class="data-table">
-          <caption class="sr-only">Listado de procesos SECOP I y SECOP II</caption>
+          <caption class="sr-only">Listado de 50 procesos SECOP I y SECOP II por página</caption>
           <thead>
             <tr class="header-titles">
-              <th scope="col" style="width:38px;">
-                <input type="checkbox" id="chkSelectAll" aria-label="Seleccionar todos" onchange="toggleSelectAll(this.checked)">
+              <th scope="col" class="col-w-chk">
+                <input type="checkbox" id="chkSelectAll" aria-label="Seleccionar todos los procesos visibles">
               </th>
-              <th scope="col" style="width:68px;">Portal</th>
-              <th scope="col" style="width:195px;">
-                <button type="button" class="th-sort-btn" onclick="ordenarPor('entidad')">Entidad <span class="sort-indicator" id="sort-entidad">↕</span></button>
+              <th scope="col" class="col-w-portal">Portal</th>
+              <th scope="col" class="col-w-entity">
+                <button type="button" class="th-sort-btn" data-scope="todos" data-sort="entidad">Entidad <span class="sort-indicator" id="sort-todos-entidad">↕</span></button>
               </th>
-              <th scope="col" style="width:330px;">Objeto</th>
-              <th scope="col" style="width:130px;">
-                <button type="button" class="th-sort-btn" onclick="ordenarPor('precio_base')">Cuantía <span class="sort-indicator" id="sort-precio_base">↕</span></button>
+              <th scope="col" class="col-w-object">Objeto</th>
+              <th scope="col" class="col-w-budget">
+                <button type="button" class="th-sort-btn" data-scope="todos" data-sort="precio_base">Cuantía <span class="sort-indicator" id="sort-todos-precio_base">↕</span></button>
               </th>
-              <th scope="col" style="width:165px;">Modalidad</th>
-              <th scope="col" style="width:140px;">Número</th>
-              <th scope="col" style="width:130px;">
-                <button type="button" class="th-sort-btn" onclick="ordenarPor('fase')">Estado <span class="sort-indicator" id="sort-fase">↕</span></button>
+              <th scope="col" class="col-w-mod">Modalidad</th>
+              <th scope="col" class="col-w-code">Número</th>
+              <th scope="col" class="col-w-status">
+                <button type="button" class="th-sort-btn" data-scope="todos" data-sort="fase">Estado <span class="sort-indicator" id="sort-todos-fase">↕</span></button>
               </th>
-              <th scope="col" style="width:125px;">
-                <button type="button" class="th-sort-btn" onclick="ordenarPor('fecha_de_publicacion_del')">F. publicación <span class="sort-indicator" id="sort-fecha_de_publicacion_del">↓</span></button>
+              <th scope="col" class="col-w-date">
+                <button type="button" class="th-sort-btn" data-scope="todos" data-sort="fecha_de_publicacion_del">F. publicación <span class="sort-indicator" id="sort-todos-fecha_de_publicacion_del">↓</span></button>
               </th>
-              <th scope="col" style="width:160px;">Ubicación</th>
-              <th scope="col" style="width:155px;">Contratista(s)</th>
-              <th scope="col" style="width:100px;">UNSPSC</th>
+              <th scope="col" class="col-w-loc">Ubicación</th>
+              <th scope="col" class="col-w-contractor">Contratista(s)</th>
+              <th scope="col" class="col-w-unspsc">UNSPSC</th>
             </tr>
             <tr class="header-filters">
-              <th><button type="button" class="btn-clear-col" title="Borrar filtros" aria-label="Borrar filtros" onclick="clearColFilters()">✕</button></th>
-              <th>
-                <button type="button" class="portal-filter-trigger" id="btnColPortal" onclick="abrirModalPortales()">Todos</button>
-              </th>
-              <th><input type="text" id="colEntidad" class="col-filter" aria-label="Filtrar entidad" placeholder="Buscar" oninput="renderizarVistaPrincipal()"></th>
-              <th><input type="text" id="colObjeto" class="col-filter" aria-label="Filtrar objeto" placeholder="Buscar" oninput="renderizarVistaPrincipal()"></th>
-              <th><input type="text" id="colPresupuesto" class="col-filter" aria-label="Filtrar cuantía" placeholder="Buscar" oninput="renderizarVistaPrincipal()"></th>
-              <th><input type="text" id="colModalidad" class="col-filter" aria-label="Filtrar modalidad" placeholder="Buscar" oninput="renderizarVistaPrincipal()"></th>
-              <th><input type="text" id="colCodigo" class="col-filter" aria-label="Filtrar número" placeholder="Buscar" oninput="renderizarVistaPrincipal()"></th>
-              <th><input type="text" id="colEstado" class="col-filter" aria-label="Filtrar estado" placeholder="Buscar" oninput="renderizarVistaPrincipal()"></th>
-              <th><input type="text" id="colFecha" class="col-filter" aria-label="Filtrar fecha" placeholder="Buscar" oninput="renderizarVistaPrincipal()"></th>
-              <th><input type="text" id="colUbicacion" class="col-filter" aria-label="Filtrar ubicación" placeholder="Buscar" oninput="renderizarVistaPrincipal()"></th>
-              <th><input type="text" id="colContratista" class="col-filter" aria-label="Filtrar contratista" placeholder="Buscar" oninput="renderizarVistaPrincipal()"></th>
-              <th><input type="text" id="colUnspsc" class="col-filter" aria-label="Filtrar UNSPSC" placeholder="Código" oninput="renderizarVistaPrincipal()"></th>
+              <th><button type="button" class="btn-clear-col" id="btnClearColTodos" title="Borrar filtros de columna" aria-label="Borrar filtros de columna">✕</button></th>
+              <th><span class="col-filter-badge" id="lblPortalColTodos">S1+S2</span></th>
+              <th><input type="text" id="colEntidad" class="col-filter" data-scope="todos" aria-label="Filtrar entidad" placeholder="Filtrar"></th>
+              <th><input type="text" id="colObjeto" class="col-filter" data-scope="todos" aria-label="Filtrar objeto" placeholder="Filtrar"></th>
+              <th><input type="text" id="colPresupuesto" class="col-filter" data-scope="todos" aria-label="Filtrar cuantía" placeholder="Filtrar"></th>
+              <th><input type="text" id="colModalidad" class="col-filter" data-scope="todos" aria-label="Filtrar modalidad" placeholder="Filtrar"></th>
+              <th><input type="text" id="colCodigo" class="col-filter" data-scope="todos" aria-label="Filtrar número" placeholder="Filtrar"></th>
+              <th><input type="text" id="colEstado" class="col-filter" data-scope="todos" aria-label="Filtrar estado" placeholder="Filtrar"></th>
+              <th><input type="text" id="colFecha" class="col-filter" data-scope="todos" aria-label="Filtrar fecha" placeholder="Filtrar"></th>
+              <th><input type="text" id="colUbicacion" class="col-filter" data-scope="todos" aria-label="Filtrar ubicación" placeholder="Filtrar"></th>
+              <th><input type="text" id="colContratista" class="col-filter" data-scope="todos" aria-label="Filtrar contratista" placeholder="Filtrar"></th>
+              <th><input type="text" id="colUnspsc" class="col-filter" data-scope="todos" aria-label="Filtrar UNSPSC" placeholder="Código"></th>
             </tr>
           </thead>
           <tbody id="tableBody"></tbody>
@@ -436,118 +402,65 @@
       </div>
 
       <!-- TARJETAS (Automático en celular / opcional en escritorio) -->
-      <div class="cards-list" id="cardsContainer" style="display:none;"></div>
-    </section>
+      <div class="cards-list" id="cardsContainer" hidden></div>
 
-    <!-- VISTA 2: MIS SEGUIMIENTOS -->
-    <section id="view-seguimientos" class="view-section" aria-labelledby="heading-seguimientos">
-      <div class="page-header">
-        <h2 id="heading-seguimientos">Mis seguimientos</h2>
-        <div style="display:flex; gap:8px; flex-wrap:wrap;">
-          <button type="button" class="btn btn-primary" id="btnVerificarCambios" onclick="verificarActualizacionesSeguimientos()">
-            <span id="txtVerificarCambios">↻ Actualizar estados</span>
-          </button>
-          <button type="button" class="btn" onclick="exportarCSV('seguimientos')">⬇ CSV</button>
+      <!-- Paginación inferior para no regresar arriba tras leer 50 filas -->
+      <div class="pagination-footer" id="todosPaginationFooter">
+        <span class="page-meta" id="lblPaginaFooter">Mostrando hasta 50 contratos por página</span>
+        <div class="pagination" aria-label="Paginación inferior">
+          <button type="button" class="page-btn" id="btnPrevPageBottom" aria-label="Página anterior">‹ Anterior</button>
+          <span class="page-range" id="lblPaginaBottom">Pág. 1</span>
+          <button type="button" class="page-btn" id="btnNextPageBottom" aria-label="Página siguiente">Siguiente ›</button>
         </div>
       </div>
-
-      <div class="toolbar">
-        <div class="toolbar-left">
-          <div class="ctrl-group">
-            <label for="filtroSegCarpeta">Carpeta:</label>
-            <select id="filtroSegCarpeta" class="ctrl-select" onchange="renderSeguimientos()"></select>
-          </div>
-          <div class="ctrl-group">
-            <label for="filtroSegEstado">Etapa:</label>
-            <select id="filtroSegEstado" class="ctrl-select" onchange="renderSeguimientos()">
-              <option value="">Todas</option>
-              <option value="Por revisar">Por revisar</option>
-              <option value="Estudiando pliegos">Estudiando pliegos</option>
-              <option value="Preparando oferta">Preparando oferta</option>
-              <option value="Presentada">Oferta presentada</option>
-              <option value="Adjudicada">Adjudicada</option>
-              <option value="Descartada">Descartada</option>
-            </select>
-          </div>
-          <div class="ctrl-group">
-            <label for="filtroSegPortal">Portal:</label>
-            <select id="filtroSegPortal" class="ctrl-select" onchange="renderSeguimientos()">
-              <option value="">Todos</option>
-              <option value="S2">SECOP II</option>
-              <option value="S1">SECOP I</option>
-            </select>
-          </div>
-          <div class="ctrl-group">
-            <label for="segLayoutMode">Vista:</label>
-            <select id="segLayoutMode" class="ctrl-select" onchange="renderSeguimientos()">
-              <option value="cards" selected>Tarjetas</option>
-              <option value="kanban">Kanban</option>
-            </select>
-          </div>
-        </div>
-        <div class="kpi-strip">
-          <span class="kpi-pill">Procesos: <strong id="segCount">0</strong></span>
-          <span class="kpi-pill">Total: <strong id="segTotal">$ 0</strong></span>
-        </div>
-      </div>
-
-      <div id="contenedorSeguimientos"></div>
     </section>
 
-    <!-- VISTA 3: CARPETAS -->
-    <section id="view-carpetas" class="view-section" aria-labelledby="heading-carpetas">
-      <div class="page-header">
-        <h2 id="heading-carpetas">Carpetas</h2>
-        <button type="button" class="btn btn-primary" onclick="abrirModalNuevaCarpeta()">+ Nueva carpeta</button>
-      </div>
-      <div id="gridCarpetas"></div>
-    </section>
-
-    <!-- VISTA 4: MIS PERFILES -->
+    <!-- ================================================================ -->
+    <!-- VISTA 2: PERFILES (100% AUTÓNOMA: GESTIÓN + BÚSQUEDA + TABLA)     -->
+    <!-- ================================================================ -->
     <section id="view-perfiles" class="view-section" aria-labelledby="heading-perfiles">
       <div class="page-header">
         <h2 id="heading-perfiles">Mis perfiles</h2>
-        <div style="display:flex; gap:8px; flex-wrap:wrap;">
-          <button type="button" class="btn" onclick="restaurarPresetsDefecto()">Restaurar</button>
-          <button type="button" class="btn btn-primary" onclick="iniciarNuevoPerfilWizard()">+ Nuevo perfil</button>
+        <div class="btn-row">
+          <button type="button" class="btn" id="btnRestaurarPerfiles">Restaurar ejemplos</button>
+          <button type="button" class="btn btn-primary" id="btnNuevoPerfil">+ Nuevo perfil</button>
         </div>
       </div>
 
-      <div class="wizard-card" id="perfilWizardCard" style="display:none;">
+      <!-- Wizard de 5 pasos para crear/editar perfiles -->
+      <div class="wizard-card" id="perfilWizardCard" hidden>
         <h3 class="wizard-title" id="wizardTitle">Crear perfil</h3>
 
         <div class="wizard-stepper" role="tablist" aria-label="Pasos del perfil">
-          <button type="button" class="step-node active" id="stepNode-1" onclick="irPasoWizard(1)">
+          <button type="button" class="step-node active" id="stepNode-1" data-step="1">
             <span class="step-circle">1/5</span> <span>Actividad</span>
           </button>
           <span class="step-divider" aria-hidden="true"></span>
-          <button type="button" class="step-node" id="stepNode-2" onclick="irPasoWizard(2)">
+          <button type="button" class="step-node" id="stepNode-2" data-step="2">
             <span class="step-circle">2/5</span> <span>Modalidad</span>
           </button>
           <span class="step-divider" aria-hidden="true"></span>
-          <button type="button" class="step-node" id="stepNode-3" onclick="irPasoWizard(3)">
+          <button type="button" class="step-node" id="stepNode-3" data-step="3">
             <span class="step-circle">3/5</span> <span>Ubicación</span>
           </button>
           <span class="step-divider" aria-hidden="true"></span>
-          <button type="button" class="step-node" id="stepNode-4" onclick="irPasoWizard(4)">
+          <button type="button" class="step-node" id="stepNode-4" data-step="4">
             <span class="step-circle">4/5</span> <span>Cuantía</span>
           </button>
           <span class="step-divider" aria-hidden="true"></span>
-          <button type="button" class="step-node" id="stepNode-5" onclick="irPasoWizard(5)">
+          <button type="button" class="step-node" id="stepNode-5" data-step="5">
             <span class="step-circle">5/5</span> <span>Nombre</span>
           </button>
         </div>
 
         <div class="wizard-step-pane active" id="wizardStep-1">
           <div class="wizard-search-bar">
-            <div class="quick-search" style="max-width:100%;">
-              <input type="search" id="wizSearchAct" placeholder="Buscar actividad económica o UNSPSC..." oninput="filtrarActividadesWizard()">
+            <div class="quick-search quick-search-full">
+              <input type="search" id="wizSearchAct" aria-label="Buscar actividad económica" placeholder="Buscar actividad económica o UNSPSC...">
             </div>
           </div>
-
           <div class="activity-grid" id="wizardActivityGrid"></div>
-
-          <div class="grid-filters" style="margin-top:12px; padding-top:12px; border-top:1px solid var(--border);">
+          <div class="grid-filters wizard-extra-row">
             <div class="field">
               <label for="cfgUnspsc">Códigos UNSPSC adicionales</label>
               <input type="text" id="cfgUnspsc" placeholder="Ej: 8110, 7710, 7017">
@@ -560,17 +473,17 @@
         </div>
 
         <div class="wizard-step-pane" id="wizardStep-2">
-          <div class="grid-filters" style="max-width:740px; margin:0 auto;">
+          <div class="grid-filters wizard-narrow">
             <div class="field">
-              <label>Portales</label>
-              <div class="portal-toggle-group" style="margin-top:6px;">
+              <span class="field-group-label">Portales</span>
+              <div class="portal-toggle-group">
                 <label class="portal-check-pill">
                   <input type="checkbox" id="cfgPortalS2" checked>
-                  <span class="portal-badge s2" style="width:22px; height:22px; font-size:0.65rem;">S2</span> SECOP II
+                  <span class="portal-badge s2 badge-xs">S2</span> SECOP II
                 </label>
                 <label class="portal-check-pill">
                   <input type="checkbox" id="cfgPortalS1" checked>
-                  <span class="portal-badge s1" style="width:22px; height:22px; font-size:0.65rem;">S1</span> SECOP I
+                  <span class="portal-badge s1 badge-xs">S1</span> SECOP I
                 </label>
               </div>
             </div>
@@ -603,7 +516,7 @@
         </div>
 
         <div class="wizard-step-pane" id="wizardStep-3">
-          <div class="grid-filters" style="max-width:640px; margin:0 auto;">
+          <div class="grid-filters wizard-narrow-sm">
             <div class="field">
               <label for="cfgDepto">Departamento</label>
               <select id="cfgDepto">
@@ -651,7 +564,7 @@
         </div>
 
         <div class="wizard-step-pane" id="wizardStep-4">
-          <div class="grid-filters" style="max-width:640px; margin:0 auto;">
+          <div class="grid-filters wizard-narrow-sm">
             <div class="field">
               <label for="cfgMinPrice">Cuantía desde (COP)</label>
               <input type="number" id="cfgMinPrice" min="0" step="1000000" placeholder="0">
@@ -661,16 +574,16 @@
               <input type="number" id="cfgMaxPrice" min="0" step="1000000" placeholder="Sin límite">
             </div>
           </div>
-          <div style="display:flex; justify-content:center; gap:8px; flex-wrap:wrap; margin-top:12px;">
-            <button type="button" class="preset-chip" onclick="setRangoWizard('', '')">Cualquier cuantía</button>
-            <button type="button" class="preset-chip" onclick="setRangoWizard('10000000', '100000000')">$10M – $100M</button>
-            <button type="button" class="preset-chip" onclick="setRangoWizard('50000000', '500000000')">$50M – $500M</button>
-            <button type="button" class="preset-chip" onclick="setRangoWizard('500000000', '')">Más de $500M</button>
+          <div class="wizard-quick-ranges" id="wizardQuickRanges">
+            <button type="button" class="preset-chip" data-min="" data-max="">Cualquier cuantía</button>
+            <button type="button" class="preset-chip" data-min="10000000" data-max="100000000">$10M – $100M</button>
+            <button type="button" class="preset-chip" data-min="50000000" data-max="500000000">$50M – $500M</button>
+            <button type="button" class="preset-chip" data-min="500000000" data-max="">Más de $500M</button>
           </div>
         </div>
 
         <div class="wizard-step-pane" id="wizardStep-5">
-          <div class="grid-filters" style="max-width:740px; margin:0 auto;">
+          <div class="grid-filters wizard-narrow">
             <div class="field">
               <label for="cfgNombre">Nombre del perfil *</label>
               <input type="text" id="cfgNombre" placeholder="Ej: Huila Ambiental e Ingeniería">
@@ -685,42 +598,292 @@
                 <option value="365">Último año</option>
               </select>
             </div>
-            <div class="field" style="grid-column: 1 / -1;">
+            <div class="field field-span-all">
               <label for="cfgDescripcion">Descripción (opcional)</label>
               <textarea id="cfgDescripcion" rows="2" placeholder="Resumen breve..."></textarea>
             </div>
           </div>
 
-          <div style="max-width:740px; margin:12px auto 0; display:flex; flex-direction:column; gap:10px;">
-            <label style="display:flex; align-items:center; gap:8px; font-weight:600; cursor:pointer; color:var(--sage-900);">
+          <div class="wizard-narrow wizard-summary-wrap">
+            <label class="wizard-pin-check">
               <input type="checkbox" id="cfgFija">
-              Fijar como perfil predeterminado
+              Fijar como perfil predeterminado al abrir Perfiles
             </label>
-            <div id="wizardSummaryPreview" style="background:var(--brand-tint); border:1px solid var(--border); border-radius:var(--radius-sm); padding:12px; font-size:0.83rem;"></div>
+            <div id="wizardSummaryPreview" class="wizard-summary-box"></div>
           </div>
         </div>
 
         <div class="wizard-nav">
-          <button type="button" class="btn" onclick="cerrarWizardPerfil()">Cancelar</button>
-          <button type="button" class="btn" id="btnWizPrev" onclick="moverPasoWizard(-1)">Atrás</button>
-          <button type="button" class="btn btn-primary" id="btnWizNext" onclick="moverPasoWizard(1)">Siguiente</button>
-          <button type="button" class="btn btn-primary" id="btnWizSave" style="display:none;" onclick="guardarPresetPersonalizado()">Guardar perfil</button>
+          <button type="button" class="btn" id="btnWizCancel">Cancelar</button>
+          <button type="button" class="btn" id="btnWizPrev">Atrás</button>
+          <button type="button" class="btn btn-primary" id="btnWizNext">Siguiente</button>
+          <button type="button" class="btn btn-primary" id="btnWizSave" hidden>Guardar perfil</button>
         </div>
       </div>
 
+      <!-- Tarjetas de perfiles disponibles -->
       <div class="cards-grid" id="gridPerfiles"></div>
+
+      <!-- ESPACIO DE RESULTADOS INTEGRADO DENTRO DE PERFILES (sin redirigir) -->
+      <div class="perfil-workspace" id="perfilWorkspace" hidden>
+        <div class="perfil-active-banner">
+          <div class="perfil-active-info">
+            <span class="strip-label">Perfil activo</span>
+            <h3 id="perfilActivoTitulo">Selecciona un perfil</h3>
+            <div class="tag-list" id="perfilActivoTags"></div>
+          </div>
+          <div class="btn-row">
+            <button type="button" class="btn btn-sm" id="btnEditarPerfilActivo">✎ Editar perfil</button>
+            <button type="button" class="btn btn-sm" id="btnRefreshPerfil" title="Actualizar resultados del perfil">↻ Actualizar</button>
+          </div>
+        </div>
+
+        <div class="toolbar">
+          <div class="toolbar-left">
+            <div class="quick-search">
+              <input type="search" id="perfilSearchInput" aria-label="Buscar dentro del perfil activo" placeholder="Buscar dentro de este perfil...">
+              <button type="button" class="quick-search-btn" id="btnPerfilQuickSearch" aria-label="Buscar en perfil">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+              </button>
+            </div>
+
+            <div class="source-segmented" role="group" aria-label="Fuente del perfil" id="perfilPortalGroup">
+              <button type="button" class="seg-btn is-active" data-portal="ALL" aria-pressed="true">Todos</button>
+              <button type="button" class="seg-btn" data-portal="S2" aria-pressed="false">SECOP II</button>
+              <button type="button" class="seg-btn" data-portal="S1" aria-pressed="false">SECOP I</button>
+            </div>
+
+            <div class="ctrl-group">
+              <label for="perfilViewFilterMode">Ver:</label>
+              <select id="perfilViewFilterMode" class="ctrl-select">
+                <option value="all">Todos</option>
+                <option value="tracked">En seguimiento</option>
+                <option value="starred">Favoritos</option>
+                <option value="open">Abiertos</option>
+                <option value="with_notes">Con notas</option>
+              </select>
+            </div>
+
+            <button type="button" class="btn" id="btnPerfilToggleDrawer" aria-expanded="false" aria-controls="perfilRefineDrawer">
+              ⚙ Refinar
+            </button>
+          </div>
+
+          <div class="toolbar-right">
+            <div class="ctrl-group">
+              <label for="perfilLayoutMode">Vista:</label>
+              <select id="perfilLayoutMode" class="ctrl-select">
+                <option value="auto" selected>Automática</option>
+                <option value="table">Tabla</option>
+                <option value="cards">Tarjetas</option>
+              </select>
+            </div>
+
+            <button type="button" class="btn" id="btnExportPerfil" title="Exportar CSV de este perfil">⬇ CSV</button>
+
+            <div class="pagination" aria-label="Paginación de perfil">
+              <button type="button" class="page-btn" id="btnPerfilPrevPage" aria-label="Página anterior del perfil">‹ Anterior</button>
+              <span class="page-range" id="lblPerfilPagina">Pág. 1</span>
+              <button type="button" class="page-btn" id="btnPerfilNextPage" aria-label="Página siguiente del perfil">Siguiente ›</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Refinamientos adicionales sin salir del perfil -->
+        <div class="api-drawer" id="perfilRefineDrawer">
+          <div class="drawer-title-row">
+            <h2>Refinar búsqueda sobre este perfil</h2>
+            <span class="drawer-hint">No modifica la configuración guardada del perfil</span>
+          </div>
+          <div class="grid-filters">
+            <div class="field">
+              <label for="perfilRefEntidad">Entidad</label>
+              <input type="text" id="perfilRefEntidad" placeholder="Filtrar por entidad...">
+            </div>
+            <div class="field">
+              <label for="perfilRefCiudad">Municipio</label>
+              <input type="text" id="perfilRefCiudad" list="dlCiudadesPrincipales" placeholder="Sobrescribir municipio...">
+            </div>
+            <div class="field">
+              <label for="perfilRefModalidad">Modalidad</label>
+              <select id="perfilRefModalidad">
+                <option value="">Según el perfil</option>
+                <option value="SOLO_OFERTABLES">Solo Ofertables</option>
+                <option value="Mínima cuantía">Mínima Cuantía</option>
+                <option value="Licitación pública">Licitación Pública</option>
+                <option value="Selección abreviada menor cuantía">Selección Abreviada Menor Cuantía</option>
+                <option value="Concurso de méritos">Concurso de Méritos</option>
+                <option value="Regimen Especial">Régimen Especial</option>
+                <option value="TODAS">Todas</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="perfilRefFecha">Publicación</label>
+              <select id="perfilRefFecha">
+                <option value="">Según el perfil</option>
+                <option value="7">Últimos 7 días</option>
+                <option value="15">Últimos 15 días</option>
+                <option value="30">Últimos 30 días</option>
+                <option value="90">Últimos 3 meses</option>
+                <option value="365">Último año</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="perfilRefMinPrice">Cuantía desde (COP)</label>
+              <input type="number" id="perfilRefMinPrice" min="0" step="1000000" placeholder="Según el perfil">
+            </div>
+            <div class="field">
+              <label for="perfilRefMaxPrice">Cuantía hasta (COP)</label>
+              <input type="number" id="perfilRefMaxPrice" min="0" step="1000000" placeholder="Según el perfil">
+            </div>
+          </div>
+          <div class="drawer-actions">
+            <button type="button" class="btn" id="btnPerfilLimpiarRef">Limpiar refinamientos</button>
+            <button type="button" class="btn btn-primary" id="btnPerfilAplicarRef">Aplicar</button>
+          </div>
+        </div>
+
+        <div class="active-filters-bar" id="perfilActiveFiltersBar" hidden aria-label="Refinamientos activos del perfil"></div>
+
+        <!-- Tabla de resultados dentro de Perfiles -->
+        <div class="table-wrapper" id="perfilTableContainer" tabindex="0" role="region" aria-label="Tabla de contratos del perfil">
+          <table class="data-table">
+            <caption class="sr-only">Contratos encontrados para el perfil activo (50 por página)</caption>
+            <thead>
+              <tr class="header-titles">
+                <th scope="col" class="col-w-portal">Portal</th>
+                <th scope="col" class="col-w-entity">
+                  <button type="button" class="th-sort-btn" data-scope="perfiles" data-sort="entidad">Entidad <span class="sort-indicator" id="sort-perfiles-entidad">↕</span></button>
+                </th>
+                <th scope="col" class="col-w-object">Objeto</th>
+                <th scope="col" class="col-w-budget">
+                  <button type="button" class="th-sort-btn" data-scope="perfiles" data-sort="precio_base">Cuantía <span class="sort-indicator" id="sort-perfiles-precio_base">↕</span></button>
+                </th>
+                <th scope="col" class="col-w-mod">Modalidad</th>
+                <th scope="col" class="col-w-code">Número</th>
+                <th scope="col" class="col-w-status">
+                  <button type="button" class="th-sort-btn" data-scope="perfiles" data-sort="fase">Estado <span class="sort-indicator" id="sort-perfiles-fase">↕</span></button>
+                </th>
+                <th scope="col" class="col-w-date">
+                  <button type="button" class="th-sort-btn" data-scope="perfiles" data-sort="fecha_de_publicacion_del">F. publicación <span class="sort-indicator" id="sort-perfiles-fecha_de_publicacion_del">↓</span></button>
+                </th>
+                <th scope="col" class="col-w-loc">Ubicación</th>
+                <th scope="col" class="col-w-contractor">Contratista(s)</th>
+                <th scope="col" class="col-w-unspsc">UNSPSC</th>
+              </tr>
+              <tr class="header-filters">
+                <th><button type="button" class="btn-clear-col" id="btnClearColPerfil" title="Borrar filtros de columna" aria-label="Borrar filtros de columna del perfil">✕</button></th>
+                <th><input type="text" id="pColEntidad" class="col-filter" data-scope="perfiles" aria-label="Filtrar entidad en perfil" placeholder="Filtrar"></th>
+                <th><input type="text" id="pColObjeto" class="col-filter" data-scope="perfiles" aria-label="Filtrar objeto en perfil" placeholder="Filtrar"></th>
+                <th><input type="text" id="pColPresupuesto" class="col-filter" data-scope="perfiles" aria-label="Filtrar cuantía en perfil" placeholder="Filtrar"></th>
+                <th><input type="text" id="pColModalidad" class="col-filter" data-scope="perfiles" aria-label="Filtrar modalidad en perfil" placeholder="Filtrar"></th>
+                <th><input type="text" id="pColCodigo" class="col-filter" data-scope="perfiles" aria-label="Filtrar número en perfil" placeholder="Filtrar"></th>
+                <th><input type="text" id="pColEstado" class="col-filter" data-scope="perfiles" aria-label="Filtrar estado en perfil" placeholder="Filtrar"></th>
+                <th><input type="text" id="pColFecha" class="col-filter" data-scope="perfiles" aria-label="Filtrar fecha en perfil" placeholder="Filtrar"></th>
+                <th><input type="text" id="pColUbicacion" class="col-filter" data-scope="perfiles" aria-label="Filtrar ubicación en perfil" placeholder="Filtrar"></th>
+                <th><input type="text" id="pColContratista" class="col-filter" data-scope="perfiles" aria-label="Filtrar contratista en perfil" placeholder="Filtrar"></th>
+                <th><input type="text" id="pColUnspsc" class="col-filter" data-scope="perfiles" aria-label="Filtrar UNSPSC en perfil" placeholder="Código"></th>
+              </tr>
+            </thead>
+            <tbody id="perfilTableBody"></tbody>
+          </table>
+        </div>
+
+        <div class="cards-list" id="perfilCardsContainer" hidden></div>
+
+        <div class="pagination-footer" id="perfilPaginationFooter">
+          <span class="page-meta" id="lblPerfilPaginaFooter">Mostrando hasta 50 contratos por página</span>
+          <div class="pagination" aria-label="Paginación inferior de perfil">
+            <button type="button" class="page-btn" id="btnPerfilPrevPageBottom" aria-label="Página anterior del perfil">‹ Anterior</button>
+            <span class="page-range" id="lblPerfilPaginaBottom">Pág. 1</span>
+            <button type="button" class="page-btn" id="btnPerfilNextPageBottom" aria-label="Página siguiente del perfil">Siguiente ›</button>
+          </div>
+        </div>
+      </div>
     </section>
 
-    <!-- VISTA 5: PAPELERA -->
+    <!-- ================================================================ -->
+    <!-- VISTA 3: MIS SEGUIMIENTOS                                         -->
+    <!-- ================================================================ -->
+    <section id="view-seguimientos" class="view-section" aria-labelledby="heading-seguimientos">
+      <div class="page-header">
+        <h2 id="heading-seguimientos">Mis seguimientos</h2>
+        <div class="btn-row">
+          <button type="button" class="btn btn-primary" id="btnVerificarCambios">
+            <span id="txtVerificarCambios">↻ Actualizar estados</span>
+          </button>
+          <button type="button" class="btn" id="btnExportSeguimientos">⬇ CSV</button>
+        </div>
+      </div>
+
+      <div class="toolbar">
+        <div class="toolbar-left">
+          <div class="ctrl-group">
+            <label for="filtroSegCarpeta">Carpeta:</label>
+            <select id="filtroSegCarpeta" class="ctrl-select"></select>
+          </div>
+          <div class="ctrl-group">
+            <label for="filtroSegEstado">Etapa:</label>
+            <select id="filtroSegEstado" class="ctrl-select">
+              <option value="">Todas</option>
+              <option value="Por revisar">Por revisar</option>
+              <option value="Estudiando pliegos">Estudiando pliegos</option>
+              <option value="Preparando oferta">Preparando oferta</option>
+              <option value="Presentada">Oferta presentada</option>
+              <option value="Adjudicada">Adjudicada</option>
+              <option value="Descartada">Descartada</option>
+            </select>
+          </div>
+          <div class="ctrl-group">
+            <label for="filtroSegPortal">Portal:</label>
+            <select id="filtroSegPortal" class="ctrl-select">
+              <option value="">Todos</option>
+              <option value="S2">SECOP II</option>
+              <option value="S1">SECOP I</option>
+            </select>
+          </div>
+          <div class="ctrl-group">
+            <label for="segLayoutMode">Vista:</label>
+            <select id="segLayoutMode" class="ctrl-select">
+              <option value="cards" selected>Tarjetas</option>
+              <option value="kanban">Kanban</option>
+            </select>
+          </div>
+        </div>
+        <div class="kpi-strip">
+          <span class="kpi-pill">Procesos: <strong id="segCount">0</strong></span>
+          <span class="kpi-pill">Total: <strong id="segTotal">$ 0</strong></span>
+        </div>
+      </div>
+
+      <div id="contenedorSeguimientos"></div>
+    </section>
+
+    <!-- ================================================================ -->
+    <!-- VISTA 4: CARPETAS                                                 -->
+    <!-- ================================================================ -->
+    <section id="view-carpetas" class="view-section" aria-labelledby="heading-carpetas">
+      <div class="page-header">
+        <h2 id="heading-carpetas">Carpetas</h2>
+        <button type="button" class="btn btn-primary" id="btnNuevaCarpeta">+ Nueva carpeta</button>
+      </div>
+      <div id="gridCarpetas"></div>
+    </section>
+
+    <!-- ================================================================ -->
+    <!-- VISTA 5: PAPELERA                                                 -->
+    <!-- ================================================================ -->
     <section id="view-papelera" class="view-section" aria-labelledby="heading-papelera">
       <div class="page-header">
         <h2 id="heading-papelera">Papelera</h2>
-        <button type="button" class="btn btn-danger" onclick="vaciarPapelera()">Vaciar papelera</button>
+        <button type="button" class="btn btn-danger" id="btnVaciarPapelera">Vaciar papelera</button>
       </div>
       <div id="contenedorPapelera"></div>
     </section>
 
-    <!-- VISTA 6: CUENTA Y RESPALDO -->
+    <!-- ================================================================ -->
+    <!-- VISTA 6: CUENTA Y RESPALDO                                        -->
+    <!-- ================================================================ -->
     <section id="view-ajustes" class="view-section" aria-labelledby="heading-ajustes">
       <div class="page-header">
         <h2 id="heading-ajustes">Mi cuenta</h2>
@@ -729,46 +892,46 @@
       <div class="cards-grid">
         <div class="box-card" id="accountCardSignedOut">
           <div>
-            <h3 style="margin:0 0 8px; color:var(--sage-900);">Iniciar sesión</h3>
-            <p style="color:var(--text-muted); font-size:0.84rem; margin:0;">
+            <h3 class="box-card-title">Iniciar sesión</h3>
+            <p class="box-card-desc">
               Ingresa con tu cuenta de Google para guardar tus seguimientos, carpetas y perfiles de forma privada.
             </p>
           </div>
           <div>
-            <button type="button" class="btn btn-primary" id="btnGoogleSignIn" onclick="iniciarSesionGoogle()">
+            <button type="button" class="btn btn-primary" id="btnGoogleSignIn">
               <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M21.35 11.1h-9.18v2.92h5.27c-.23 1.38-1.45 4.05-5.27 4.05-3.17 0-5.76-2.63-5.76-5.87s2.59-5.87 5.76-5.87c1.81 0 3.02.77 3.71 1.43l2.53-2.44C16.79 3.81 14.7 2.9 12.17 2.9 7.12 2.9 3.03 7 3.03 12.2s4.09 9.3 9.14 9.3c5.28 0 8.78-3.71 8.78-8.94 0-.6-.07-1.06-.15-1.46z"/></svg>
               <span>Continuar con Google</span>
             </button>
           </div>
         </div>
 
-        <div class="box-card" id="accountCardSignedIn" style="display:none;">
+        <div class="box-card" id="accountCardSignedIn" hidden>
           <div>
-            <h3 style="margin:0 0 8px; color:var(--sage-900);">Sesión activa</h3>
-            <div style="display:flex; align-items:center; gap:10px; margin-top:10px;">
-              <span class="user-avatar" id="accountAvatarInitials" style="width:38px; height:38px; font-size:0.95rem;" aria-hidden="true">U</span>
+            <h3 class="box-card-title">Sesión activa</h3>
+            <div class="account-profile-row">
+              <span class="user-avatar user-avatar-lg" id="accountAvatarInitials" aria-hidden="true">U</span>
               <div>
-                <div style="font-weight:700; color:var(--text-main);" id="accountDisplayName">Usuario</div>
-                <div style="font-size:0.78rem; color:var(--text-muted);">Cuenta de Google</div>
+                <div class="account-display-name" id="accountDisplayName">Usuario</div>
+                <div class="account-provider-label">Cuenta de Google</div>
               </div>
             </div>
           </div>
           <div>
-            <button type="button" class="btn btn-danger" onclick="cerrarSesionGoogle()">Cerrar sesión</button>
+            <button type="button" class="btn btn-danger" id="btnGoogleSignOut">Cerrar sesión</button>
           </div>
         </div>
 
         <div class="box-card">
           <div>
-            <h3 style="margin:0 0 8px; color:var(--sage-900);">Respaldo</h3>
-            <p style="color:var(--text-muted); font-size:0.84rem; margin:0;">
+            <h3 class="box-card-title">Respaldo</h3>
+            <p class="box-card-desc">
               Exporta o restaura tus seguimientos, carpetas y perfiles en archivo JSON.
             </p>
           </div>
-          <div style="display:flex; gap:8px; flex-wrap:wrap;">
-            <button type="button" class="btn btn-primary" onclick="exportarRespaldoJSON()">⬇ Exportar</button>
-            <input type="file" id="inputImportarJSON" accept=".json" style="display:none;" onchange="importarRespaldoJSON(event)">
-            <button type="button" class="btn btn-outline-green" onclick="document.getElementById('inputImportarJSON').click()">⬆ Importar</button>
+          <div class="btn-row">
+            <button type="button" class="btn btn-primary" id="btnExportarJSON">⬇ Exportar</button>
+            <input type="file" id="inputImportarJSON" accept=".json" hidden>
+            <button type="button" class="btn btn-outline-green" id="btnImportarJSON">⬆ Importar</button>
           </div>
         </div>
       </div>
@@ -779,60 +942,43 @@
   <!-- MODALES NATIVOS <dialog>                                             -->
   <!-- ==================================================================== -->
 
-  <!-- Modal 1: Portal de origen -->
-  <dialog id="portalModal" closedby="any" aria-labelledby="portalModalTitle">
-    <div class="dialog-head">
-      <h1 id="portalModalTitle">Portal de origen</h1>
-      <button type="button" class="dialog-close-btn" onclick="document.getElementById('portalModal').close()" aria-label="Cerrar">✕</button>
+  <!-- Modal 1: Detalle completo bajo demanda (SECOP I y SECOP II) -->
+  <dialog id="contractDetailDialog" class="dialog-detail" closedby="any" aria-labelledby="contractDetailTitle">
+    <div class="dialog-head dialog-detail-head">
+      <div class="dialog-detail-title-wrap">
+        <h1 id="contractDetailTitle">Detalle del proceso</h1>
+        <p id="contractDetailSub" class="dialog-detail-sub"></p>
+      </div>
+      <div class="dialog-detail-head-actions">
+        <a id="btnDetailNewTab" href="#" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline-green">
+          Nueva pestaña ↗
+        </a>
+        <button type="button" class="btn btn-sm" id="btnDetailRefresh" title="Volver a consultar Datos Abiertos">↻ Actualizar</button>
+        <button type="button" class="dialog-close-btn" id="btnDetailClose" aria-label="Cerrar detalle">✕</button>
+      </div>
     </div>
-    <div class="dialog-body">
-      <label class="portal-option-row">
-        <input type="checkbox" id="modalPortalAll" onchange="toggleTodosPortalesModal(this.checked)">
-        <strong>Todos los portales</strong>
-      </label>
-      <label class="portal-option-row">
-        <input type="checkbox" id="modalPortalS1">
-        <span class="portal-badge s1">S1</span>
-        <strong>SECOP I</strong>
-      </label>
-      <label class="portal-option-row">
-        <input type="checkbox" id="modalPortalS2">
-        <span class="portal-badge s2">S2</span>
-        <strong>SECOP II</strong>
-      </label>
-    </div>
+    <div class="dialog-body dialog-detail-body" id="contractDetailBody"></div>
     <div class="dialog-foot">
-      <button type="button" class="btn" onclick="document.getElementById('portalModal').close()">Cancelar</button>
-      <button type="button" class="btn btn-primary" onclick="aplicarPortalesDesdeModal()">Aplicar</button>
+      <button type="button" class="btn" id="btnDetailCloseFoot">Cerrar</button>
     </div>
   </dialog>
 
-  <!-- Modal 2: Documentos y expediente -->
-  <dialog id="docsModal" class="dialog-wide" closedby="any" aria-labelledby="docsModalTitle">
-    <div class="dialog-head">
-      <h1 id="docsModalTitle">Documentos del proceso</h1>
-      <button type="button" class="dialog-close-btn" onclick="document.getElementById('docsModal').close()" aria-label="Cerrar">✕</button>
-    </div>
-    <div class="dialog-body" id="docsModalBody"></div>
-    <div class="dialog-foot" id="docsModalFoot"></div>
-  </dialog>
-
-  <!-- Modal 3: Seguimiento, Carpeta y Nota -->
+  <!-- Modal 2: Seguimiento, Carpeta y Nota -->
   <dialog id="folderModal" closedby="any" aria-labelledby="folderModalTitle">
     <div class="dialog-head">
       <h1 id="folderModalTitle">Seguimiento y carpeta</h1>
-      <button type="button" class="dialog-close-btn" onclick="cerrarModalCarpeta()" aria-label="Cerrar">✕</button>
+      <button type="button" class="dialog-close-btn" id="btnCloseFolderModal" aria-label="Cerrar">✕</button>
     </div>
     <div class="dialog-body">
-      <div id="folderModalEmptyState" style="display:none; text-align:center; padding:8px 0 14px;">
+      <div id="folderModalEmptyState" class="modal-empty-folder" hidden>
         <svg width="64" height="52" viewBox="0 0 80 64" fill="none" aria-hidden="true">
           <path d="M6 12C6 8.686 8.686 6 12 6H29L35 14H68C71.314 14 74 16.686 74 20V52C74 55.314 71.314 58 68 58H12C8.686 58 6 55.314 6 52V12Z" fill="#dce6df" stroke="#4b6e5a" stroke-width="2"/>
           <path d="M40 28V44M32 36H48" stroke="#1e2d25" stroke-width="3" stroke-linecap="round"/>
         </svg>
-        <p style="margin:6px 0 0; font-weight:600; color:var(--sage-900);">Crea tu primera carpeta abajo</p>
+        <p class="modal-empty-folder-title">Crea tu primera carpeta abajo</p>
       </div>
 
-      <div class="field" style="margin-bottom:10px;">
+      <div class="field field-gap">
         <label for="selModalEstado">Etapa</label>
         <select id="selModalEstado">
           <option value="Por revisar">Por revisar</option>
@@ -843,15 +989,15 @@
           <option value="Descartada">Descartada</option>
         </select>
       </div>
-      <div class="field" style="margin-bottom:10px;">
+      <div class="field field-gap">
         <label for="selModalCarpeta">Carpeta</label>
         <select id="selModalCarpeta"></select>
       </div>
-      <div class="field" style="margin-bottom:10px;">
+      <div class="field field-gap">
         <label for="txtModalNuevaCarpeta">Nueva carpeta (opcional)</label>
         <input type="text" id="txtModalNuevaCarpeta" placeholder="Nombre de carpeta...">
       </div>
-      <div class="field" style="margin-bottom:10px;">
+      <div class="field field-gap">
         <label for="txtModalFechaRecordatorio">Recordatorio (opcional)</label>
         <input type="date" id="txtModalFechaRecordatorio">
       </div>
@@ -861,63 +1007,63 @@
       </div>
     </div>
     <div class="dialog-foot">
-      <button type="button" class="btn" onclick="cerrarModalCarpeta()">Cancelar</button>
-      <button type="button" class="btn btn-primary" onclick="confirmarAsignarCarpeta()">Guardar</button>
+      <button type="button" class="btn" id="btnCancelFolderModal">Cancelar</button>
+      <button type="button" class="btn btn-primary" id="btnConfirmFolderModal">Guardar</button>
     </div>
   </dialog>
 
-  <!-- Modal 4: Nueva Carpeta -->
+  <!-- Modal 3: Nueva Carpeta -->
   <dialog id="newFolderModal" closedby="any" aria-labelledby="newFolderModalTitle">
     <div class="dialog-head">
       <h1 id="newFolderModalTitle">Nueva carpeta</h1>
-      <button type="button" class="dialog-close-btn" onclick="document.getElementById('newFolderModal').close()" aria-label="Cerrar">✕</button>
+      <button type="button" class="dialog-close-btn" id="btnCloseNewFolderModal" aria-label="Cerrar">✕</button>
     </div>
     <div class="dialog-body">
       <div class="field">
         <label for="txtNombreCarpetaNueva">Nombre *</label>
-        <input type="text" id="txtNombreCarpetaNueva" placeholder="Ej: Consultorías 2026" onkeydown="if(event.key==='Enter') confirmarCrearCarpeta();">
+        <input type="text" id="txtNombreCarpetaNueva" placeholder="Ej: Consultorías 2026">
       </div>
     </div>
     <div class="dialog-foot">
-      <button type="button" class="btn" onclick="document.getElementById('newFolderModal').close()">Cancelar</button>
-      <button type="button" class="btn btn-primary" onclick="confirmarCrearCarpeta()">Crear</button>
+      <button type="button" class="btn" id="btnCancelNewFolderModal">Cancelar</button>
+      <button type="button" class="btn btn-primary" id="btnConfirmNewFolderModal">Crear</button>
     </div>
   </dialog>
 
-  <!-- Modal 5: Análisis -->
+  <!-- Modal 4: Análisis -->
   <dialog id="analysisModal" closedby="any" aria-labelledby="analysisTitle">
     <div class="dialog-head">
       <h1 id="analysisTitle">Análisis</h1>
-      <button type="button" class="dialog-close-btn" onclick="document.getElementById('analysisModal').close()" aria-label="Cerrar">✕</button>
+      <button type="button" class="dialog-close-btn" id="btnCloseAnalysisModal" aria-label="Cerrar">✕</button>
     </div>
-    <div class="dialog-body" id="analysisBody" style="line-height:1.6;"></div>
+    <div class="dialog-body analysis-body" id="analysisBody"></div>
   </dialog>
 
-  <!-- Modal 6: Notificaciones -->
+  <!-- Modal 5: Notificaciones -->
   <dialog id="notifModal" closedby="any" aria-labelledby="notifModalTitle">
     <div class="dialog-head">
       <h1 id="notifModalTitle">Alertas y novedades</h1>
-      <button type="button" class="dialog-close-btn" onclick="document.getElementById('notifModal').close()" aria-label="Cerrar">✕</button>
+      <button type="button" class="dialog-close-btn" id="btnCloseNotifModal" aria-label="Cerrar">✕</button>
     </div>
     <div class="dialog-body" id="notifModalBody"></div>
     <div class="dialog-foot">
-      <button type="button" class="btn btn-primary" onclick="document.getElementById('notifModal').close(); switchView('seguimientos'); verificarActualizacionesSeguimientos();">
+      <button type="button" class="btn btn-primary" id="btnNotifRefreshEstados">
         ↻ Actualizar estados
       </button>
     </div>
   </dialog>
 
-  <!-- Modal 7: Respaldo de acceso en navegador externo -->
+  <!-- Modal 6: Respaldo de acceso en navegador externo -->
   <dialog id="authFallbackModal" closedby="any" aria-labelledby="authFallbackTitle">
     <div class="dialog-head">
       <h1 id="authFallbackTitle">Iniciar sesión con Google</h1>
-      <button type="button" class="dialog-close-btn" onclick="document.getElementById('authFallbackModal').close()" aria-label="Cerrar">✕</button>
+      <button type="button" class="dialog-close-btn" id="btnCloseAuthFallback" aria-label="Cerrar">✕</button>
     </div>
     <div class="dialog-body">
-      <p style="margin:0 0 12px; color:var(--text-secondary); font-size:0.86rem;" id="authFallbackMsg">
+      <p class="auth-fallback-msg" id="authFallbackMsg">
         Tu navegador bloqueó la ventana emergente de Google. Abre la página directamente en una pestaña para continuar.
       </p>
-      <a id="authFallbackLink" href="#" target="_blank" rel="noopener noreferrer" class="btn btn-primary" style="width:100%;">
+      <a id="authFallbackLink" href="#" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-full">
         Abrir en el navegador para iniciar sesión ↗
       </a>
     </div>
@@ -926,6 +1072,6 @@
   <div class="toast-stack" id="toastStack" aria-live="polite" aria-atomic="true"></div>
 
   <script type="module" src="firebase-client.js"></script>
-  <script src="app.js" defer></script>
+  <script type="module" src="app.js"></script>
 </body>
 </html>
