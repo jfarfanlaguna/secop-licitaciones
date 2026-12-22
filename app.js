@@ -15,7 +15,7 @@ import {
   formatCop,
   formatCopCompact,
   getBogotaDateISO
-} from './js/security.js?v=10';
+} from './js/security.js?v=11';
 
 import {
   PAGE_SIZE,
@@ -31,7 +31,7 @@ import {
   clasificarEstado,
   calcularEtiquetaFrescura,
   calcularDiasHastaCierre
-} from './js/secop-api.js?v=10';
+} from './js/secop-api.js?v=11';
 
 import {
   applySiteConfigToDOM,
@@ -48,7 +48,7 @@ import {
   resetAdminDirtyState,
   initLandingInteractions,
   getSiteConfig
-} from './js/site-config.js?v=10';
+} from './js/site-config.js?v=11';
 
 function portalLabel(portal) {
   return portal === 'S1' ? 'SECOP 1' : 'SECOP 2';
@@ -692,7 +692,7 @@ async function abrirDetalleContrato(itemOrRef, { standalone = false } = {}) {
   }
 
   try {
-    const mod = await import('./js/detail-modal.js?v=10');
+    const mod = await import('./js/detail-modal.js?v=11');
     detailModuleRef = mod;
     await mod.openContractDetail({
       portal,
@@ -737,7 +737,10 @@ function getTodosFiltros() {
     unspscCodes: unspscRaw ? unspscRaw.split(',').map(c => c.trim()).filter(Boolean) : [],
     minPrice: document.getElementById('filtroMinPrice').value.trim(),
     maxPrice: document.getElementById('filtroMaxPrice').value.trim(),
-    diasVentana: document.getElementById('filtroFecha').value || '30'
+    diasVentana: document.getElementById('filtroFecha').value || '30',
+    fuente: document.getElementById('filtroFuente')?.value || 'ALL',
+    estado: document.getElementById('filtroEstado')?.value || '',
+    contratista: document.getElementById('filtroContratista')?.value.trim() || ''
   };
 }
 
@@ -756,6 +759,8 @@ function getPerfilFiltros() {
   const refFecha = document.getElementById('perfilRefFecha').value;
   const refMin = document.getElementById('perfilRefMinPrice').value.trim();
   const refMax = document.getElementById('perfilRefMaxPrice').value.trim();
+  const refEstado = document.getElementById('perfilRefEstado')?.value || '';
+  const refContratista = document.getElementById('perfilRefContratista')?.value.trim() || '';
 
   const mergedQ = [p.query || '', refQuery].filter(Boolean).join(' ').trim();
   const unspscRaw = (p.unspsc || '').trim();
@@ -770,7 +775,9 @@ function getPerfilFiltros() {
     unspscCodes: unspscRaw ? unspscRaw.split(',').map(c => c.trim()).filter(Boolean) : [],
     minPrice: refMin !== '' ? refMin : (p.minPrice || ''),
     maxPrice: refMax !== '' ? refMax : (p.maxPrice || ''),
-    diasVentana: refFecha || p.fecha || '30'
+    diasVentana: refFecha || p.fecha || '30',
+    estado: refEstado,
+    contratista: refContratista
   };
 }
 
@@ -866,7 +873,11 @@ async function ejecutarConsultaScope(scope, { forceRefresh = false } = {}) {
   const filtros = isTodos ? getTodosFiltros() : getPerfilFiltros();
   if (!filtros) return;
 
-  const portals = { s2: true, s1: true };
+  const portals = isTodos && filtros.fuente === 'S2'
+    ? { s2: true, s1: false }
+    : isTodos && filtros.fuente === 'S1'
+      ? { s2: false, s1: true }
+      : { s2: true, s1: true };
   state.loading = true;
   if (isTodos) {
     todosState.hasSearched = true;
@@ -1037,6 +1048,9 @@ function renderActiveFiltersChips(scope) {
     if (f.minPrice) chips.push({ label: `Desde: ${formatCopCompact(f.minPrice)}`, clear: () => { document.getElementById('filtroMinPrice').value = ''; } });
     if (f.maxPrice) chips.push({ label: `Hasta: ${formatCopCompact(f.maxPrice)}`, clear: () => { document.getElementById('filtroMaxPrice').value = ''; } });
     if (f.diasVentana !== '30') chips.push({ label: `Últimos ${f.diasVentana} días`, clear: () => { document.getElementById('filtroFecha').value = '30'; } });
+    if (f.fuente && f.fuente !== 'ALL') chips.push({ label: `Fuente: ${f.fuente === 'S1' ? 'SECOP 1' : 'SECOP 2'}`, clear: () => { document.getElementById('filtroFuente').value = 'ALL'; } });
+    if (f.estado) chips.push({ label: `Estado: ${f.estado}`, clear: () => { document.getElementById('filtroEstado').value = ''; } });
+    if (f.contratista) chips.push({ label: `Contratista: ${f.contratista}`, clear: () => { document.getElementById('filtroContratista').value = ''; } });
   } else {
     const q = document.getElementById('perfilSearchInput').value.trim();
     const ent = document.getElementById('perfilRefEntidad').value.trim();
@@ -1045,6 +1059,8 @@ function renderActiveFiltersChips(scope) {
     const fec = document.getElementById('perfilRefFecha').value;
     const minP = document.getElementById('perfilRefMinPrice').value.trim();
     const maxP = document.getElementById('perfilRefMaxPrice').value.trim();
+    const est = document.getElementById('perfilRefEstado')?.value || '';
+    const con = document.getElementById('perfilRefContratista')?.value.trim() || '';
 
     if (q) chips.push({ label: `Búsqueda: "${q}"`, clear: () => { document.getElementById('perfilSearchInput').value = ''; } });
     if (ent) chips.push({ label: `Entidad: ${ent}`, clear: () => { document.getElementById('perfilRefEntidad').value = ''; } });
@@ -1053,6 +1069,8 @@ function renderActiveFiltersChips(scope) {
     if (fec) chips.push({ label: `Últimos ${fec} días`, clear: () => { document.getElementById('perfilRefFecha').value = ''; } });
     if (minP) chips.push({ label: `Desde: ${formatCopCompact(minP)}`, clear: () => { document.getElementById('perfilRefMinPrice').value = ''; } });
     if (maxP) chips.push({ label: `Hasta: ${formatCopCompact(maxP)}`, clear: () => { document.getElementById('perfilRefMaxPrice').value = ''; } });
+    if (est) chips.push({ label: `Estado: ${est}`, clear: () => { document.getElementById('perfilRefEstado').value = ''; } });
+    if (con) chips.push({ label: `Contratista: ${con}`, clear: () => { document.getElementById('perfilRefContratista').value = ''; } });
   }
 
   if (chips.length === 0) {
@@ -1097,48 +1115,26 @@ function renderActiveFiltersChips(scope) {
 }
 
 /* ==========================================================================
-   FILTRADO LOCAL POR COLUMNA, ORDENAMIENTO Y RENDERIZADO COMPACTO (1 FILA)
+   FILTRADO LOCAL (ESTADO / CONTRATISTA / VISTA), ORDENAMIENTO Y RENDERIZADO
    ========================================================================== */
-function getColFilterIds(scope) {
-  return scope === 'todos'
-    ? {
-        viewMode: 'viewFilterMode',
-        entidad: 'colEntidad',
-        objeto: 'colObjeto',
-        presupuesto: 'colPresupuesto',
-        modalidad: 'colModalidad',
-        codigo: 'colCodigo',
-        estado: 'colEstado',
-        fecha: 'colFecha',
-        contratista: 'colContratista'
-      }
-    : {
-        viewMode: 'perfilViewFilterMode',
-        entidad: 'pColEntidad',
-        objeto: 'pColObjeto',
-        presupuesto: 'pColPresupuesto',
-        modalidad: 'pColModalidad',
-        codigo: 'pColCodigo',
-        estado: 'pColEstado',
-        fecha: 'pColFecha',
-        contratista: 'pColContratista'
-      };
+function matchesEstadoFilter(item, selectedEstado) {
+  if (!selectedEstado) return true;
+  const info = clasificarEstado(item);
+  const rawTxt = `${info.label} ${item.fase || ''} ${item.estado_de_apertura_del_proceso || ''}`.toLowerCase();
+  if (selectedEstado === 'abierto') return info.cls === 'open';
+  if (selectedEstado === 'evaluacion') return info.cls === 'eval' || /evaluaci[oó]n|calificaci[oó]n/.test(rawTxt);
+  if (selectedEstado === 'adjudicado') return /adjudic|celebrad|ejecuci[oó]n/.test(rawTxt);
+  if (selectedEstado === 'cerrado') return /cerrad|terminad|liquid|finaliz/.test(rawTxt);
+  if (selectedEstado === 'desierto') return /desiert|cancel|revoc|anulad/.test(rawTxt);
+  return rawTxt.includes(selectedEstado);
 }
 
 function getFilteredAndSorted(scope) {
-  const state = scope === 'todos' ? todosState : perfilState;
-  const ids = getColFilterIds(scope);
-  const val = id => (document.getElementById(id)?.value || '').toLowerCase();
-
-  const viewMode = document.getElementById(ids.viewMode)?.value || 'all';
-  const cEntidad = val(ids.entidad);
-  const cObjeto = val(ids.objeto);
-  const cPres = val(ids.presupuesto);
-  const cMod = val(ids.modalidad);
-  const cCod = val(ids.codigo);
-  const cEst = val(ids.estado);
-  const cFec = val(ids.fecha);
-  const cCon = val(ids.contratista);
+  const isTodos = scope === 'todos';
+  const state = isTodos ? todosState : perfilState;
+  const viewMode = document.getElementById(isTodos ? 'viewFilterMode' : 'perfilViewFilterMode')?.value || 'all';
+  const estadoSel = (document.getElementById(isTodos ? 'filtroEstado' : 'perfilRefEstado')?.value || '').toLowerCase();
+  const contratistaQ = (document.getElementById(isTodos ? 'filtroContratista' : 'perfilRefContratista')?.value || '').trim().toLowerCase();
 
   const lista = state.items.filter(item => {
     const clave = obtenerClaveUnica(item);
@@ -1150,14 +1146,8 @@ function getFilteredAndSorted(scope) {
     if (viewMode === 'with_notes' && !(reg && reg._notaSeguimiento)) return false;
     if (viewMode === 'open' && clasificarEstado(item).cls !== 'open') return false;
 
-    if (cEntidad && !`${item.entidad || ''} ${item.departamento_entidad || ''} ${item.ciudad_entidad || ''}`.toLowerCase().includes(cEntidad)) return false;
-    if (cObjeto && !`${item.nombre_del_procedimiento || ''} ${item.descripci_n_del_procedimiento || ''}`.toLowerCase().includes(cObjeto)) return false;
-    if (cPres && !`${formatCop(item.precio_base)} ${item.precio_base || ''}`.toLowerCase().includes(cPres)) return false;
-    if (cMod && !`${item.modalidad_de_contratacion || ''} ${item.tipo_de_contrato || ''}`.toLowerCase().includes(cMod)) return false;
-    if (cCod && !`${item.referencia_del_proceso || ''} ${item.id_del_proceso || ''} ${item.codigo_principal_de_categoria || ''}`.toLowerCase().includes(cCod)) return false;
-    if (cEst && !`${item.fase || ''} ${item.estado_de_apertura_del_proceso || ''}`.toLowerCase().includes(cEst)) return false;
-    if (cFec && !`${formatDateShort(item.fecha_de_publicacion_del)} ${item.fecha_de_publicacion_del || ''}`.toLowerCase().includes(cFec)) return false;
-    if (cCon && !(item.contratista || 'sin adjudicar').toLowerCase().includes(cCon)) return false;
+    if (estadoSel && !matchesEstadoFilter(item, estadoSel)) return false;
+    if (contratistaQ && !(item.contratista || '').toLowerCase().includes(contratistaQ)) return false;
     return true;
   });
 
@@ -1817,6 +1807,8 @@ function limpiarRefinamientosPerfil() {
   document.getElementById('perfilRefFecha').value = '';
   document.getElementById('perfilRefMinPrice').value = '';
   document.getElementById('perfilRefMaxPrice').value = '';
+  if (document.getElementById('perfilRefEstado')) document.getElementById('perfilRefEstado').value = '';
+  if (document.getElementById('perfilRefContratista')) document.getElementById('perfilRefContratista').value = '';
   document.getElementById('perfilViewFilterMode').value = 'all';
   clearColFilters('perfiles', false);
   perfilState.page = 0;
@@ -2973,9 +2965,9 @@ function abrirAnalisisUbicacion(depto, ciudad, scope) {
             todosState.page = 0;
             ejecutarConsultaScope('todos');
           } else {
-            const colEnt = document.getElementById('colEntidad');
-            if (colEnt) colEnt.value = depto || '';
-            renderScopeResults('todos');
+            document.getElementById('filtroUniversal').value = depto || '';
+            todosState.page = 0;
+            ejecutarConsultaScope('todos');
           }
         }
       }
@@ -3120,6 +3112,9 @@ function limpiarFiltrosTodos() {
   document.getElementById('filtroMinPrice').value = '';
   document.getElementById('filtroMaxPrice').value = '';
   document.getElementById('filtroFecha').value = '30';
+  if (document.getElementById('filtroFuente')) document.getElementById('filtroFuente').value = 'ALL';
+  if (document.getElementById('filtroEstado')) document.getElementById('filtroEstado').value = '';
+  if (document.getElementById('filtroContratista')) document.getElementById('filtroContratista').value = '';
   document.getElementById('viewFilterMode').value = 'all';
   clearColFilters('todos', false);
   todosState.page = 0;
@@ -3199,7 +3194,7 @@ async function exportarCSVSeguro(origen) {
   }
 
   try {
-    const { exportarRegistrosCSV } = await import('./js/export-csv.js?v=10');
+    const { exportarRegistrosCSV } = await import('./js/export-csv.js?v=11');
     const count = exportarRegistrosCSV(fuente, origen);
     showToast(`Archivo CSV exportado (${count} registros).`);
   } catch (err) {
@@ -3487,13 +3482,36 @@ function bindEvents() {
   document.getElementById('viewFilterMode')?.addEventListener('change', () => renderScopeResults('todos'));
   document.getElementById('layoutMode')?.addEventListener('change', () => renderScopeResults('todos'));
 
-  document.getElementById('btnToggleDrawer')?.addEventListener('click', () => {
+  const setTodosDrawerOpen = isOpen => {
     const drawer = document.getElementById('apiDrawer');
     const btn = document.getElementById('btnToggleDrawer');
-    const viewTodos = document.getElementById('view-todos');
-    const isOpen = drawer.classList.toggle('open');
-    btn.setAttribute('aria-expanded', String(isOpen));
-    viewTodos?.classList.toggle('has-drawer-open', isOpen);
+    if (!drawer || !btn) return;
+    drawer.classList.toggle('open', Boolean(isOpen));
+    btn.setAttribute('aria-expanded', String(Boolean(isOpen)));
+  };
+
+  document.getElementById('btnToggleDrawer')?.addEventListener('click', e => {
+    e.stopPropagation();
+    const drawer = document.getElementById('apiDrawer');
+    setTodosDrawerOpen(!drawer?.classList.contains('open'));
+  });
+
+  document.addEventListener('click', e => {
+    const drawer = document.getElementById('apiDrawer');
+    const btn = document.getElementById('btnToggleDrawer');
+    if (!drawer || !drawer.classList.contains('open')) return;
+    if (!drawer.contains(e.target) && e.target !== btn && !btn?.contains(e.target)) {
+      setTodosDrawerOpen(false);
+    }
+  });
+
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape') {
+      const drawer = document.getElementById('apiDrawer');
+      if (drawer && drawer.classList.contains('open')) {
+        setTodosDrawerOpen(false);
+      }
+    }
   });
 
   document.getElementById('btnRefreshTodos')?.addEventListener('click', () => {
@@ -3509,8 +3527,12 @@ function bindEvents() {
   document.getElementById('btnNextPageBottom')?.addEventListener('click', () => cambiarPaginaScope('todos', 1));
 
   document.getElementById('selDepto')?.addEventListener('change', onDepartamentoChange);
-  document.getElementById('btnLimpiarFiltros')?.addEventListener('click', limpiarFiltrosTodos);
+  document.getElementById('btnLimpiarFiltros')?.addEventListener('click', () => {
+    limpiarFiltrosTodos();
+    setTodosDrawerOpen(false);
+  });
   document.getElementById('btnAplicarFiltros')?.addEventListener('click', () => {
+    setTodosDrawerOpen(false);
     todosState.page = 0;
     ejecutarConsultaScope('todos');
   });

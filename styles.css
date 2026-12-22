@@ -645,12 +645,19 @@ button, input, select, textarea {
 /* ==========================================================================
    MAIN WORKSPACE
    ========================================================================== */
+.app-shell {
+  padding-top: var(--topbar-h);
+  height: 100dvh;
+  overflow: hidden;
+}
+
 .main {
-  margin-top: var(--topbar-h);
+  margin-top: 0;
   margin-left: var(--sidebar-w);
-  padding: 16px 20px 0;
+  padding: 14px 20px 0;
   min-width: 0;
-  min-height: calc(100dvh - var(--topbar-h));
+  height: calc(100dvh - var(--topbar-h));
+  overflow: hidden;
   display: flex;
   flex-direction: column;
 }
@@ -667,21 +674,30 @@ button, input, select, textarea {
 .view-section.active {
   display: flex;
   flex-direction: column;
-  flex: 1 1 auto;
+  flex: 1 1 0;
   min-height: 0;
+  overflow-y: auto;
+  padding-bottom: 14px;
+}
+
+#view-todos.active {
+  overflow: hidden;
+  position: relative;
+  padding-bottom: 0;
 }
 
 .app-legal-footer {
-  margin-top: auto;
+  flex: 0 0 auto;
+  margin-top: 0;
   margin-inline: -20px;
-  padding: 14px 22px;
+  padding: 12px 22px;
   background: var(--sage-900);
   color: #dce6df;
   display: flex;
   align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
-  gap: 12px 20px;
+  gap: 10px 20px;
   border-top: 1px solid rgba(255, 255, 255, 0.08);
 }
 
@@ -693,21 +709,12 @@ button, input, select, textarea {
 
 .app-legal-footer-brand strong {
   color: #ffffff;
-  font-size: 0.9rem;
+  font-size: 0.88rem;
 }
 
 .app-legal-footer-brand span {
-  font-size: 0.75rem;
+  font-size: 0.74rem;
   color: #b4c5ba;
-}
-
-.view-section.active + .app-legal-footer,
-.app-legal-footer {
-  margin-top: 16px;
-}
-
-.main > .app-legal-footer {
-  margin-top: auto;
 }
 
 @keyframes fadeIn {
@@ -1190,25 +1197,39 @@ button, input, select, textarea {
 /* ==========================================================================
    TABLA EMPRESARIAL COMPACTA (1 FILA POR CONTRATO · AJUSTADA A 1280px+)
    ========================================================================== */
+#view-todos .api-drawer.open {
+  position: absolute;
+  top: 62px;
+  left: 0;
+  right: 0;
+  z-index: 25;
+  max-height: calc(100% - 76px);
+  overflow-y: auto;
+  margin-bottom: 0;
+  box-shadow: 0 20px 44px -14px rgba(29, 45, 37, 0.24), 0 6px 16px rgba(29, 45, 37, 0.08);
+}
+
 .table-wrapper {
   background: var(--surface);
   border-radius: var(--radius-md);
   border: 1px solid var(--border);
   overflow: auto;
-  flex: 1 1 auto;
-  min-height: 360px;
-  max-block-size: calc(100dvh - var(--topbar-h) - 216px);
+  flex: 1 1 0;
+  min-height: 0;
+  max-block-size: none;
   box-shadow: var(--shadow-xs);
   container-type: inline-size;
-  transition: max-block-size 0.18s ease;
 }
 
-#view-todos.has-drawer-open .table-wrapper {
-  max-block-size: clamp(280px, calc(100dvh - var(--topbar-h) - 440px), 540px);
+#view-perfiles .table-wrapper {
+  min-height: 420px;
+  max-block-size: min(68dvh, 760px);
 }
 
 #view-todos .pagination-footer {
-  margin-bottom: 16px;
+  flex: 0 0 auto;
+  margin-top: 10px;
+  margin-bottom: 10px;
 }
 
 .data-table {
@@ -3040,12 +3061,32 @@ dialog::backdrop {
     bottom: 60px;
   }
 
+  .app-shell {
+    height: auto;
+    overflow: visible;
+  }
+
   .main {
     margin-left: 0;
     width: 100%;
     max-width: 100%;
+    height: auto;
+    min-height: calc(100dvh - var(--topbar-h));
+    overflow: visible;
     overflow-x: hidden;
     padding: 12px 10px calc(74px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .view-section.active,
+  #view-todos.active {
+    overflow: visible;
+    flex: 1 0 auto;
+  }
+
+  #view-todos .api-drawer.open {
+    position: static;
+    max-height: none;
+    margin-bottom: 12px;
   }
 
   .app-legal-footer {

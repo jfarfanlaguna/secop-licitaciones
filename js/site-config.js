@@ -6,7 +6,7 @@
    - Efecto interactivo 3D con throttle via requestAnimationFrame
    ========================================================================== */
 
-import { el, formatCop, EMAIL_REGEX } from './security.js?v=10';
+import { el, formatCop, EMAIL_REGEX } from './security.js?v=11';
 
 export const DEFAULT_SITE_CONFIG = Object.freeze({
   brandName: 'SECOP Licitaciones',

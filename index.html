@@ -14,8 +14,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=10">
-  <script src="js/boot-hint.js?v=10"></script>
+  <link rel="stylesheet" href="styles.css?v=11">
+  <script src="js/boot-hint.js?v=11"></script>
 </head>
 <body>
   <a href="#mainSkipTarget" class="skip-link">Saltar al contenido principal</a>
@@ -591,6 +591,32 @@
                 <option value="365">Último año</option>
               </select>
             </div>
+
+            <div class="field">
+              <label for="filtroFuente">Fuente</label>
+              <select id="filtroFuente">
+                <option value="ALL" selected>Todas (SECOP 1 y 2)</option>
+                <option value="S2">Solo SECOP 2</option>
+                <option value="S1">Solo SECOP 1</option>
+              </select>
+            </div>
+
+            <div class="field">
+              <label for="filtroEstado">Estado</label>
+              <select id="filtroEstado">
+                <option value="" selected>Todos</option>
+                <option value="abierto">Abierto / Convocado</option>
+                <option value="evaluacion">En evaluación</option>
+                <option value="adjudicado">Adjudicado / Celebrado</option>
+                <option value="cerrado">Cerrado / Terminado</option>
+                <option value="desierto">Desierto / Cancelado</option>
+              </select>
+            </div>
+
+            <div class="field">
+              <label for="filtroContratista">Contratista / Proveedor</label>
+              <input type="text" id="filtroContratista" placeholder="Nombre del contratista...">
+            </div>
           </div>
 
           <div class="drawer-actions">
@@ -635,18 +661,6 @@
                   <button type="button" class="th-sort-btn" data-scope="todos" data-sort="fecha_de_publicacion_del">Publicación <span class="sort-indicator" id="sort-todos-fecha_de_publicacion_del">↓</span></button>
                 </th>
                 <th scope="col" class="col-w-contractor">Contratista</th>
-              </tr>
-              <tr class="header-filters">
-                <th></th>
-                <th></th>
-                <th><input type="text" id="colEntidad" class="col-filter" data-scope="todos" aria-label="Filtrar entidad o ubicación" placeholder="Entidad / ciudad"></th>
-                <th><input type="text" id="colObjeto" class="col-filter" data-scope="todos" aria-label="Filtrar objeto" placeholder="Filtrar objeto"></th>
-                <th><input type="text" id="colPresupuesto" class="col-filter" data-scope="todos" aria-label="Filtrar cuantía" placeholder="Cuantía"></th>
-                <th><input type="text" id="colModalidad" class="col-filter" data-scope="todos" aria-label="Filtrar modalidad" placeholder="Modalidad"></th>
-                <th><input type="text" id="colCodigo" class="col-filter" data-scope="todos" aria-label="Filtrar número o UNSPSC" placeholder="Cód. / UNSPSC"></th>
-                <th><input type="text" id="colEstado" class="col-filter" data-scope="todos" aria-label="Filtrar estado" placeholder="Estado"></th>
-                <th><input type="text" id="colFecha" class="col-filter" data-scope="todos" aria-label="Filtrar fecha" placeholder="Fecha"></th>
-                <th><input type="text" id="colContratista" class="col-filter" data-scope="todos" aria-label="Filtrar contratista" placeholder="Contratista"></th>
               </tr>
             </thead>
             <tbody id="tableBody"></tbody>
@@ -972,6 +986,21 @@
                 <label for="perfilRefMaxPrice">Cuantía hasta (COP)</label>
                 <input type="number" id="perfilRefMaxPrice" min="0" step="1000000" placeholder="Según el perfil">
               </div>
+              <div class="field">
+                <label for="perfilRefEstado">Estado</label>
+                <select id="perfilRefEstado">
+                  <option value="" selected>Todos</option>
+                  <option value="abierto">Abierto / Convocado</option>
+                  <option value="evaluacion">En evaluación</option>
+                  <option value="adjudicado">Adjudicado / Celebrado</option>
+                  <option value="cerrado">Cerrado / Terminado</option>
+                  <option value="desierto">Desierto / Cancelado</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="perfilRefContratista">Contratista / Proveedor</label>
+                <input type="text" id="perfilRefContratista" placeholder="Nombre del contratista...">
+              </div>
             </div>
             <div class="drawer-actions">
               <button type="button" class="btn" id="btnPerfilLimpiarRef">Limpiar refinamientos</button>
@@ -1003,17 +1032,6 @@
                     <button type="button" class="th-sort-btn" data-scope="perfiles" data-sort="fecha_de_publicacion_del">Publicación <span class="sort-indicator" id="sort-perfiles-fecha_de_publicacion_del">↓</span></button>
                   </th>
                   <th scope="col" class="col-w-contractor">Contratista</th>
-                </tr>
-                <tr class="header-filters">
-                  <th></th>
-                  <th><input type="text" id="pColEntidad" class="col-filter" data-scope="perfiles" aria-label="Filtrar entidad o ubicación en perfil" placeholder="Entidad / ciudad"></th>
-                  <th><input type="text" id="pColObjeto" class="col-filter" data-scope="perfiles" aria-label="Filtrar objeto en perfil" placeholder="Filtrar objeto"></th>
-                  <th><input type="text" id="pColPresupuesto" class="col-filter" data-scope="perfiles" aria-label="Filtrar cuantía en perfil" placeholder="Cuantía"></th>
-                  <th><input type="text" id="pColModalidad" class="col-filter" data-scope="perfiles" aria-label="Filtrar modalidad en perfil" placeholder="Modalidad"></th>
-                  <th><input type="text" id="pColCodigo" class="col-filter" data-scope="perfiles" aria-label="Filtrar número o UNSPSC en perfil" placeholder="Cód. / UNSPSC"></th>
-                  <th><input type="text" id="pColEstado" class="col-filter" data-scope="perfiles" aria-label="Filtrar estado en perfil" placeholder="Estado"></th>
-                  <th><input type="text" id="pColFecha" class="col-filter" data-scope="perfiles" aria-label="Filtrar fecha en perfil" placeholder="Fecha"></th>
-                  <th><input type="text" id="pColContratista" class="col-filter" data-scope="perfiles" aria-label="Filtrar contratista en perfil" placeholder="Contratista"></th>
                 </tr>
               </thead>
               <tbody id="perfilTableBody"></tbody>
@@ -1462,7 +1480,7 @@
 
   <div class="toast-stack" id="toastStack" aria-live="polite" aria-atomic="true"></div>
 
-  <script type="module" src="firebase-client.js?v=10"></script>
-  <script type="module" src="app.js?v=10"></script>
+  <script type="module" src="firebase-client.js?v=11"></script>
+  <script type="module" src="app.js?v=11"></script>
 </body>
 </html>
