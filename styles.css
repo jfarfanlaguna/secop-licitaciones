@@ -1,0 +1,2136 @@
+/* ==========================================================================
+   SECOPRadar — Plataforma de Seguimiento de Licitaciones (SECOP I & SECOP II)
+   Diseño inspirado en Licitaciones.info con paleta Verde Claro accesible
+   ========================================================================== */
+
+:root {
+  color-scheme: light;
+
+  /* Paleta Verde Claro principal (reemplazo completo del azul/cian) */
+  --green-50: #f0fdf4;
+  --green-100: #dcfce7;
+  --green-200: #bbf7d0;
+  --green-300: #86efac;
+  --green-400: #4ade80;
+  --green-500: #22c55e;
+  --green-600: #16a34a;
+  --green-700: #15803d;
+  --green-800: #166534;
+  --green-900: #14532d;
+  --green-950: #052e16;
+
+  /* Tokens semánticos */
+  --brand-header-bg: #86efac;          /* Verde claro principal para encabezados y barras */
+  --brand-header-bg-end: #73e6a1;      /* Sutil degradado verde claro */
+  --brand-header-border: #4ade80;
+  --brand-header-ink: #052e16;         /* Contraste > 11:1 sobre #86efac */
+  --brand-pill-bg: #a7f3d0;            /* Verde menta claro para pills del wizard */
+  --brand-pill-hover: #86efac;
+  --brand-tint: #ecfdf5;               /* Fondo muy suave verde claro */
+  --brand-tint-strong: #dcfce7;
+  --brand-accent: #15803d;             /* Texto/enlaces verdes accesibles sobre blanco (5.1:1) */
+  --brand-accent-hover: #166534;
+  --brand-btn-bg: #4ade80;             /* Botón verde claro vibrante */
+  --brand-btn-hover: #22c55e;
+  --brand-btn-ink: #052e16;
+  --brand-check: #65c440;              /* Checkboxes y pasos activos estilo Licitaciones.info */
+
+  /* Portales */
+  --portal-s2-bg: #15803d;             /* S2: verde esmeralda */
+  --portal-s2-ink: #ffffff;
+  --portal-s1-bg: #a3e635;             /* S1: verde lima claro */
+  --portal-s1-ink: #1a2e05;
+
+  /* Superficies y tipografía */
+  --bg-page: #f4f7f5;
+  --surface: #ffffff;
+  --surface-subtle: #f8fbf9;
+  --border: #dce5df;
+  --border-strong: #b9cbc0;
+  --text-main: #18271f;
+  --text-secondary: #3b4f44;
+  --text-muted: #586e62;
+
+  /* Estados semánticos */
+  --status-open-bg: #dcfce7;
+  --status-open-ink: #166534;
+  --status-eval-bg: #fef3c7;
+  --status-eval-ink: #92400e;
+  --status-closed-bg: #f1f5f2;
+  --status-closed-ink: #475569;
+  --danger-bg: #fee2e2;
+  --danger-ink: #b91c1c;
+  --danger-solid: #e11d48;
+  --amber-bg: #fef3c7;
+  --amber-ink: #92400e;
+  --amber-border: #fcd34d;
+
+  /* Geometría y elevación */
+  --topbar-h: 58px;
+  --sidebar-w: 86px;
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --radius-pill: 999px;
+  --shadow-xs: 0 1px 2px rgba(5, 46, 22, 0.05);
+  --shadow-sm: 0 2px 8px rgba(5, 46, 22, 0.06);
+  --shadow-md: 0 8px 24px rgba(5, 46, 22, 0.1);
+  --shadow-lg: 0 20px 44px rgba(5, 46, 22, 0.18);
+}
+
+*, *::before, *::after {
+  box-sizing: border-box;
+}
+
+html {
+  font-size: 14px;
+  scroll-behavior: smooth;
+}
+
+body {
+  margin: 0;
+  background-color: var(--bg-page);
+  color: var(--text-main);
+  font-family: "Inter", "Plus Jakarta Sans", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  font-size: 0.9rem;
+  line-height: 1.45;
+  min-height: 100vh;
+  accent-color: var(--green-600);
+}
+
+button, input, select, textarea {
+  font: inherit;
+  color: inherit;
+}
+
+:focus-visible {
+  outline: 2px solid var(--green-700);
+  outline-offset: 2px;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* ==========================================================================
+   TOPBAR (Estilo Licitaciones.info en Verde Claro)
+   ========================================================================== */
+.topbar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: var(--topbar-h);
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  box-shadow: var(--shadow-xs);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0 20px;
+  z-index: 40;
+  gap: 12px;
+}
+
+.topbar-left {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+}
+
+.brand-logo {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 1.38rem;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  color: #36453c;
+  text-decoration: none;
+  cursor: pointer;
+  border: none;
+  background: transparent;
+  padding: 2px 4px;
+  border-radius: var(--radius-sm);
+}
+
+.brand-icon {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, var(--green-300), var(--green-400));
+  color: var(--green-950);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: inset 0 0 0 1px rgba(5, 46, 22, 0.12);
+  flex-shrink: 0;
+}
+
+.brand-accent {
+  color: var(--brand-accent);
+}
+
+.api-status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: var(--brand-tint);
+  border: 1px solid var(--green-200);
+  color: var(--green-800);
+  padding: 4px 11px;
+  border-radius: var(--radius-pill);
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s;
+}
+
+.api-status-pill:hover {
+  background: var(--green-100);
+  border-color: var(--green-400);
+}
+
+.live-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--green-500);
+  box-shadow: 0 0 0 3px rgba(34, 197, 94, 0.22);
+  flex-shrink: 0;
+}
+
+.topbar-right {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: nowrap;
+}
+
+.topbar-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 11px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border);
+  background: var(--surface-subtle);
+  color: var(--text-secondary);
+  font-size: 0.8rem;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: all 0.15s;
+}
+
+.topbar-link:hover {
+  background: var(--green-100);
+  border-color: var(--green-400);
+  color: var(--green-900);
+}
+
+.country-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: var(--radius-pill);
+  background: var(--surface-subtle);
+  border: 1px solid var(--border);
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+
+.notif-btn {
+  position: relative;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text-secondary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: all 0.15s;
+}
+
+.notif-btn:hover {
+  background: var(--green-100);
+  border-color: var(--green-400);
+  color: var(--green-900);
+}
+
+.notif-dot {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: var(--radius-pill);
+  background: var(--danger-solid);
+  color: #ffffff;
+  font-size: 0.68rem;
+  font-weight: 700;
+  display: none;
+  align-items: center;
+  justify-content: center;
+}
+
+.notif-dot.visible {
+  display: inline-flex;
+}
+
+.user-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 12px 4px 5px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--green-200);
+  background: var(--brand-tint);
+  color: var(--green-900);
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+
+.user-pill:hover {
+  background: var(--green-100);
+}
+
+.user-avatar {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--brand-header-bg);
+  color: var(--green-950);
+  font-weight: 800;
+  font-size: 0.78rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--green-400);
+}
+
+/* ==========================================================================
+   SIDEBAR ESTRECHA + PANELES DESPLEGABLES (>>) ESTILO LICITACIONES.INFO
+   ========================================================================== */
+.sidebar {
+  position: fixed;
+  top: var(--topbar-h);
+  left: 0;
+  bottom: 0;
+  width: var(--sidebar-w);
+  background: var(--surface);
+  border-right: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 12px 6px;
+  gap: 4px;
+  z-index: 35;
+  overflow-y: auto;
+}
+
+.side-group {
+  position: relative;
+  width: 100%;
+  display: flex;
+  justify-content: center;
+}
+
+.side-item {
+  width: 74px;
+  padding: 10px 4px 8px;
+  border-radius: var(--radius-md);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 5px;
+  color: var(--text-muted);
+  font-size: 0.73rem;
+  font-weight: 600;
+  line-height: 1.2;
+  cursor: pointer;
+  border: 1px solid transparent;
+  background: transparent;
+  transition: all 0.15s ease;
+  position: relative;
+}
+
+.side-item svg {
+  width: 21px;
+  height: 21px;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 1.85;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.side-item:hover {
+  background: var(--brand-tint);
+  color: var(--brand-accent);
+}
+
+.side-item.active {
+  background: var(--green-100);
+  border-color: var(--green-300);
+  color: var(--green-900);
+  font-weight: 700;
+}
+
+.side-item.active svg {
+  stroke: var(--green-800);
+}
+
+.side-badge {
+  position: absolute;
+  top: 4px;
+  right: 6px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: var(--radius-pill);
+  background: var(--brand-header-bg);
+  color: var(--green-950);
+  border: 1px solid var(--green-400);
+  font-size: 0.68rem;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.side-badge.muted {
+  background: #e2e8f0;
+  border-color: #cbd5e1;
+  color: #334155;
+}
+
+.side-expand-btn {
+  position: absolute;
+  top: 6px;
+  right: 2px;
+  width: 18px;
+  height: 18px;
+  border-radius: 4px;
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 0.68rem;
+  font-weight: 800;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+}
+
+.side-expand-btn:hover {
+  background: var(--green-200);
+  color: var(--green-950);
+}
+
+/* Flyout Lateral (al pulsar >> en Mis perfiles o Carpetas) */
+.flyout-drawer {
+  position: fixed;
+  top: var(--topbar-h);
+  left: var(--sidebar-w);
+  bottom: 0;
+  width: 280px;
+  background: var(--surface);
+  border-right: 1px solid var(--border);
+  box-shadow: var(--shadow-md);
+  z-index: 34;
+  display: none;
+  flex-direction: column;
+  animation: slideRight 0.16s ease;
+}
+
+.flyout-drawer.open {
+  display: flex;
+}
+
+@keyframes slideRight {
+  from { opacity: 0; transform: translateX(-10px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+
+.flyout-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 14px 16px;
+  background: var(--brand-tint);
+  border-bottom: 1px solid var(--green-200);
+}
+
+.flyout-header h2 {
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: var(--green-900);
+  margin: 0;
+}
+
+.flyout-body {
+  padding: 10px;
+  overflow-y: auto;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.flyout-item {
+  width: 100%;
+  text-align: left;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  cursor: pointer;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  transition: all 0.15s;
+}
+
+.flyout-item:hover, .flyout-item.active {
+  background: var(--brand-tint);
+  border-color: var(--green-400);
+}
+
+.flyout-item-title {
+  font-weight: 700;
+  font-size: 0.85rem;
+  color: var(--text-main);
+}
+
+.flyout-item-sub {
+  font-size: 0.74rem;
+  color: var(--text-muted);
+  margin-top: 2px;
+}
+
+.flyout-footer {
+  padding: 12px;
+  border-top: 1px solid var(--border);
+  background: var(--surface-subtle);
+}
+
+/* ==========================================================================
+   MAIN WORKSPACE
+   ========================================================================== */
+.main {
+  margin-top: var(--topbar-h);
+  margin-left: var(--sidebar-w);
+  padding: 16px 20px 64px;
+  min-width: 0;
+  min-height: calc(100vh - var(--topbar-h));
+}
+
+.view-section {
+  display: none;
+  animation: fadeIn 0.18s ease;
+}
+
+.view-section.active {
+  display: block;
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* ==========================================================================
+   TOOLBAR SUPERIOR & PERFILES RÁPIDOS (ESTILO LICITACIONES.INFO)
+   ========================================================================== */
+.context-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.presets-strip {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.strip-label {
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.preset-chip {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  color: var(--text-secondary);
+  padding: 4px 12px;
+  border-radius: var(--radius-pill);
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s;
+}
+
+.preset-chip:hover {
+  background: var(--brand-tint);
+  border-color: var(--green-400);
+  color: var(--green-900);
+}
+
+.preset-chip.is-active {
+  background: var(--brand-header-bg);
+  border-color: var(--green-500);
+  color: var(--green-950);
+  font-weight: 700;
+}
+
+.preset-chip-add {
+  background: transparent;
+  border: 1px dashed var(--green-500);
+  color: var(--brand-accent);
+  padding: 4px 11px;
+  border-radius: var(--radius-pill);
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.preset-chip-add:hover {
+  background: var(--green-100);
+}
+
+.kpi-strip {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  font-size: 0.8rem;
+  color: var(--text-muted);
+}
+
+.kpi-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  padding: 4px 10px;
+  border-radius: var(--radius-pill);
+}
+
+.kpi-pill strong {
+  color: var(--text-main);
+  font-weight: 700;
+}
+
+.toolbar {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 10px 14px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+  box-shadow: var(--shadow-xs);
+}
+
+.toolbar-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  flex: 1;
+  min-width: 260px;
+}
+
+.quick-search {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-pill);
+  padding: 5px 12px;
+  background: var(--surface-subtle);
+  flex: 1;
+  min-width: 220px;
+  max-width: 340px;
+  transition: border-color 0.15s, background 0.15s;
+}
+
+.quick-search:focus-within {
+  border-color: var(--green-600);
+  background: var(--surface);
+  box-shadow: 0 0 0 3px rgba(74, 222, 128, 0.25);
+}
+
+.quick-search input {
+  border: none;
+  background: transparent;
+  outline: none;
+  width: 100%;
+  font-size: 0.86rem;
+}
+
+.quick-search-btn {
+  border: none;
+  background: transparent;
+  color: var(--brand-accent);
+  cursor: pointer;
+  padding: 2px;
+  display: inline-flex;
+  align-items: center;
+}
+
+.active-location-crumb {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.82rem;
+  color: var(--text-muted);
+  padding: 4px 10px;
+  background: var(--brand-tint);
+  border: 1px solid var(--green-200);
+  border-radius: var(--radius-pill);
+}
+
+.active-location-crumb strong {
+  color: var(--green-900);
+}
+
+.toolbar-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.ctrl-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.8rem;
+  color: var(--text-muted);
+}
+
+.ctrl-select {
+  padding: 5px 10px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--text-main);
+  font-size: 0.82rem;
+  cursor: pointer;
+}
+
+.ctrl-select:focus {
+  border-color: var(--green-600);
+  outline: none;
+}
+
+/* Botones del sistema */
+.btn {
+  padding: 6px 13px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--text-main);
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: all 0.15s ease;
+}
+
+.btn:hover:not(:disabled) {
+  background: var(--brand-tint);
+  border-color: var(--green-400);
+  color: var(--green-900);
+}
+
+.btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.btn-primary {
+  background: var(--brand-btn-bg);
+  border-color: var(--green-500);
+  color: var(--brand-btn-ink);
+  font-weight: 700;
+}
+
+.btn-primary:hover:not(:disabled) {
+  background: var(--brand-btn-hover);
+  border-color: var(--green-600);
+  color: var(--green-950);
+}
+
+.btn-outline-green {
+  background: var(--surface);
+  border: 1.5px solid var(--green-500);
+  color: var(--green-800);
+  font-weight: 700;
+}
+
+.btn-outline-green:hover:not(:disabled) {
+  background: var(--green-100);
+}
+
+.btn-danger {
+  background: var(--danger-bg);
+  border-color: #fca5a5;
+  color: var(--danger-ink);
+}
+
+.btn-danger:hover:not(:disabled) {
+  background: #fecaca;
+  border-color: #f87171;
+  color: #991b1b;
+}
+
+.btn-sm {
+  padding: 4px 10px;
+  font-size: 0.78rem;
+}
+
+/* Paginación */
+.pagination {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.8rem;
+  color: var(--text-muted);
+}
+
+.page-btn {
+  width: 28px;
+  height: 28px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text-main);
+  border-radius: var(--radius-sm);
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.15s;
+}
+
+.page-btn:hover:not(:disabled) {
+  background: var(--green-100);
+  border-color: var(--green-400);
+  color: var(--green-900);
+}
+
+.page-btn:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.page-range {
+  padding: 0 6px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+
+/* Barra de acciones masivas cuando hay filas seleccionadas */
+.bulk-bar {
+  display: none;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 9px 14px;
+  margin-bottom: 10px;
+  background: var(--green-100);
+  border: 1px solid var(--green-400);
+  border-radius: var(--radius-md);
+  color: var(--green-950);
+  font-weight: 600;
+}
+
+.bulk-bar.open {
+  display: flex;
+}
+
+/* ==========================================================================
+   PANEL PLEGABLE DE FILTROS AVANZADOS
+   ========================================================================== */
+.api-drawer {
+  background: var(--surface);
+  border: 1px solid var(--green-300);
+  border-radius: var(--radius-md);
+  padding: 16px 18px;
+  margin-bottom: 12px;
+  display: none;
+  box-shadow: var(--shadow-sm);
+}
+
+.api-drawer.open {
+  display: block;
+}
+
+.drawer-title-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 12px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--border);
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.drawer-title-row h2 {
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: var(--green-900);
+  margin: 0;
+}
+
+.portal-toggle-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.portal-check-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border-strong);
+  background: var(--surface-subtle);
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.portal-check-pill:has(input:checked) {
+  background: var(--green-100);
+  border-color: var(--green-500);
+  color: var(--green-950);
+}
+
+.grid-filters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(185px, 1fr));
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.field label {
+  display: block;
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: var(--text-secondary);
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  margin-bottom: 4px;
+}
+
+.field input,
+.field select,
+.field textarea {
+  width: 100%;
+  padding: 7px 10px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  font-size: 0.86rem;
+  background: var(--surface);
+  transition: border-color 0.15s;
+}
+
+.field input:focus,
+.field select:focus,
+.field textarea:focus {
+  border-color: var(--green-600);
+  outline: none;
+  box-shadow: 0 0 0 3px rgba(74, 222, 128, 0.22);
+}
+
+.drawer-actions {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+}
+
+/* ==========================================================================
+   TABLA PRINCIPAL EMPRESARIAL (ESTILO LICITACIONES.INFO EN VERDE CLARO)
+   ========================================================================== */
+.table-wrapper {
+  background: var(--surface);
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border);
+  overflow: auto;
+  max-block-size: min(74vh, 860px);
+  box-shadow: var(--shadow-sm);
+  container-type: inline-size;
+}
+
+.data-table {
+  width: 100%;
+  min-width: 1360px;
+  border-collapse: separate;
+  border-spacing: 0;
+}
+
+.data-table thead {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 10;
+}
+
+.data-table thead tr.header-titles th {
+  background: linear-gradient(180deg, var(--brand-header-bg) 0%, var(--brand-header-bg-end) 100%);
+  color: var(--brand-header-ink);
+  font-weight: 700;
+  font-size: 0.82rem;
+  padding: 11px 9px;
+  text-align: center;
+  border-right: 1px solid rgba(5, 46, 22, 0.1);
+  border-bottom: 1px solid var(--brand-header-border);
+  white-space: nowrap;
+  user-select: none;
+}
+
+.data-table thead tr.header-titles th:last-child {
+  border-right: none;
+}
+
+.th-sort-btn {
+  background: transparent;
+  border: none;
+  color: inherit;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0;
+}
+
+.th-sort-btn:hover {
+  text-decoration: underline;
+}
+
+.sort-indicator {
+  font-size: 0.72rem;
+  opacity: 0.7;
+}
+
+.data-table thead tr.header-filters th {
+  background: var(--surface);
+  padding: 6px 5px;
+  border-bottom: 2px solid var(--green-200);
+  border-right: 1px solid #eef3ef;
+}
+
+.col-filter {
+  width: 100%;
+  padding: 5px 7px;
+  border: 1px solid #d1ddd5;
+  border-radius: 5px;
+  font-size: 0.77rem;
+  color: var(--text-main);
+  background: var(--surface-subtle);
+}
+
+.col-filter:focus {
+  border-color: var(--green-600);
+  background: var(--surface);
+  outline: none;
+}
+
+.portal-filter-trigger {
+  width: 100%;
+  padding: 5px 7px;
+  border: 1px solid #d1ddd5;
+  border-radius: 5px;
+  font-size: 0.77rem;
+  font-weight: 600;
+  color: var(--green-900);
+  background: var(--brand-tint);
+  cursor: pointer;
+  text-align: center;
+}
+
+.portal-filter-trigger:hover {
+  border-color: var(--green-500);
+  background: var(--green-100);
+}
+
+.btn-clear-col {
+  background: #f1f5f2;
+  border: 1px solid var(--border-strong);
+  border-radius: 5px;
+  padding: 4px 8px;
+  cursor: pointer;
+  color: var(--text-secondary);
+  font-size: 0.76rem;
+  font-weight: 700;
+}
+
+.btn-clear-col:hover {
+  background: var(--danger-bg);
+  color: var(--danger-ink);
+  border-color: #fca5a5;
+}
+
+/* Filas de datos + fila de barra de acciones (idéntico al patrón de 2 filas de Licitaciones.info) */
+tbody tr.data-row td {
+  padding: 13px 9px 6px;
+  vertical-align: top;
+  text-align: center;
+  font-size: 0.81rem;
+  line-height: 1.42;
+  background: var(--surface);
+  transition: background 0.12s;
+}
+
+tbody tr.data-row td.text-left {
+  text-align: left;
+}
+
+tbody tr.action-row td {
+  padding: 4px 10px 12px;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+  transition: background 0.12s;
+}
+
+tbody tr.data-row.is-tracked td:first-child,
+tbody tr.action-row.is-tracked td:first-child {
+  box-shadow: inset 3.5px 0 0 var(--green-500);
+}
+
+tbody tr.data-row.is-favorite td:first-child,
+tbody tr.action-row.is-favorite td:first-child {
+  box-shadow: inset 3.5px 0 0 #eab308;
+}
+
+tbody tr.data-row.is-tracked.is-favorite td:first-child,
+tbody tr.action-row.is-tracked.is-favorite td:first-child {
+  box-shadow: inset 4px 0 0 var(--green-600);
+}
+
+tbody tr.data-row:hover td,
+tbody tr.data-row:hover + tr.action-row td {
+  background: var(--brand-tint);
+}
+
+/* Badges de Portal (S1 y S2) */
+.portal-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  font-weight: 800;
+  font-size: 0.72rem;
+  letter-spacing: -0.02em;
+  box-shadow: var(--shadow-xs);
+}
+
+.portal-badge.s2 {
+  background: var(--portal-s2-bg);
+  color: var(--portal-s2-ink);
+}
+
+.portal-badge.s1 {
+  background: var(--portal-s1-bg);
+  color: var(--portal-s1-ink);
+  border: 1px solid #84cc16;
+}
+
+.entity-name {
+  font-weight: 700;
+  color: var(--text-main);
+  text-transform: uppercase;
+  font-size: 0.77rem;
+  line-height: 1.35;
+}
+
+.inline-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin-top: 4px;
+  color: var(--brand-accent);
+  font-weight: 700;
+  font-size: 0.76rem;
+  background: transparent;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+}
+
+.inline-link:hover {
+  color: var(--brand-accent-hover);
+  text-decoration: underline;
+}
+
+.object-text {
+  color: var(--text-main);
+  font-size: 0.81rem;
+  max-width: 330px;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  text-align: left;
+}
+
+.object-text.expanded {
+  display: block;
+  -webkit-line-clamp: unset;
+  overflow: visible;
+}
+
+.fresh-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  background: var(--green-100);
+  color: var(--green-800);
+  border: 1px solid var(--green-300);
+  font-size: 0.69rem;
+  font-weight: 700;
+  padding: 1px 7px;
+  border-radius: var(--radius-pill);
+  margin-bottom: 4px;
+  margin-right: 4px;
+}
+
+.closing-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  background: var(--amber-bg);
+  color: var(--amber-ink);
+  border: 1px solid var(--amber-border);
+  font-size: 0.69rem;
+  font-weight: 700;
+  padding: 1px 7px;
+  border-radius: var(--radius-pill);
+  margin-top: 4px;
+}
+
+.closing-pill.urgent {
+  background: var(--danger-bg);
+  color: var(--danger-ink);
+  border-color: #fca5a5;
+}
+
+.budget-text {
+  font-weight: 800;
+  color: var(--text-main);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.modality-title {
+  font-weight: 700;
+  color: var(--green-800);
+  font-size: 0.78rem;
+}
+
+.modality-sub {
+  color: var(--text-muted);
+  font-size: 0.74rem;
+  margin-top: 2px;
+}
+
+.code-cell {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+  word-break: break-word;
+}
+
+.status-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border-radius: var(--radius-pill);
+  font-size: 0.74rem;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.status-badge.open {
+  background: var(--status-open-bg);
+  color: var(--status-open-ink);
+}
+
+.status-badge.eval {
+  background: var(--status-eval-bg);
+  color: var(--status-eval-ink);
+}
+
+.status-badge.closed {
+  background: var(--status-closed-bg);
+  color: var(--status-closed-ink);
+}
+
+.date-main {
+  font-weight: 600;
+  color: var(--text-main);
+  white-space: nowrap;
+}
+
+.date-sub {
+  font-size: 0.72rem;
+  color: var(--text-muted);
+  margin-top: 3px;
+  white-space: nowrap;
+}
+
+.contractor-cell {
+  font-size: 0.76rem;
+  color: var(--text-muted);
+  max-width: 155px;
+}
+
+.contractor-cell.awarded {
+  color: var(--text-main);
+  font-weight: 600;
+}
+
+/* Barra de acciones por fila (idéntica a Licitaciones.info) */
+.row-actions-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-left: 38px;
+  flex-wrap: wrap;
+}
+
+.btn-docs {
+  background: var(--surface-subtle);
+  border: 1px solid var(--border-strong);
+  color: var(--green-900);
+  padding: 4px 13px;
+  border-radius: var(--radius-pill);
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  transition: all 0.15s;
+}
+
+.btn-docs:hover {
+  background: var(--green-100);
+  border-color: var(--green-500);
+  color: var(--green-950);
+}
+
+.row-icon-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+
+.icon-action {
+  position: relative;
+  background: transparent;
+  border: 1px solid transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+  font-size: 0.8rem;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 8px;
+  border-radius: var(--radius-sm);
+  transition: all 0.15s;
+  text-decoration: none;
+}
+
+.icon-action svg {
+  width: 15px;
+  height: 15px;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.icon-action:hover {
+  background: var(--green-100);
+  color: var(--green-900);
+}
+
+.icon-action.is-starred {
+  color: #ca8a04;
+  background: #fef9c3;
+  border-color: #fde047;
+}
+
+.icon-action.is-starred svg {
+  fill: #eab308;
+  stroke: #ca8a04;
+}
+
+.icon-action.is-tracked {
+  color: var(--green-900);
+  background: var(--green-200);
+  border-color: var(--green-500);
+}
+
+.icon-action.is-trash:hover {
+  background: var(--danger-bg);
+  color: var(--danger-ink);
+}
+
+.icon-action.has-data {
+  color: var(--green-900);
+  background: var(--brand-tint);
+  border-color: var(--green-300);
+}
+
+/* ==========================================================================
+   VISTAS TARJETAS, KANBAN, CARPETAS, PERFILES Y WIZARD DE 5 PASOS
+   ========================================================================== */
+.page-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 14px;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.page-header h1,
+.page-header h2 {
+  font-size: 1.32rem;
+  font-weight: 800;
+  color: var(--green-900);
+  margin: 0;
+}
+
+.cards-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.card-item {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 16px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  box-shadow: var(--shadow-xs);
+}
+
+.card-item.is-tracked {
+  border-left: 4px solid var(--green-500);
+}
+
+.cards-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+  gap: 14px;
+}
+
+.box-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 14px;
+  box-shadow: var(--shadow-xs);
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+
+.box-card:hover {
+  border-color: var(--green-400);
+  box-shadow: var(--shadow-sm);
+}
+
+.box-card.pinned {
+  border-color: var(--green-500);
+  background: var(--brand-tint);
+}
+
+.tag-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  background: #edf3ef;
+  color: var(--text-secondary);
+  padding: 3px 9px;
+  border-radius: var(--radius-pill);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.tag-green {
+  background: var(--green-100);
+  color: var(--green-900);
+  border: 1px solid var(--green-300);
+}
+
+/* CRM Bar & Document Checklist inside Seguimientos */
+.crm-bar {
+  background: var(--brand-tint);
+  border: 1px solid var(--green-200);
+  border-radius: var(--radius-sm);
+  padding: 12px;
+  display: grid;
+  grid-template-columns: 180px 175px 150px 1fr;
+  gap: 10px;
+}
+
+.crm-bar label {
+  display: block;
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: var(--green-900);
+  text-transform: uppercase;
+  margin-bottom: 3px;
+}
+
+.crm-bar select,
+.crm-bar input {
+  width: 100%;
+  padding: 6px 8px;
+  border: 1px solid var(--green-300);
+  border-radius: 5px;
+  font-size: 0.82rem;
+  background: var(--surface);
+}
+
+.checklist-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 8px 10px;
+  background: var(--surface-subtle);
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius-sm);
+}
+
+.check-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+  cursor: pointer;
+  padding: 2px 6px;
+  border-radius: 4px;
+}
+
+.check-pill:has(input:checked) {
+  color: var(--green-800);
+  background: var(--green-100);
+  text-decoration: line-through;
+}
+
+/* Kanban de Seguimientos */
+.kanban-board {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 14px;
+  align-items: start;
+}
+
+.kanban-col {
+  background: var(--surface-subtle);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.kanban-col-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding-bottom: 8px;
+  border-bottom: 2px solid var(--green-300);
+  font-weight: 700;
+  font-size: 0.86rem;
+  color: var(--green-900);
+}
+
+.kanban-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 11px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  box-shadow: var(--shadow-xs);
+}
+
+/* ==========================================================================
+   WIZARD DE 5 PASOS "EDITAR / CREAR PERFIL DE NEGOCIO" (LICITACIONES.INFO)
+   ========================================================================== */
+.wizard-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 24px 28px;
+  margin-bottom: 20px;
+  box-shadow: var(--shadow-sm);
+}
+
+.wizard-title {
+  text-align: center;
+  font-size: 1.25rem;
+  font-weight: 800;
+  color: var(--green-900);
+  margin: 0 0 18px;
+}
+
+.wizard-stepper {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 22px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--border);
+}
+
+.step-node {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  padding: 4px 6px;
+  border-radius: var(--radius-pill);
+  color: var(--text-muted);
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+
+.step-circle {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: #e2e8e4;
+  color: #5b6d62;
+  font-size: 0.74rem;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.step-node.active {
+  color: var(--green-950);
+  font-weight: 800;
+}
+
+.step-node.active .step-circle {
+  background: var(--brand-btn-bg);
+  color: var(--green-950);
+  box-shadow: 0 0 0 3px var(--green-100);
+}
+
+.step-node.done .step-circle {
+  background: var(--green-600);
+  color: #ffffff;
+}
+
+.step-divider {
+  width: 24px;
+  border-top: 2px dotted var(--border-strong);
+}
+
+.wizard-step-pane {
+  display: none;
+}
+
+.wizard-step-pane.active {
+  display: block;
+}
+
+.wizard-search-bar {
+  max-width: 460px;
+  margin: 0 auto 18px;
+}
+
+.activity-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(310px, 1fr));
+  gap: 12px;
+  align-items: start;
+  margin-bottom: 16px;
+}
+
+.activity-cat {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  overflow: hidden;
+}
+
+.activity-cat-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
+  background: var(--surface-subtle);
+}
+
+.activity-pill-btn {
+  flex: 1;
+  background: linear-gradient(90deg, var(--brand-pill-bg), var(--brand-header-bg));
+  color: var(--green-950);
+  border: 1px solid var(--green-300);
+  border-radius: var(--radius-pill);
+  padding: 7px 14px;
+  font-size: 0.84rem;
+  font-weight: 700;
+  cursor: pointer;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  text-align: left;
+  transition: filter 0.15s;
+}
+
+.activity-pill-btn:hover {
+  filter: brightness(0.96);
+}
+
+.activity-sublist {
+  display: none;
+  padding: 10px 14px;
+  border-top: 1px solid var(--border);
+  background: var(--surface);
+  flex-direction: column;
+  gap: 6px;
+}
+
+.activity-cat.open .activity-sublist {
+  display: flex;
+}
+
+.activity-sub-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.82rem;
+  padding: 4px 6px;
+  border-radius: 5px;
+  cursor: pointer;
+}
+
+.activity-sub-item:hover {
+  background: var(--brand-tint);
+}
+
+.activity-sub-item code {
+  font-size: 0.72rem;
+  color: var(--green-800);
+  background: var(--green-100);
+  padding: 1px 6px;
+  border-radius: 4px;
+}
+
+.wizard-nav {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 12px;
+  margin-top: 22px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+  flex-wrap: wrap;
+}
+
+/* ==========================================================================
+   ESTADOS VACÍOS CON ILUSTRACIÓN VECTORIAL (ESTILO LICITACIONES.INFO)
+   ========================================================================== */
+.empty-state {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 44px 24px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  max-width: 760px;
+  margin: 16px auto;
+}
+
+.empty-state h3 {
+  font-size: 1.15rem;
+  font-weight: 800;
+  color: var(--text-main);
+  margin: 0;
+}
+
+.empty-state h3 span {
+  color: var(--brand-accent);
+}
+
+.empty-state p {
+  max-width: 480px;
+  color: var(--text-muted);
+  margin: 0;
+  font-size: 0.88rem;
+}
+
+/* ==========================================================================
+   NATIVOS <dialog> MODALES (Modern Web Guidance)
+   ========================================================================== */
+dialog {
+  border: none;
+  border-radius: var(--radius-lg);
+  padding: 0;
+  width: min(94vw, 560px);
+  max-height: 88vh;
+  background: var(--surface);
+  color: var(--text-main);
+  box-shadow: var(--shadow-lg);
+  overflow: hidden;
+}
+
+dialog.dialog-wide {
+  width: min(95vw, 760px);
+}
+
+dialog[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+dialog:modal {
+  overscroll-behavior: contain;
+}
+
+dialog::backdrop {
+  background: rgba(5, 46, 22, 0.45);
+  backdrop-filter: blur(2px);
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+
+.dialog-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding: 15px 20px;
+  background: linear-gradient(90deg, var(--brand-tint), var(--green-100));
+  border-bottom: 1px solid var(--green-200);
+}
+
+.dialog-head h1 {
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 800;
+  color: var(--green-950);
+}
+
+.dialog-close-btn {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  border: none;
+  background: var(--danger-solid);
+  color: #ffffff;
+  font-weight: 800;
+  font-size: 0.86rem;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  transition: transform 0.12s, filter 0.12s;
+}
+
+.dialog-close-btn:hover {
+  filter: brightness(0.92);
+  transform: scale(1.04);
+}
+
+.dialog-body {
+  padding: 18px 20px;
+  overflow-y: auto;
+  flex: 1;
+}
+
+.dialog-foot {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 20px;
+  border-top: 1px solid var(--border);
+  background: var(--surface-subtle);
+}
+
+/* Portal selector modal list (Frame 16) */
+.portal-option-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  margin-bottom: 8px;
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s;
+}
+
+.portal-option-row:hover {
+  background: var(--brand-tint);
+  border-color: var(--green-400);
+}
+
+/* Document table inside Documentos modal (Frame 18) */
+.docs-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-top: 10px;
+}
+
+.docs-table th {
+  background: var(--brand-header-bg);
+  color: var(--brand-header-ink);
+  font-size: 0.8rem;
+  font-weight: 700;
+  padding: 9px 10px;
+  text-align: left;
+}
+
+.docs-table td {
+  padding: 10px;
+  border-bottom: 1px solid var(--border);
+  font-size: 0.83rem;
+}
+
+/* ==========================================================================
+   TOAST NOTIFICATIONS & LOADER
+   ========================================================================== */
+.toast-stack {
+  position: fixed;
+  right: 20px;
+  bottom: 20px;
+  z-index: 80;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-width: 360px;
+  pointer-events: none;
+}
+
+.toast {
+  background: var(--green-950);
+  color: #ffffff;
+  padding: 10px 14px;
+  border-radius: var(--radius-md);
+  border-left: 4px solid var(--green-400);
+  box-shadow: var(--shadow-md);
+  font-size: 0.84rem;
+  font-weight: 600;
+  pointer-events: auto;
+  animation: toastIn 0.2s ease;
+}
+
+.toast.warn {
+  border-left-color: #facc15;
+}
+
+.toast.error {
+  border-left-color: #f87171;
+}
+
+@keyframes toastIn {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.loader {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  border: 2px solid rgba(5, 46, 22, 0.25);
+  border-top-color: var(--green-950);
+  border-radius: 50%;
+  animation: spin 0.65s linear infinite;
+}
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+
+/* Footer verde claro compacto */
+.app-footer {
+  margin-top: 26px;
+  background: linear-gradient(90deg, var(--green-200), var(--green-300));
+  color: var(--green-950);
+  border-radius: var(--radius-md);
+  padding: 14px 20px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  border: 1px solid var(--green-400);
+}
+
+.app-footer a {
+  color: var(--green-950);
+  font-weight: 700;
+  text-decoration: underline;
+}
+
+/* ==========================================================================
+   RESPONSIVE & ACCESSIBILITY (Forced Colors / Mobile)
+   ========================================================================== */
+@media (max-width: 960px) {
+  .crm-bar {
+    grid-template-columns: 1fr 1fr;
+  }
+  .topbar-link.hide-md,
+  .country-chip {
+    display: none;
+  }
+}
+
+@media (max-width: 768px) {
+  .topbar {
+    padding: 0 12px;
+  }
+  .api-status-pill .pill-extra,
+  .user-pill .user-name {
+    display: none;
+  }
+  .sidebar {
+    top: auto;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    width: 100%;
+    height: auto;
+    flex-direction: row;
+    justify-content: space-around;
+    padding: 4px 4px calc(4px + env(safe-area-inset-bottom, 0px));
+    border-right: none;
+    border-top: 1px solid var(--border);
+  }
+  .side-group {
+    width: auto;
+    flex: 1;
+  }
+  .side-item {
+    width: 100%;
+    padding: 6px 2px;
+    font-size: 0.66rem;
+    gap: 3px;
+  }
+  .side-expand-btn {
+    display: none;
+  }
+  .flyout-drawer {
+    left: 0;
+    width: min(88vw, 310px);
+    bottom: 62px;
+  }
+  .main {
+    margin-left: 0;
+    padding: 12px 10px 84px;
+  }
+  .crm-bar {
+    grid-template-columns: 1fr;
+  }
+  .wizard-card {
+    padding: 16px;
+  }
+}
+
+@media (forced-colors: active) {
+  .btn, .btn-primary, .preset-chip, .side-item, .portal-badge, .status-badge, .box-card, dialog {
+    border: 1px solid CanvasText;
+  }
+  .side-item.active, .preset-chip.is-active {
+    outline: 2px solid Highlight;
+  }
+}
