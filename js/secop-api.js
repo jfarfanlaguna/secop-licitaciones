@@ -15,7 +15,7 @@ import {
   getBogotaDateISO,
   normalizeDiacritics,
   shortDeterministicHash
-} from './security.js?v=9';
+} from './security.js?v=10';
 
 export const API_SECOP_II = 'https://www.datos.gov.co/resource/p6dx-8zbt.json';
 export const API_SECOP_II_CONTRATOS = 'https://www.datos.gov.co/resource/jbjy-vk9h.json';

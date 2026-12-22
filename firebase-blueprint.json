@@ -15,6 +15,12 @@
           "description": "User display name extracted from Google account.",
           "maxLength": 100
         },
+        "activeSessionId": {
+          "type": "string",
+          "description": "Optional session identifier for single-device session enforcement.",
+          "minLength": 8,
+          "maxLength": 128
+        },
         "updatedAt": {
           "type": "string",
           "format": "date-time",

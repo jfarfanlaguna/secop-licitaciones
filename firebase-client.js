@@ -39,7 +39,7 @@ import {
   shortDeterministicHash,
   getBogotaDateISO,
   EMAIL_REGEX
-} from './js/security.js?v=9';
+} from './js/security.js?v=10';
 
 /* ==========================================================================
    CONFIGURACIÓN DIRECTA (sin fetch bloqueante al arranque)
@@ -77,6 +77,7 @@ export const OperationType = Object.freeze({
 const SITE_CONFIG_CACHE_KEY = 'secop_site_config_cache_v1';
 const SITE_CONFIG_CACHE_TTL_MS = 15 * 60 * 1000; // 15 min
 const SESSION_HINT_KEY = 'secop_session_hint';
+const DEVICE_SESSION_KEY = 'secop_device_session_id';
 const BATCH_CHUNK_SIZE = 450; // Margen seguro bajo el límite oficial de 500 ops/batch
 
 const ALLOWED_STAGES = new Set([
@@ -162,6 +163,33 @@ googleProvider.setCustomParameters({ prompt: 'select_account' });
 
 let activeUnsubs = [];
 let currentUser = null;
+let pendingClaimSessionId = null;
+let sessionDisplacedNotified = false;
+
+function generateDeviceSessionId() {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return `sid_${crypto.randomUUID().replace(/-/g, '')}`;
+  }
+  return `sid_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 14)}`;
+}
+
+function getStoredDeviceSessionId() {
+  try {
+    const sid = (window.localStorage.getItem(DEVICE_SESSION_KEY) || '').trim();
+    return sid.length >= 8 && sid.length <= 128 ? sid : '';
+  } catch {
+    return '';
+  }
+}
+
+function setStoredDeviceSessionId(sid) {
+  try {
+    if (sid) window.localStorage.setItem(DEVICE_SESSION_KEY, sid);
+    else window.localStorage.removeItem(DEVICE_SESSION_KEY);
+  } catch {
+    // noop
+  }
+}
 
 function clearListeners() {
   activeUnsubs.forEach(u => {
@@ -224,10 +252,17 @@ async function signInWithGoogle() {
     return null;
   }
 
+  // Nuevo inicio de sesión explícito: reclama la sesión única para este dispositivo
+  const nextSid = generateDeviceSessionId();
+  pendingClaimSessionId = nextSid;
+  sessionDisplacedNotified = false;
+
   try {
     const res = await signInWithPopup(auth, googleProvider);
+    setStoredDeviceSessionId(nextSid);
     return res.user;
   } catch (err) {
+    pendingClaimSessionId = null;
     const code = err && err.code ? err.code : '';
     if (
       window.self !== window.top ||
@@ -245,25 +280,96 @@ async function signInWithGoogle() {
 }
 
 async function signOutGoogle() {
+  pendingClaimSessionId = null;
   clearListeners();
   setSessionHint(false);
   await signOut(auth);
 }
 
-async function ensureUserProfileDoc(user) {
+/**
+ * Reclama o valida la sesión única por dispositivo en `/users/{uid}`.
+ * - En un login explícito (`claimSid`), sobrescribe `activeSessionId` para desplazar otros dispositivos.
+ * - En recargas pasivas, si otro dispositivo ya reclamó la sesión, devuelve `{ displaced: true }` sin sobrescribir.
+ */
+async function syncDeviceSession(user, explicitClaimSid = '') {
   const displayName = clampStr(user.displayName || 'Usuario', 100) || 'Usuario';
   const ref = doc(db, 'users', user.uid);
   const path = `users/${user.uid}`;
+
+  if (explicitClaimSid) {
+    setStoredDeviceSessionId(explicitClaimSid);
+    try {
+      await setDoc(ref, {
+        uid: user.uid,
+        displayName,
+        activeSessionId: explicitClaimSid,
+        updatedAt: serverTimestamp()
+      });
+    } catch (err) {
+      handleFirestoreError(err, OperationType.WRITE, path);
+    }
+    return { displaced: false, sessionId: explicitClaimSid, displayName };
+  }
+
+  let localSid = getStoredDeviceSessionId();
   try {
+    const snap = await getDoc(ref);
+    const remoteSid = snap.exists() && typeof snap.data()?.activeSessionId === 'string'
+      ? snap.data().activeSessionId.trim()
+      : '';
+
+    if (remoteSid && localSid && remoteSid !== localSid) {
+      return { displaced: true, sessionId: localSid, displayName };
+    }
+    if (remoteSid && !localSid) {
+      // Dispositivo distinto sin ID local pero ya existe sesión activa remota -> exigir nuevo login
+      return { displaced: true, sessionId: '', displayName };
+    }
+
+    if (!localSid) {
+      localSid = generateDeviceSessionId();
+      setStoredDeviceSessionId(localSid);
+    }
+
     await setDoc(ref, {
       uid: user.uid,
       displayName,
+      activeSessionId: localSid,
       updatedAt: serverTimestamp()
     });
+    return { displaced: false, sessionId: localSid, displayName };
   } catch (err) {
     handleFirestoreError(err, OperationType.WRITE, path);
+    return { displaced: false, sessionId: localSid, displayName };
   }
-  return displayName;
+}
+
+function attachSingleDeviceWatcher(uid, localSessionId, callbacks) {
+  if (!localSessionId) return;
+  const ref = doc(db, 'users', uid);
+  activeUnsubs.push(
+    onSnapshot(
+      ref,
+      snap => {
+        if (snap.metadata && snap.metadata.hasPendingWrites) return;
+        if (!snap.exists()) return;
+        const remoteSid = typeof snap.data()?.activeSessionId === 'string'
+          ? snap.data().activeSessionId.trim()
+          : '';
+        if (remoteSid && remoteSid !== localSessionId && !sessionDisplacedNotified) {
+          sessionDisplacedNotified = true;
+          pendingClaimSessionId = null;
+          clearListeners();
+          setSessionHint(false);
+          signOut(auth).catch(() => { /* noop */ });
+          if (typeof callbacks.onSessionDisplaced === 'function') {
+            callbacks.onSessionDisplaced();
+          }
+        }
+      },
+      () => { /* noop en error transitorio de red */ }
+    )
+  );
 }
 
 /**
@@ -1028,6 +1134,9 @@ window.FirebaseBridge = {
       if (user) {
         setSessionHint(true);
         const immediateName = clampStr(user.displayName || 'Usuario', 100) || 'Usuario';
+        const claimSid = pendingClaimSessionId || '';
+        pendingClaimSessionId = null;
+        sessionDisplacedNotified = false;
 
         // 1. Disparar UI inmediatamente sin bloquear por llamadas a Firestore
         callbacks.onSignedIn({
@@ -1041,13 +1150,28 @@ window.FirebaseBridge = {
         // 2. Conectar listeners en paralelo
         attachUserListeners(user.uid, callbacks);
 
-        // 3. Ejecutar ensureUserProfileDoc, migración legacy y checkAdminStatus en paralelo
+        // 3. Sincronizar sesión única por dispositivo, migración legacy y checkAdminStatus en paralelo
         Promise.allSettled([
-          ensureUserProfileDoc(user),
+          syncDeviceSession(user, claimSid),
           migrateLegacyMetaIfNeeded(user.uid),
           checkAdminStatus(user)
-        ]).then(([, , accessRes]) => {
+        ]).then(([sessionRes, , accessRes]) => {
           if (currentUser !== user) return;
+
+          if (sessionRes.status === 'fulfilled' && sessionRes.value) {
+            if (sessionRes.value.displaced) {
+              sessionDisplacedNotified = true;
+              clearListeners();
+              setSessionHint(false);
+              signOut(auth).catch(() => { /* noop */ });
+              if (typeof callbacks.onSessionDisplaced === 'function') {
+                callbacks.onSessionDisplaced();
+              }
+              return;
+            }
+            attachSingleDeviceWatcher(user.uid, sessionRes.value.sessionId, callbacks);
+          }
+
           if (accessRes.status === 'fulfilled' && typeof callbacks.onAccessResolved === 'function') {
             callbacks.onAccessResolved(accessRes.value);
           }

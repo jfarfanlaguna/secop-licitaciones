@@ -21,6 +21,7 @@ rules_version = '2';
 //    Fields:
 //      - uid: string (required, immutable, 1..128 chars, == userId == request.auth.uid)
 //      - displayName: string (required, 1..100 chars)
+//      - activeSessionId: string (optional, 8..128 chars)
 //      - updatedAt: timestamp (required, == request.time via serverTimestamp())
 //
 // 2. Subcollection: /users/{userId}/tracked/{docId}  (TrackedProcess)
@@ -367,9 +368,10 @@ service cloud.firestore {
 
     function isValidUserProfile(data, userId) {
       return data.keys().hasAll(['uid', 'displayName', 'updatedAt']) &&
-        data.keys().hasOnly(['uid', 'displayName', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'displayName', 'activeSessionId', 'updatedAt']) &&
         uidUnchanged(data, userId) &&
         isValidString(data.displayName, 1, 100) &&
+        isValidOptionalString(data, 'activeSessionId', 8, 128) &&
         data.updatedAt == request.time;
     }
 

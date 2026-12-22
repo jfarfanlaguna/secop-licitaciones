@@ -15,7 +15,7 @@ import {
   formatCop,
   formatCopCompact,
   getBogotaDateISO
-} from './js/security.js?v=9';
+} from './js/security.js?v=10';
 
 import {
   PAGE_SIZE,
@@ -31,7 +31,7 @@ import {
   clasificarEstado,
   calcularEtiquetaFrescura,
   calcularDiasHastaCierre
-} from './js/secop-api.js?v=9';
+} from './js/secop-api.js?v=10';
 
 import {
   applySiteConfigToDOM,
@@ -48,7 +48,7 @@ import {
   resetAdminDirtyState,
   initLandingInteractions,
   getSiteConfig
-} from './js/site-config.js?v=9';
+} from './js/site-config.js?v=10';
 
 function portalLabel(portal) {
   return portal === 'S1' ? 'SECOP 1' : 'SECOP 2';
@@ -459,6 +459,9 @@ function conectarFirebaseBridge() {
         }
       }
     },
+    onSessionDisplaced() {
+      showToast('Tu sesión se cerró porque se inició sesión en otro dispositivo. Solo se permite un dispositivo activo a la vez.', 'warn');
+    },
     onSignedOut() {
       authState = { uid: null, displayName: '', isAdmin: false, isPrimaryAdmin: false, hasActiveSub: true };
       pendingAdminOpen = false;
@@ -689,7 +692,7 @@ async function abrirDetalleContrato(itemOrRef, { standalone = false } = {}) {
   }
 
   try {
-    const mod = await import('./js/detail-modal.js?v=9');
+    const mod = await import('./js/detail-modal.js?v=10');
     detailModuleRef = mod;
     await mod.openContractDetail({
       portal,
@@ -3196,7 +3199,7 @@ async function exportarCSVSeguro(origen) {
   }
 
   try {
-    const { exportarRegistrosCSV } = await import('./js/export-csv.js?v=9');
+    const { exportarRegistrosCSV } = await import('./js/export-csv.js?v=10');
     const count = exportarRegistrosCSV(fuente, origen);
     showToast(`Archivo CSV exportado (${count} registros).`);
   } catch (err) {
@@ -3487,8 +3490,10 @@ function bindEvents() {
   document.getElementById('btnToggleDrawer')?.addEventListener('click', () => {
     const drawer = document.getElementById('apiDrawer');
     const btn = document.getElementById('btnToggleDrawer');
+    const viewTodos = document.getElementById('view-todos');
     const isOpen = drawer.classList.toggle('open');
     btn.setAttribute('aria-expanded', String(isOpen));
+    viewTodos?.classList.toggle('has-drawer-open', isOpen);
   });
 
   document.getElementById('btnRefreshTodos')?.addEventListener('click', () => {

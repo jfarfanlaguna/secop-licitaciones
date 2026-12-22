@@ -6,7 +6,7 @@
    - Efecto interactivo 3D con throttle via requestAnimationFrame
    ========================================================================== */
 
-import { el, formatCop, EMAIL_REGEX } from './security.js?v=9';
+import { el, formatCop, EMAIL_REGEX } from './security.js?v=10';
 
 export const DEFAULT_SITE_CONFIG = Object.freeze({
   brandName: 'SECOP Licitaciones',
@@ -144,6 +144,7 @@ export function applySiteConfigToDOM(cfg = currentConfig) {
 
   setText('landingBrandName', cfg.brandName);
   setText('landingFooterBrand', cfg.brandName);
+  setText('appFooterBrand', cfg.brandName);
   setText('landingHeroTitle', cfg.heroTitle);
   setText('landingHeroSubtitle', cfg.heroSubtitle);
 

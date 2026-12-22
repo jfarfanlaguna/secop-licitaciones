@@ -14,8 +14,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=9">
-  <script src="js/boot-hint.js?v=9"></script>
+  <link rel="stylesheet" href="styles.css?v=10">
+  <script src="js/boot-hint.js?v=10"></script>
 </head>
 <body>
   <a href="#mainSkipTarget" class="skip-link">Saltar al contenido principal</a>
@@ -336,7 +336,7 @@
         <button type="button" class="side-expand-btn" id="btnFlyoutCarpetas" title="Ver carpetas" aria-label="Desplegar carpetas">»</button>
       </div>
 
-      <div class="side-group side-group-desktop-only">
+      <div class="side-group side-group-desktop-only side-group-bottom-start">
         <button type="button" class="side-item" id="nav-papelera" data-view="papelera">
           <span class="side-badge muted" id="badgePapelera">0</span>
           <svg viewBox="0 0 24 24" aria-hidden="true"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>
@@ -1185,6 +1185,18 @@
           </div>
         </div>
       </section>
+
+      <footer class="app-legal-footer" aria-label="Información legal de la plataforma">
+        <div class="app-legal-footer-brand">
+          <strong id="appFooterBrand">SECOP Licitaciones</strong>
+          <span>© 2026 Todos los derechos reservados. Prohibida la reproducción total o parcial sin autorización previa.</span>
+        </div>
+        <div class="footer-legal-links">
+          <button type="button" class="footer-link-btn" data-legal="privacy">Política de privacidad</button>
+          <button type="button" class="footer-link-btn" data-legal="terms">Términos y condiciones</button>
+          <button type="button" class="footer-link-btn" data-legal="cookies">Política de cookies</button>
+        </div>
+      </footer>
     </main>
   </div>
 
@@ -1450,7 +1462,7 @@
 
   <div class="toast-stack" id="toastStack" aria-live="polite" aria-atomic="true"></div>
 
-  <script type="module" src="firebase-client.js?v=9"></script>
-  <script type="module" src="app.js?v=9"></script>
+  <script type="module" src="firebase-client.js?v=10"></script>
+  <script type="module" src="app.js?v=10"></script>
 </body>
 </html>
