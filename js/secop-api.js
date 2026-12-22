@@ -15,9 +15,10 @@ import {
   getBogotaDateISO,
   normalizeDiacritics,
   shortDeterministicHash
-} from './security.js?v=7';
+} from './security.js?v=8';
 
 export const API_SECOP_II = 'https://www.datos.gov.co/resource/p6dx-8zbt.json';
+export const API_SECOP_II_CONTRATOS = 'https://www.datos.gov.co/resource/jbjy-vk9h.json';
 export const API_SECOP_I  = 'https://www.datos.gov.co/resource/f789-7hwg.json';
 export const PAGE_SIZE = 50;
 export const CACHE_TTL_MS = 7 * 60 * 1000;        // 7 min fresco
@@ -915,6 +916,47 @@ function isValidDetailCache(data) {
   return Boolean(data && typeof data === 'object' && data.raw && typeof data.raw === 'object');
 }
 
+function isRawValuePresent(val) {
+  if (val == null) return false;
+  if (typeof val === 'object') return Boolean(val.url && String(val.url).trim()) || Object.keys(val).length > 0;
+  const s = String(val).trim();
+  return Boolean(s) && !/^(no\s+definid[oa]|no\s+aplica|n\/a|null|undefined)$/i.test(s);
+}
+
+async function enrichSecopIIContract(raw, signal) {
+  const procId = sanitizeSoqlValue(raw.id_del_proceso || '', 180, { allowWildcards: true });
+  if (!procId) return raw;
+
+  const estadoTexto = `${raw.adjudicado || ''} ${raw.fase || ''} ${raw.estado_resumen || ''} ${raw.estado_del_procedimiento || ''}`;
+  const mayHaveContract = /^s[ií]$/i.test(String(raw.adjudicado || '').trim())
+    || isRawValuePresent(raw.id_adjudicacion)
+    || /adjudic|celebr|contrat|ejecuc|liquid/i.test(estadoTexto);
+
+  if (!mayHaveContract) return raw;
+
+  try {
+    const p = new URLSearchParams({
+      $where: `proceso_de_compra='${procId}'`,
+      $limit: '1'
+    });
+    appendAppToken(p);
+    const rows = await fetchJsonWithAbort(`${API_SECOP_II_CONTRATOS}?${p.toString()}`, signal, 6000);
+    const contractRow = rows && rows[0];
+    if (!contractRow || typeof contractRow !== 'object') return raw;
+
+    const merged = { ...raw };
+    Object.entries(contractRow).forEach(([k, v]) => {
+      if (!isRawValuePresent(merged[k]) && isRawValuePresent(v)) {
+        merged[k] = v;
+      }
+    });
+    return merged;
+  } catch {
+    // Enriquecimiento opcional: si jbjy-vk9h no responde o no tiene contrato aún, devolver el proceso base
+    return raw;
+  }
+}
+
 async function fetchDetailFromNetwork(safePortal, cleanId, originalId, signal) {
   let raw = null;
   if (safePortal === 'S2') {
@@ -936,6 +978,10 @@ async function fetchDetailFromNetwork(safePortal, cleanId, originalId, signal) {
       appendAppToken(p2);
       const rows2 = await fetchJsonWithAbort(`${API_SECOP_II}?${p2.toString()}`, signal, 14000);
       raw = rows2[0] || null;
+    }
+
+    if (raw) {
+      raw = await enrichSecopIIContract(raw, signal);
     }
   } else {
     const p1 = new URLSearchParams({
@@ -961,7 +1007,7 @@ async function fetchDetailFromNetwork(safePortal, cleanId, originalId, signal) {
 
   if (!raw) {
     const notFound = new Error(
-      `No se encontró el proceso "${originalId}" en Datos Abiertos (${safePortal === 'S1' ? 'SECOP I' : 'SECOP II'}).`
+      `No se encontró el proceso "${originalId}" en Datos Abiertos (${safePortal === 'S1' ? 'SECOP 1' : 'SECOP 2'}).`
     );
     notFound.status = 404;
     throw notFound;

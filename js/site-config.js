@@ -6,19 +6,19 @@
    - Efecto interactivo 3D con throttle via requestAnimationFrame
    ========================================================================== */
 
-import { el, formatCop, EMAIL_REGEX } from './security.js?v=7';
+import { el, formatCop, EMAIL_REGEX } from './security.js?v=8';
 
 export const DEFAULT_SITE_CONFIG = Object.freeze({
   brandName: 'SECOP Licitaciones',
-  heroTitle: 'Todas las licitaciones públicas de Colombia, organizadas para ganar',
+  heroTitle: 'Licitaciones públicas de Colombia, listas para ganar',
   heroSubtitle:
-    'Centraliza oportunidades de SECOP I y SECOP II en tiempo real, filtra por tus perfiles de negocio, lleva el seguimiento de cada proceso y consulta expedientes completos sin perder tiempo.',
+    'Busca procesos al instante, activa perfiles a tu medida y lleva el seguimiento de cada oferta en un solo lugar.',
   monthlyPrice: 9900,
   annualMonthsCharged: 10,
   contactEmail: 'lakendew@gmail.com',
   aboutTitle: 'Sobre nosotros',
   aboutText:
-    'Somos una plataforma diseñada para empresas, consultores y contratistas en Colombia que buscan simplificar el monitoreo diario de contratación pública. Unificamos la información oficial de Datos Abiertos (SECOP I y SECOP II) en una interfaz clara, rápida y pensada para ayudarte a encontrar oportunidades reales y organizar tus propuestas.',
+    'Ayudamos a empresas, consultores y contratistas en Colombia a monitorear y gestionar licitaciones de SECOP 1 y SECOP 2 de forma ágil, clara y segura.',
   stat1Value: 'SECOP I + II',
   stat1Label: 'Portales oficiales unificados',
   stat2Value: '50 / pág.',
@@ -172,6 +172,7 @@ export function applySiteConfigToDOM(cfg = currentConfig) {
     if (!a) return;
     a.setAttribute('href', mailHref);
     if (a.id === 'landingContactEmailLink') a.textContent = safeEmail;
+    if (a.id === 'landingPricingContactLink') a.textContent = `¿Dudas o facturación? Escríbenos a ${safeEmail}`;
   });
 
   renderPricingDisplay(cfg);

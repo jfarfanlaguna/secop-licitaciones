@@ -14,8 +14,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=7">
-  <script src="js/boot-hint.js?v=7"></script>
+  <link rel="stylesheet" href="styles.css?v=8">
+  <script src="js/boot-hint.js?v=8"></script>
 </head>
 <body>
   <a href="#mainSkipTarget" class="skip-link">Saltar al contenido principal</a>
@@ -68,8 +68,8 @@
         </a>
 
         <nav class="landing-links" aria-label="Secciones de portada">
-          <a href="#secBeneficios">Beneficios</a>
-          <a href="#secSuscripcion">Suscripción</a>
+          <a href="#secBeneficios">Ventajas</a>
+          <a href="#secSuscripcion">Plan</a>
           <a href="#secNosotros">Nosotros</a>
         </nav>
 
@@ -81,147 +81,81 @@
     </header>
 
     <main id="mainSkipTarget" tabindex="-1">
-      <!-- HERO INTERACTIVO -->
+      <!-- HERO VISUAL Y DIRECTO -->
       <section class="landing-hero">
         <div class="landing-container hero-grid">
           <div class="hero-copy">
-            <span class="hero-eyebrow">Monitor oficial · SECOP I y SECOP II unificados</span>
-            <h1 id="landingHeroTitle">Todas las licitaciones públicas de Colombia, organizadas para ganar</h1>
+            <span class="hero-eyebrow">SECOP 1 y SECOP 2 · Monitor Profesional</span>
+            <h1 id="landingHeroTitle">Licitaciones públicas de Colombia, listas para ganar</h1>
             <p class="hero-subtitle" id="landingHeroSubtitle">
-              Centraliza oportunidades de SECOP I y SECOP II en tiempo real, filtra por tus perfiles de negocio, lleva el seguimiento de cada proceso y consulta expedientes completos sin perder tiempo.
+              Busca procesos al instante, activa perfiles a tu medida y lleva el seguimiento de cada oferta en un solo lugar.
             </p>
             <div class="hero-cta-row">
               <button type="button" class="btn btn-primary btn-lg" id="btnLandingHeroLogin">
                 <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M21.35 11.1h-9.18v2.92h5.27c-.23 1.38-1.45 4.05-5.27 4.05-3.17 0-5.76-2.63-5.76-5.87s2.59-5.87 5.76-5.87c1.81 0 3.02.77 3.71 1.43l2.53-2.44C16.79 3.81 14.7 2.9 12.17 2.9 7.12 2.9 3.03 7 3.03 12.2s4.09 9.3 9.14 9.3c5.28 0 8.78-3.71 8.78-8.94 0-.6-.07-1.06-.15-1.46z"/></svg>
-                <span>Ingresar con mi cuenta de Google</span>
+                <span>Ingresar con Google</span>
               </button>
-              <a href="#secSuscripcion" class="btn btn-lg btn-outline-green">Ver suscripción</a>
             </div>
             <p class="hero-trust-note">
-              Acceso privado con Google · Solo se extrae tu nombre · Tus perfiles y seguimientos están protegidos por usuario.
+              Acceso inmediato y privado con tu cuenta de Google · Desde computador o celular.
             </p>
           </div>
 
-          <!-- VISTA PREVIA INTERACTIVA (reacciona al cursor) -->
-          <div class="hero-visual-stage" id="heroInteractiveStage" aria-label="Vista previa interactiva de la plataforma">
-            <div class="hero-interactive-card" id="heroInteractiveCard">
-              <div class="mock-window-head">
-                <span class="mock-dots" aria-hidden="true"><i></i><i></i><i></i></span>
-                <span class="mock-url">SECOP Licitaciones · Panel en vivo</span>
-                <span class="mock-live-pill">● En línea</span>
-              </div>
-
-              <div class="mock-search-bar">
-                <span class="mock-search-icon" aria-hidden="true">⌕</span>
-                <span>Consultoría ambiental · Ingeniería · Obras</span>
-                <span class="mock-kbd">50 / pág.</span>
-              </div>
-
-              <div class="mock-rows">
-                <div class="mock-row">
-                  <div class="mock-row-top">
-                    <span class="portal-badge s2 badge-xs">S2</span>
-                    <span class="mock-entity">GOBERNACIÓN DEL HUILA</span>
-                    <span class="status-badge open">Convocatoria</span>
-                  </div>
-                  <div class="mock-obj">Estudios y diseños técnicos para infraestructura hídrica y gestión ambiental municipal</div>
-                  <div class="mock-row-foot">
-                    <strong>$ 485.000.000</strong>
-                    <span class="mock-stage-tag">Estudiando pliegos</span>
-                  </div>
-                </div>
-
-                <div class="mock-row">
-                  <div class="mock-row-top">
-                    <span class="portal-badge s1 badge-xs">S1</span>
-                    <span class="mock-entity">ALCALDÍA DE NEIVA</span>
-                    <span class="status-badge eval">En evaluación</span>
-                  </div>
-                  <div class="mock-obj">Interventoría técnica, administrativa y financiera para mantenimiento vial rural</div>
-                  <div class="mock-row-foot">
-                    <strong>$ 218.500.000</strong>
-                    <span class="mock-stage-tag">Preparando oferta</span>
-                  </div>
-                </div>
-
-                <div class="mock-row">
-                  <div class="mock-row-top">
-                    <span class="portal-badge s2 badge-xs">S2</span>
-                    <span class="mock-entity">CORPORACIÓN AUTÓNOMA</span>
-                    <span class="status-badge open">Abierto</span>
-                  </div>
-                  <div class="mock-obj">Suministro e implementación de monitoreo de calidad de agua y soporte técnico</div>
-                  <div class="mock-row-foot">
-                    <strong>$ 94.200.000</strong>
-                    <span class="mock-stage-tag">En carpeta · Prioridad</span>
-                  </div>
-                </div>
-              </div>
-
-              <div class="mock-floating-pill">
-                <svg class="ui-icon" width="15" height="15" aria-hidden="true"><use href="#icon-track"></use></svg>
-                <span>Seguimiento CRM + Perfiles UNSPSC + Detalle completo</span>
-              </div>
+          <!-- VISUALIZACIÓN EJECUTIVA INTERACTIVA -->
+          <div class="hero-visual-stage" id="heroInteractiveStage">
+            <div class="hero-visual-frame" id="heroInteractiveCard">
+              <img
+                src="assets/hero-platform.webp"
+                alt="Vista visual de la plataforma de monitoreo de licitaciones públicas de Colombia"
+                width="1120"
+                height="840"
+                fetchpriority="high"
+                decoding="async"
+                class="hero-showcase-img"
+              >
+              <button type="button" class="hero-visual-cta" id="btnLandingVisualLogin">
+                <span class="hero-visual-dot" aria-hidden="true"></span>
+                <span>Explorar licitaciones en vivo</span>
+                <span class="hero-visual-arrow" aria-hidden="true">→</span>
+              </button>
             </div>
           </div>
         </div>
       </section>
 
-      <!-- INDICADORES CLAVE (Editables desde Admin) -->
-      <section class="landing-stats-band" aria-label="Indicadores de la plataforma">
-        <div class="landing-container stats-grid">
-          <div class="stat-card">
-            <strong id="stat1Value">SECOP I + II</strong>
-            <span id="stat1Label">Portales oficiales unificados</span>
-          </div>
-          <div class="stat-card">
-            <strong id="stat2Value">50 / pág.</strong>
-            <span id="stat2Label">Consulta ágil y detallada</span>
-          </div>
-          <div class="stat-card">
-            <strong id="stat3Value">100% Privado</strong>
-            <span id="stat3Label">Seguimiento aislado por usuario</span>
-          </div>
-          <div class="stat-card">
-            <strong id="stat4Value">24/7</strong>
-            <span id="stat4Label">Acceso desde computador o celular</span>
-          </div>
-        </div>
-      </section>
-
-      <!-- BENEFICIOS -->
-      <section id="secBeneficios" class="landing-section">
+      <!-- VENTAJAS CLAVE (VISUAL Y CONCISO) -->
+      <section id="secBeneficios" class="landing-section landing-section-alt">
         <div class="landing-container">
           <div class="landing-section-head">
-            <h2>Diseñada para ahorrar horas cada semana</h2>
-            <p>Todo el flujo profesional de búsqueda, calificación y seguimiento en un espacio limpio y rápido.</p>
+            <h2>Más agilidad en cada licitación</h2>
+            <p>Una herramienta pensada para contratistas, consultores y equipos comerciales.</p>
           </div>
           <div class="features-grid">
             <article class="feature-card">
               <div class="feature-icon" aria-hidden="true"><svg class="ui-icon" width="20" height="20"><use href="#icon-search"></use></svg></div>
-              <h3>Búsqueda unificada y detalle completo</h3>
-              <p>Consulta procesos de SECOP I y SECOP II sin cambiar de portal, con paginación ágil de 50 resultados y ficha técnica completa bajo demanda.</p>
+              <h3>SECOP 1 y SECOP 2 unificados</h3>
+              <p>Consulta procesos y abre la ficha completa de cada licitación sin cambiar de portal.</p>
             </article>
             <article class="feature-card">
               <div class="feature-icon" aria-hidden="true"><svg class="ui-icon" width="20" height="20"><use href="#icon-filter"></use></svg></div>
-              <h3>Perfiles de negocio a tu medida</h3>
-              <p>Configura tus actividades UNSPSC, regiones y rangos de cuantía una sola vez y consulta tus oportunidades directamente dentro de cada perfil.</p>
+              <h3>Perfiles inteligentes</h3>
+              <p>Filtra por códigos UNSPSC, región y cuantía para ver solo las oportunidades de tu negocio.</p>
             </article>
             <article class="feature-card">
               <div class="feature-icon" aria-hidden="true"><svg class="ui-icon" width="20" height="20"><use href="#icon-track"></use></svg></div>
-              <h3>Seguimiento CRM, carpetas y exportación</h3>
-              <p>Organiza tus procesos en etapas Kanban, carpetas privadas, notas, listas de chequeo y exporta reportes CSV listos para Excel.</p>
+              <h3>Seguimiento y exportación</h3>
+              <p>Organiza carpetas, etapas Kanban, recordatorios y exporta reportes listos para Excel.</p>
             </article>
           </div>
         </div>
       </section>
 
-      <!-- SUSCRIPCIÓN ÚNICA (MENSUAL $9.900 / ANUAL 10 MESES = $99.000) -->
-      <section id="secSuscripcion" class="landing-section landing-section-alt">
+      <!-- PLAN ÚNICO PROFESIONAL -->
+      <section id="secSuscripcion" class="landing-section">
         <div class="landing-container">
           <div class="landing-section-head">
-            <h2>Un solo plan, claro y accesible</h2>
-            <p>Sin letras pequeñas ni niveles confusos: acceso completo a toda la plataforma desde el primer día.</p>
+            <h2>Un solo plan profesional</h2>
+            <p>Acceso completo a toda la plataforma sin niveles ocultos.</p>
           </div>
 
           <div class="pricing-toggle-wrap" role="group" aria-label="Modalidad de pago">
@@ -240,24 +174,24 @@
                 <span id="pricingMainPeriod">COP / mes</span>
               </div>
               <p class="pricing-sub-note" id="pricingSubNote">
-                O elige el plan anual por $ 99.000/año (solo 10 meses en un solo pago y ahorras $ 19.800).
+                Plan anual por $ 99.000/año (pagas 10 meses y ahorras $ 19.800).
               </p>
             </div>
 
             <ul class="pricing-checklist">
-              <li>Consulta unificada de SECOP I y SECOP II con detalle técnico completo</li>
-              <li>Perfiles de búsqueda ilimitados por código UNSPSC, departamento y cuantía</li>
-              <li>Seguimiento privado por usuario con carpetas, notas, checklist y tablero Kanban</li>
-              <li>Exportación CSV segura para Excel y acceso adaptable en computador o celular</li>
-              <li>Actualización directa de estados y acompañamiento por correo electrónico</li>
+              <li>Búsqueda unificada en SECOP 1 y SECOP 2 con detalle completo</li>
+              <li>Perfiles ilimitados por UNSPSC, departamento y cuantía</li>
+              <li>Seguimiento privado, carpetas, tablero Kanban y exportación CSV</li>
+              <li>Acceso adaptable desde computador o celular</li>
             </ul>
 
             <div class="pricing-cta-stack">
               <button type="button" class="btn btn-primary btn-lg btn-full" id="btnLandingPricingLogin">
-                Ingresar con Google
+                <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M21.35 11.1h-9.18v2.92h5.27c-.23 1.38-1.45 4.05-5.27 4.05-3.17 0-5.76-2.63-5.76-5.87s2.59-5.87 5.76-5.87c1.81 0 3.02.77 3.71 1.43l2.53-2.44C16.79 3.81 14.7 2.9 12.17 2.9 7.12 2.9 3.03 7 3.03 12.2s4.09 9.3 9.14 9.3c5.28 0 8.78-3.71 8.78-8.94 0-.6-.07-1.06-.15-1.46z"/></svg>
+                <span>Ingresar con Google</span>
               </button>
-              <a id="landingPricingContactLink" href="mailto:lakendew@gmail.com" class="btn btn-outline-green btn-full">
-                Solicitar suscripción o más información
+              <a id="landingPricingContactLink" href="mailto:lakendew@gmail.com" class="pricing-contact-subtle">
+                ¿Dudas o facturación? Escríbenos a lakendew@gmail.com
               </a>
             </div>
           </div>
@@ -265,20 +199,20 @@
       </section>
 
       <!-- NOSOTROS Y CONTACTO -->
-      <section id="secNosotros" class="landing-section">
+      <section id="secNosotros" class="landing-section landing-section-alt">
         <div class="landing-container about-grid">
           <div class="about-copy">
             <span class="strip-label">Nosotros</span>
             <h2 id="landingAboutTitle">Sobre nosotros</h2>
             <p id="landingAboutText">
-              Somos una plataforma diseñada para empresas, consultores y contratistas en Colombia que buscan simplificar el monitoreo diario de contratación pública. Unificamos la información oficial de Datos Abiertos (SECOP I y SECOP II) en una interfaz clara, rápida y pensada para ayudarte a encontrar oportunidades reales y organizar tus propuestas.
+              Ayudamos a empresas, consultores y contratistas en Colombia a monitorear y gestionar licitaciones de SECOP 1 y SECOP 2 de forma ágil, clara y segura.
             </p>
           </div>
 
           <div class="contact-card">
-            <span class="strip-label">Contacto e información comercial</span>
-            <h3>¿Quieres adquirir tu suscripción o conocer más?</h3>
-            <p>Escríbenos directamente y te responderemos con toda la información para activar tu acceso mensual o anual.</p>
+            <span class="strip-label">Contacto comercial</span>
+            <h3>¿Necesitas más información?</h3>
+            <p>Escríbenos directamente para asesoría o activación de tu suscripción.</p>
             <div class="contact-email-box">
               <a id="landingContactEmailLink" href="mailto:lakendew@gmail.com" class="contact-email-link">lakendew@gmail.com</a>
               <button type="button" class="btn btn-sm" id="btnCopyContactEmail">Copiar correo</button>
@@ -677,8 +611,8 @@
                 <th scope="col" class="col-w-contractor">Contratista</th>
               </tr>
               <tr class="header-filters">
-                <th><button type="button" class="btn-clear-col" id="btnClearColTodos" title="Borrar filtros de columna" aria-label="Borrar filtros de columna">✕</button></th>
-                <th><span class="col-filter-badge">S1+S2</span></th>
+                <th></th>
+                <th></th>
                 <th><input type="text" id="colEntidad" class="col-filter" data-scope="todos" aria-label="Filtrar entidad o ubicación" placeholder="Entidad / ciudad"></th>
                 <th><input type="text" id="colObjeto" class="col-filter" data-scope="todos" aria-label="Filtrar objeto" placeholder="Filtrar objeto"></th>
                 <th><input type="text" id="colPresupuesto" class="col-filter" data-scope="todos" aria-label="Filtrar cuantía" placeholder="Cuantía"></th>
@@ -1045,7 +979,7 @@
                   <th scope="col" class="col-w-contractor">Contratista</th>
                 </tr>
                 <tr class="header-filters">
-                  <th><button type="button" class="btn-clear-col" id="btnClearColPerfil" title="Borrar filtros de columna" aria-label="Borrar filtros de columna del perfil">✕</button></th>
+                  <th></th>
                   <th><input type="text" id="pColEntidad" class="col-filter" data-scope="perfiles" aria-label="Filtrar entidad o ubicación en perfil" placeholder="Entidad / ciudad"></th>
                   <th><input type="text" id="pColObjeto" class="col-filter" data-scope="perfiles" aria-label="Filtrar objeto en perfil" placeholder="Filtrar objeto"></th>
                   <th><input type="text" id="pColPresupuesto" class="col-filter" data-scope="perfiles" aria-label="Filtrar cuantía en perfil" placeholder="Cuantía"></th>
@@ -1397,7 +1331,7 @@
       <div class="detail-section-card">
         <header class="detail-section-head">
           <span class="detail-section-num">2</span>
-          <h2>Portada, indicadores y Nosotros</h2>
+          <h2>Portada y sección Nosotros</h2>
         </header>
         <div class="grid-filters">
           <div class="field">
@@ -1412,36 +1346,14 @@
             <label for="admHeroSubtitle">Subtítulo de portada</label>
             <textarea id="admHeroSubtitle" rows="2" maxlength="500"></textarea>
           </div>
-          <div class="field">
-            <label for="admStat1Val">Indicador 1 (valor)</label>
+          <div hidden aria-hidden="true">
             <input type="text" id="admStat1Val" maxlength="40">
-          </div>
-          <div class="field">
-            <label for="admStat1Lbl">Indicador 1 (etiqueta)</label>
             <input type="text" id="admStat1Lbl" maxlength="80">
-          </div>
-          <div class="field">
-            <label for="admStat2Val">Indicador 2 (valor)</label>
             <input type="text" id="admStat2Val" maxlength="40">
-          </div>
-          <div class="field">
-            <label for="admStat2Lbl">Indicador 2 (etiqueta)</label>
             <input type="text" id="admStat2Lbl" maxlength="80">
-          </div>
-          <div class="field">
-            <label for="admStat3Val">Indicador 3 (valor)</label>
             <input type="text" id="admStat3Val" maxlength="40">
-          </div>
-          <div class="field">
-            <label for="admStat3Lbl">Indicador 3 (etiqueta)</label>
             <input type="text" id="admStat3Lbl" maxlength="80">
-          </div>
-          <div class="field">
-            <label for="admStat4Val">Indicador 4 (valor)</label>
             <input type="text" id="admStat4Val" maxlength="40">
-          </div>
-          <div class="field">
-            <label for="admStat4Lbl">Indicador 4 (etiqueta)</label>
             <input type="text" id="admStat4Lbl" maxlength="80">
           </div>
           <div class="field">
@@ -1512,7 +1424,7 @@
 
   <div class="toast-stack" id="toastStack" aria-live="polite" aria-atomic="true"></div>
 
-  <script type="module" src="firebase-client.js?v=7"></script>
-  <script type="module" src="app.js?v=7"></script>
+  <script type="module" src="firebase-client.js?v=8"></script>
+  <script type="module" src="app.js?v=8"></script>
 </body>
 </html>

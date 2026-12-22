@@ -15,7 +15,7 @@ import {
   formatCop,
   formatCopCompact,
   getBogotaDateISO
-} from './js/security.js?v=7';
+} from './js/security.js?v=8';
 
 import {
   PAGE_SIZE,
@@ -30,7 +30,7 @@ import {
   clasificarEstado,
   calcularEtiquetaFrescura,
   calcularDiasHastaCierre
-} from './js/secop-api.js?v=7';
+} from './js/secop-api.js?v=8';
 
 import {
   applySiteConfigToDOM,
@@ -47,7 +47,11 @@ import {
   resetAdminDirtyState,
   initLandingInteractions,
   getSiteConfig
-} from './js/site-config.js?v=7';
+} from './js/site-config.js?v=8';
+
+function portalLabel(portal) {
+  return portal === 'S1' ? 'SECOP 1' : 'SECOP 2';
+}
 
 /* ==========================================================================
    CATÁLOGOS ESTÁTICOS
@@ -683,7 +687,7 @@ async function abrirDetalleContrato(itemOrRef, { standalone = false } = {}) {
   }
 
   try {
-    const mod = await import('./js/detail-modal.js?v=7');
+    const mod = await import('./js/detail-modal.js?v=8');
     detailModuleRef = mod;
     await mod.openContractDetail({
       portal,
@@ -1290,8 +1294,8 @@ function renderTableDOM(lista, scope) {
       el('td', { className: 'cell-center' },
         el('span', {
           className: `portal-badge ${portal === 'S1' ? 's1' : 's2'}`,
-          title: portal === 'S1' ? 'SECOP I' : 'SECOP II',
-          text: portal
+          title: portalLabel(portal),
+          text: portalLabel(portal)
         })
       )
     );
@@ -1403,8 +1407,8 @@ function renderTableDOM(lista, scope) {
         target: '_blank',
         rel: 'noopener noreferrer',
         className: 'icon-action',
-        title: `Abrir proceso oficial en ${portal === 'S1' ? 'SECOP I' : 'SECOP II'}`
-      }, svgUse('external', { width: 13, height: 13 }), el('span', { text: portal }))
+        title: `Abrir proceso oficial en ${portalLabel(portal)}`
+      }, svgUse('external', { width: 13, height: 13 }), el('span', { text: portalLabel(portal) }))
     );
     objCell.appendChild(actionsInline);
     tr.appendChild(objCell);
@@ -1580,7 +1584,7 @@ function renderCardsDOM(lista, contenedorId, esVistaSeguimientos = false) {
     }
 
     const tagsRow = el('div', { className: 'card-tags-row' },
-      el('span', { className: `portal-badge ${portal === 'S1' ? 's1' : 's2'}`, text: portal }),
+      el('span', { className: `portal-badge ${portal === 'S1' ? 's1' : 's2'}`, text: portalLabel(portal) }),
       el('span', { className: 'tag tag-green', text: item.modalidad_de_contratacion }),
       item.tipo_de_contrato ? el('span', { className: 'tag', text: item.tipo_de_contrato }) : null,
       el('span', { className: `status-badge ${estadoInfo.cls}`, text: estadoInfo.label }),
@@ -2308,7 +2312,7 @@ function renderPapelera() {
       el('div', { className: 'card-item' },
         el('div', { className: 'card-head-row' },
           el('div', null,
-            el('span', { className: `portal-badge ${portal === 'S1' ? 's1' : 's2'}`, style: { marginRight: '6px' }, text: portal }),
+            el('span', { className: `portal-badge ${portal === 'S1' ? 's1' : 's2'}`, style: { marginRight: '6px' }, text: portalLabel(portal) }),
             el('strong', { text: it.entidad || 'N/D' }),
             document.createTextNode(' · '),
             el('span', { className: 'code-cell', text: it.referencia_del_proceso || '' }),
@@ -2419,7 +2423,7 @@ function renderKanbanSeguimientos(lista) {
         col.appendChild(
           el('div', { className: 'kanban-card' },
             el('div', { className: 'card-head-row' },
-              el('span', { className: `portal-badge ${portal === 'S1' ? 's1' : 's2'} badge-xs`, text: portal }),
+              el('span', { className: `portal-badge ${portal === 'S1' ? 's1' : 's2'} badge-xs`, text: portalLabel(portal) }),
               el('strong', { style: { fontSize: '0.8rem', color: 'var(--sage-800)' }, text: formatCopCompact(it.precio_base) })
             ),
             el('button', {
@@ -3190,7 +3194,7 @@ async function exportarCSVSeguro(origen) {
   }
 
   try {
-    const { exportarRegistrosCSV } = await import('./js/export-csv.js?v=7');
+    const { exportarRegistrosCSV } = await import('./js/export-csv.js?v=8');
     const count = exportarRegistrosCSV(fuente, origen);
     showToast(`Archivo CSV exportado (${count} registros).`);
   } catch (err) {
@@ -3370,6 +3374,7 @@ function bindEvents() {
   // Portada comercial (Landing Page) y acceso con Google
   document.getElementById('btnLandingHeaderLogin')?.addEventListener('click', iniciarSesionGoogle);
   document.getElementById('btnLandingHeroLogin')?.addEventListener('click', iniciarSesionGoogle);
+  document.getElementById('btnLandingVisualLogin')?.addEventListener('click', iniciarSesionGoogle);
   document.getElementById('btnLandingPricingLogin')?.addEventListener('click', iniciarSesionGoogle);
   document.getElementById('btnSubGateSignOut')?.addEventListener('click', cerrarSesionGoogle);
 
@@ -3520,8 +3525,6 @@ function bindEvents() {
   document.querySelectorAll('.col-filter[data-scope]').forEach(input => {
     input.addEventListener('input', () => debouncedColRender[input.dataset.scope]());
   });
-  document.getElementById('btnClearColTodos')?.addEventListener('click', () => clearColFilters('todos', true));
-  document.getElementById('btnClearColPerfil')?.addEventListener('click', () => clearColFilters('perfiles', true));
 
   // Vista Perfiles (autónoma)
   document.getElementById('btnNuevoPerfil')?.addEventListener('click', iniciarNuevoPerfilWizard);
