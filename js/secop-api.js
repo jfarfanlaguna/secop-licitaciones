@@ -15,7 +15,7 @@ import {
   getBogotaDateISO,
   normalizeDiacritics,
   shortDeterministicHash
-} from './security.js?v=8';
+} from './security.js?v=9';
 
 export const API_SECOP_II = 'https://www.datos.gov.co/resource/p6dx-8zbt.json';
 export const API_SECOP_II_CONTRATOS = 'https://www.datos.gov.co/resource/jbjy-vk9h.json';
@@ -1174,3 +1174,67 @@ export async function fetchTrackedUpdates(entries) {
     errors
   };
 }
+
+/* ==========================================================================
+   VISTA PREVIA EN VIVO PARA PORTADA (5 CONTRATOS RECIENTES SECOP 1 + SECOP 2)
+   ========================================================================== */
+function isValidPreviewCache(data) {
+  return Boolean(data && typeof data === 'object' && Array.isArray(data.items) && data.items.length > 0);
+}
+
+export async function fetchLandingLivePreview({ limit = 5, forceRefresh = false, onRevalidated = null } = {}) {
+  const safeLimit = Math.max(3, Math.min(8, Number(limit) || 5));
+  const cacheKey = `landing-preview:v1:${safeLimit}`;
+
+  const fetchNetwork = async () => {
+    const cutoff = buildDateCutoffISO(15);
+    const s2Params = new URLSearchParams({
+      $select: 'id_del_proceso,referencia_del_proceso,entidad,departamento_entidad,ciudad_entidad,nombre_del_procedimiento,descripci_n_del_procedimiento,fase,estado_resumen,estado_de_apertura_del_proceso,precio_base,fecha_de_publicacion_del',
+      $where: `fecha_de_publicacion_del >= '${cutoff}'`,
+      $order: 'fecha_de_publicacion_del DESC',
+      $limit: String(safeLimit)
+    });
+    const s1Params = new URLSearchParams({
+      $select: 'uid,numero_de_constancia,numero_de_proceso,nombre_entidad,departamento_entidad,municipio_entidad,objeto_a_contratar,detalle_del_objeto_a_contratar,estado_del_proceso,cuantia_proceso,cuantia_contrato,fecha_de_cargue_en_el_secop',
+      $where: `fecha_de_cargue_en_el_secop >= '${cutoff}'`,
+      $order: 'fecha_de_cargue_en_el_secop DESC',
+      $limit: String(safeLimit)
+    });
+    appendAppToken(s2Params);
+    appendAppToken(s1Params);
+
+    const [resS2, resS1] = await Promise.allSettled([
+      fetchJsonWithAbort(`${API_SECOP_II}?${s2Params.toString()}`, null, 9000).then(rows => rows.map(normalizarSecopII)),
+      fetchJsonWithAbort(`${API_SECOP_I}?${s1Params.toString()}`, null, 9000).then(rows => rows.map(normalizarSecopI))
+    ]);
+
+    const s2Rows = resS2.status === 'fulfilled' ? resS2.value : [];
+    const s1Rows = resS1.status === 'fulfilled' ? resS1.value : [];
+    const merged = mergeTwoSortedPages(s2Rows, s1Rows, safeLimit);
+
+    if (merged.items.length === 0) {
+      throw new Error('No se pudieron cargar procesos recientes de SECOP.');
+    }
+
+    const payload = { items: merged.items, fetchedAt: Date.now() };
+    setCacheEntry(cacheKey, payload);
+    return payload;
+  };
+
+  if (!forceRefresh) {
+    const cached = await getCacheEntry(cacheKey, isValidPreviewCache);
+    if (cached && cached.data) {
+      if (cached.isStale) {
+        fetchNetwork()
+          .then(fresh => {
+            if (typeof onRevalidated === 'function') onRevalidated(fresh);
+          })
+          .catch(() => { /* revalidación silenciosa */ });
+      }
+      return { ...cached.data, fromCache: true };
+    }
+  }
+
+  return { ...(await fetchNetwork()), fromCache: false };
+}
+

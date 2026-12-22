@@ -14,8 +14,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=8">
-  <script src="js/boot-hint.js?v=8"></script>
+  <link rel="stylesheet" href="styles.css?v=9">
+  <script src="js/boot-hint.js?v=9"></script>
 </head>
 <body>
   <a href="#mainSkipTarget" class="skip-link">Saltar al contenido principal</a>
@@ -81,18 +81,17 @@
     </header>
 
     <main id="mainSkipTarget" tabindex="-1">
-      <!-- HERO VISUAL Y DIRECTO -->
+      <!-- HERO CON TABLA EN VIVO INTERACTIVA -->
       <section class="landing-hero">
         <div class="landing-container hero-grid">
           <div class="hero-copy">
-            <span class="hero-eyebrow">SECOP 1 y SECOP 2 · Monitor Profesional</span>
             <h1 id="landingHeroTitle">Licitaciones públicas de Colombia, listas para ganar</h1>
             <p class="hero-subtitle" id="landingHeroSubtitle">
               Busca procesos al instante, activa perfiles a tu medida y lleva el seguimiento de cada oferta en un solo lugar.
             </p>
             <div class="hero-cta-row">
               <button type="button" class="btn btn-primary btn-lg" id="btnLandingHeroLogin">
-                <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M21.35 11.1h-9.18v2.92h5.27c-.23 1.38-1.45 4.05-5.27 4.05-3.17 0-5.76-2.63-5.76-5.87s2.59-5.87 5.76-5.87c1.81 0 3.02.77 3.71 1.43l2.53-2.44C16.79 3.81 14.7 2.9 12.17 2.9 7.12 2.9 3.03 7 3.03 12.2s4.09 9.3 9.14 9.3c5.28 0 8.78-3.71 8.78-8.94 0-.6-.07-1.06-.15-1.46z"/></svg>
+                <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M21.35 11.1h-9.18v2.92h5.27c-.23 1.38-1.45 4.05-5.27 4.05-3.17 0-5.76-2.63-5.76-5.87s2.59-5.87 5.76-5.87c1.81 0 3.02.77 3.71 1.43l2.53-2.44C16.79 3.81 14.7 2.9 12.17 2.9 7.12 2.9 3.03 7 3.03 12.2s4.09 9.3 9.14 9.3c5.28 0 8.78-3.71 8.78-8.94 0-.6-.07-1.06-.15-1.46z"/></svg>
                 <span>Ingresar con Google</span>
               </button>
             </div>
@@ -101,23 +100,50 @@
             </p>
           </div>
 
-          <!-- VISUALIZACIÓN EJECUTIVA INTERACTIVA -->
+          <!-- ABREBOCAS EN VIVO DE TODOS LOS CONTRATOS (reacciona al cursor) -->
           <div class="hero-visual-stage" id="heroInteractiveStage">
-            <div class="hero-visual-frame" id="heroInteractiveCard">
-              <img
-                src="assets/hero-platform.webp"
-                alt="Vista visual de la plataforma de monitoreo de licitaciones públicas de Colombia"
-                width="1120"
-                height="840"
-                fetchpriority="high"
-                decoding="async"
-                class="hero-showcase-img"
-              >
-              <button type="button" class="hero-visual-cta" id="btnLandingVisualLogin">
-                <span class="hero-visual-dot" aria-hidden="true"></span>
-                <span>Explorar licitaciones en vivo</span>
-                <span class="hero-visual-arrow" aria-hidden="true">→</span>
-              </button>
+            <div class="hero-live-card" id="heroInteractiveCard" aria-label="Vista previa en vivo de contratos recientes de SECOP">
+              <div class="hero-live-head">
+                <div class="hero-live-title">
+                  <span class="hero-visual-dot" aria-hidden="true"></span>
+                  <strong>Todos los contratos · En vivo</strong>
+                </div>
+                <div class="hero-live-meta">
+                  <span id="landingPreviewMeta">SECOP 1 y SECOP 2</span>
+                  <button type="button" class="hero-live-refresh" id="btnLandingPreviewRefresh" title="Actualizar vista previa" aria-label="Actualizar procesos recientes">
+                    <svg class="ui-icon" width="14" height="14" aria-hidden="true"><use href="#icon-refresh"></use></svg>
+                  </button>
+                </div>
+              </div>
+
+              <div class="hero-live-table-wrap">
+                <table class="hero-live-table">
+                  <caption class="sr-only">Últimos procesos publicados en SECOP 1 y SECOP 2</caption>
+                  <thead>
+                    <tr>
+                      <th scope="col">Fuente</th>
+                      <th scope="col">Entidad y objeto</th>
+                      <th scope="col" class="col-num">Cuantía</th>
+                      <th scope="col" class="col-center">Estado</th>
+                    </tr>
+                  </thead>
+                  <tbody id="landingPreviewBody">
+                    <tr class="hero-live-skel-row"><td colspan="4"><span class="skel-line skel-full"></span></td></tr>
+                    <tr class="hero-live-skel-row"><td colspan="4"><span class="skel-line skel-full"></span></td></tr>
+                    <tr class="hero-live-skel-row"><td colspan="4"><span class="skel-line skel-full"></span></td></tr>
+                    <tr class="hero-live-skel-row"><td colspan="4"><span class="skel-line skel-full"></span></td></tr>
+                    <tr class="hero-live-skel-row"><td colspan="4"><span class="skel-line skel-full"></span></td></tr>
+                  </tbody>
+                </table>
+              </div>
+
+              <div class="hero-live-foot">
+                <span>Ingresa para ver 50 por página, filtrar y hacer seguimiento</span>
+                <button type="button" class="hero-live-cta" id="btnLandingVisualLogin">
+                  <span>Explorar</span>
+                  <span class="hero-visual-arrow" aria-hidden="true">→</span>
+                </button>
+              </div>
             </div>
           </div>
         </div>
@@ -1424,7 +1450,7 @@
 
   <div class="toast-stack" id="toastStack" aria-live="polite" aria-atomic="true"></div>
 
-  <script type="module" src="firebase-client.js?v=8"></script>
-  <script type="module" src="app.js?v=8"></script>
+  <script type="module" src="firebase-client.js?v=9"></script>
+  <script type="module" src="app.js?v=9"></script>
 </body>
 </html>

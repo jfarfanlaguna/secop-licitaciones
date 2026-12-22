@@ -15,11 +15,12 @@ import {
   formatCop,
   formatCopCompact,
   getBogotaDateISO
-} from './js/security.js?v=8';
+} from './js/security.js?v=9';
 
 import {
   PAGE_SIZE,
   fetchContractsPage,
+  fetchLandingLivePreview,
   fetchTrackedUpdates,
   mergeTrackedRecord,
   prefetchContractDetail,
@@ -30,7 +31,7 @@ import {
   clasificarEstado,
   calcularEtiquetaFrescura,
   calcularDiasHastaCierre
-} from './js/secop-api.js?v=8';
+} from './js/secop-api.js?v=9';
 
 import {
   applySiteConfigToDOM,
@@ -47,7 +48,7 @@ import {
   resetAdminDirtyState,
   initLandingInteractions,
   getSiteConfig
-} from './js/site-config.js?v=8';
+} from './js/site-config.js?v=9';
 
 function portalLabel(portal) {
   return portal === 'S1' ? 'SECOP 1' : 'SECOP 2';
@@ -304,6 +305,7 @@ function setAuthGateVisibility(isSignedIn) {
   if (landing) landing.hidden = isSignedIn;
   if (shell) shell.hidden = !isSignedIn;
   if (skip) skip.setAttribute('href', isSignedIn ? '#mainContent' : '#mainSkipTarget');
+  if (!isSignedIn) cargarPreviewPortada(false);
 
   const requireSub = Boolean(window.FirebaseBridge && window.FirebaseBridge.REQUIRE_ACTIVE_SUB);
   const blockedBySub = isSignedIn && requireSub && !authState.hasActiveSub && !authState.isAdmin;
@@ -687,7 +689,7 @@ async function abrirDetalleContrato(itemOrRef, { standalone = false } = {}) {
   }
 
   try {
-    const mod = await import('./js/detail-modal.js?v=8');
+    const mod = await import('./js/detail-modal.js?v=9');
     detailModuleRef = mod;
     await mod.openContractDetail({
       portal,
@@ -3194,7 +3196,7 @@ async function exportarCSVSeguro(origen) {
   }
 
   try {
-    const { exportarRegistrosCSV } = await import('./js/export-csv.js?v=8');
+    const { exportarRegistrosCSV } = await import('./js/export-csv.js?v=9');
     const count = exportarRegistrosCSV(fuente, origen);
     showToast(`Archivo CSV exportado (${count} registros).`);
   } catch (err) {
@@ -3375,6 +3377,7 @@ function bindEvents() {
   document.getElementById('btnLandingHeaderLogin')?.addEventListener('click', iniciarSesionGoogle);
   document.getElementById('btnLandingHeroLogin')?.addEventListener('click', iniciarSesionGoogle);
   document.getElementById('btnLandingVisualLogin')?.addEventListener('click', iniciarSesionGoogle);
+  document.getElementById('btnLandingPreviewRefresh')?.addEventListener('click', () => cargarPreviewPortada(true));
   document.getElementById('btnLandingPricingLogin')?.addEventListener('click', iniciarSesionGoogle);
   document.getElementById('btnSubGateSignOut')?.addEventListener('click', cerrarSesionGoogle);
 
@@ -3654,6 +3657,108 @@ function bindEvents() {
 }
 
 /* ==========================================================================
+   VISTA PREVIA EN VIVO EN PORTADA (ABREBOCAS DE TODOS LOS CONTRATOS)
+   ========================================================================== */
+let landingPreviewLoaded = false;
+
+function renderLandingPreviewRows(items, fetchedAt) {
+  const tbody = document.getElementById('landingPreviewBody');
+  const metaEl = document.getElementById('landingPreviewMeta');
+  if (!tbody) return;
+  tbody.textContent = '';
+
+  const frag = document.createDocumentFragment();
+  items.slice(0, 5).forEach(item => {
+    const portal = item._portal || 'S2';
+    const estadoInfo = clasificarEstado(item);
+    const objText = item.descripci_n_del_procedimiento || item.nombre_del_procedimiento || 'Proceso en SECOP';
+
+    const tr = el('tr', {
+      className: 'is-live-row',
+      title: 'Ingresa con Google para ver el detalle completo y filtrar',
+      onClick: iniciarSesionGoogle
+    },
+    el('td', null,
+      el('span', { className: `portal-badge ${portal === 'S1' ? 's1' : 's2'} badge-xs`, text: portalLabel(portal) })
+    ),
+    el('td', null,
+      el('div', { className: 'hero-live-entity', text: item.entidad || 'Entidad pública' }),
+      el('div', { className: 'hero-live-obj', text: objText })
+    ),
+    el('td', { className: 'col-num' },
+      el('div', { className: 'hero-live-amount', text: formatCopCompact(item.precio_base) }),
+      el('div', { className: 'hero-live-date', text: formatDateShort(item.fecha_de_publicacion_del) })
+    ),
+    el('td', { className: 'col-center' },
+      el('span', { className: `status-badge ${estadoInfo.cls}`, text: estadoInfo.label })
+    ));
+    frag.appendChild(tr);
+  });
+  tbody.appendChild(frag);
+
+  if (metaEl && fetchedAt) {
+    try {
+      const hora = new Intl.DateTimeFormat('es-CO', {
+        timeZone: 'America/Bogota',
+        hour: '2-digit',
+        minute: '2-digit'
+      }).format(new Date(fetchedAt));
+      metaEl.textContent = `Actualizado ${hora}`;
+    } catch {
+      metaEl.textContent = 'En vivo';
+    }
+  }
+}
+
+async function cargarPreviewPortada(forceRefresh = false) {
+  const tbody = document.getElementById('landingPreviewBody');
+  const btn = document.getElementById('btnLandingPreviewRefresh');
+  if (!tbody) return;
+  if (landingPreviewLoaded && !forceRefresh) return;
+
+  if (btn) btn.disabled = true;
+  if (forceRefresh) {
+    tbody.textContent = '';
+    for (let i = 0; i < 5; i++) {
+      tbody.appendChild(
+        el('tr', { className: 'hero-live-skel-row' },
+          el('td', { colSpan: 4 }, el('span', { className: 'skel-line skel-full' }))
+        )
+      );
+    }
+  }
+
+  try {
+    const res = await fetchLandingLivePreview({
+      limit: 5,
+      forceRefresh,
+      onRevalidated: fresh => {
+        if (fresh && Array.isArray(fresh.items) && fresh.items.length > 0) {
+          renderLandingPreviewRows(fresh.items, fresh.fetchedAt);
+        }
+      }
+    });
+    if (res && Array.isArray(res.items) && res.items.length > 0) {
+      landingPreviewLoaded = true;
+      renderLandingPreviewRows(res.items, res.fetchedAt);
+    }
+  } catch {
+    tbody.textContent = '';
+    tbody.appendChild(
+      el('tr', null,
+        el('td', {
+          colSpan: 4,
+          className: 'hero-live-empty',
+          text: 'Ingresa con Google para consultar en vivo los procesos recientes de SECOP 1 y SECOP 2.'
+        })
+      )
+    );
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+}
+
+/* ==========================================================================
    ARRANQUE DE LA APLICACIÓN
    ========================================================================== */
 window.addEventListener('firebase-bridge-ready', conectarFirebaseBridge);
@@ -3665,6 +3770,7 @@ document.addEventListener('DOMContentLoaded', () => {
   // Si existe indicio de sesión activa (`data-auth-pending`), evita mostrar la portada hasta que Firebase confirme
   if (document.documentElement.getAttribute('data-auth-pending') !== 'true') {
     setAuthGateVisibility(false);
+    cargarPreviewPortada(false);
   }
   bindEvents();
   aplicarDatosUsuarioUI();

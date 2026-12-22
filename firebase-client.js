@@ -39,7 +39,7 @@ import {
   shortDeterministicHash,
   getBogotaDateISO,
   EMAIL_REGEX
-} from './js/security.js?v=8';
+} from './js/security.js?v=9';
 
 /* ==========================================================================
    CONFIGURACIÓN DIRECTA (sin fetch bloqueante al arranque)
