@@ -19,6 +19,7 @@ import {
   deleteDoc,
   onSnapshot,
   serverTimestamp,
+  getDoc,
   getDocFromServer
 } from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js';
 
@@ -452,6 +453,105 @@ function attachUserListeners(uid, callbacks) {
   );
 }
 
+const BOOTSTRAP_ADMIN = 'jfarfanlaguna@gmail.com';
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+let siteConfigUnsub = null;
+
+function subscribeSiteConfig(onConfig) {
+  if (siteConfigUnsub) {
+    try { siteConfigUnsub(); } catch (_) {}
+    siteConfigUnsub = null;
+  }
+  siteConfigUnsub = onSnapshot(
+    doc(db, 'siteConfig', 'public'),
+    snap => {
+      onConfig(snap.exists() ? snap.data() : null);
+    },
+    err => {
+      console.warn('No se pudo leer siteConfig/public:', err && err.message ? err.message : err);
+      onConfig(null);
+    }
+  );
+  return siteConfigUnsub;
+}
+
+async function checkAdminStatus(user) {
+  if (!user || !user.emailVerified || !user.email) {
+    return { isAdmin: false, adminEmails: [] };
+  }
+  const email = String(user.email).trim().toLowerCase();
+  const isBootstrap = email === BOOTSTRAP_ADMIN;
+  try {
+    const snap = await getDoc(doc(db, 'siteConfig', 'admins'));
+    if (snap.exists()) {
+      const data = snap.data();
+      const list = Array.isArray(data.adminEmails) ? data.adminEmails : [];
+      return { isAdmin: true, adminEmails: list };
+    }
+    return { isAdmin: isBootstrap, adminEmails: [] };
+  } catch (_) {
+    // Permission denied means user is not an authorized admin
+    return { isAdmin: isBootstrap, adminEmails: [] };
+  }
+}
+
+async function saveSiteConfig(uid, cfg) {
+  const path = 'siteConfig/public';
+  const monthlyNum = Number(cfg.monthlyPrice);
+  const monthsNum = Number(cfg.annualMonthsCharged);
+  const email = clampStr(cfg.contactEmail || 'lakendew@gmail.com', 120);
+  const safeEmail = EMAIL_REGEX.test(email) ? email : 'lakendew@gmail.com';
+
+  const payload = {
+    brandName: clampStr(cfg.brandName || 'SECOP Licitaciones', 80) || 'SECOP Licitaciones',
+    heroTitle: clampStr(cfg.heroTitle || 'SECOP Licitaciones', 180) || 'SECOP Licitaciones',
+    heroSubtitle: clampStr(cfg.heroSubtitle || 'Monitor de licitaciones', 500) || 'Monitor de licitaciones',
+    monthlyPrice: Number.isFinite(monthlyNum) && monthlyNum >= 0 ? Math.min(Math.round(monthlyNum), 10000000) : 9900,
+    annualMonthsCharged: Number.isFinite(monthsNum) && monthsNum >= 1 && monthsNum <= 12 ? Math.round(monthsNum) : 10,
+    contactEmail: safeEmail,
+    aboutTitle: clampStr(cfg.aboutTitle || 'Sobre nosotros', 120) || 'Sobre nosotros',
+    aboutText: clampStr(cfg.aboutText || 'Plataforma de consulta SECOP.', 3000) || 'Plataforma de consulta SECOP.',
+    stat1Value: clampStr(cfg.stat1Value, 40),
+    stat1Label: clampStr(cfg.stat1Label, 80),
+    stat2Value: clampStr(cfg.stat2Value, 40),
+    stat2Label: clampStr(cfg.stat2Label, 80),
+    stat3Value: clampStr(cfg.stat3Value, 40),
+    stat3Label: clampStr(cfg.stat3Label, 80),
+    stat4Value: clampStr(cfg.stat4Value, 40),
+    stat4Label: clampStr(cfg.stat4Label, 80),
+    privacyPolicy: clampStr(cfg.privacyPolicy || 'Política de privacidad', 20000) || 'Política de privacidad',
+    termsConditions: clampStr(cfg.termsConditions || 'Términos y condiciones', 20000) || 'Términos y condiciones',
+    cookiesPolicy: clampStr(cfg.cookiesPolicy || 'Política de cookies', 20000) || 'Política de cookies',
+    updatedAt: serverTimestamp(),
+    updatedBy: uid
+  };
+
+  try {
+    await setDoc(doc(db, 'siteConfig', 'public'), payload);
+  } catch (err) {
+    handleFirestoreError(err, OperationType.WRITE, path);
+  }
+}
+
+async function saveAdminEmails(uid, emails) {
+  const path = 'siteConfig/admins';
+  const cleanEmails = Array.from(new Set(
+    (Array.isArray(emails) ? emails : [])
+      .map(e => clampStr(e, 120).toLowerCase())
+      .filter(e => EMAIL_REGEX.test(e))
+  )).slice(0, 10);
+
+  try {
+    await setDoc(doc(db, 'siteConfig', 'admins'), {
+      adminEmails: cleanEmails,
+      updatedAt: serverTimestamp(),
+      updatedBy: uid
+    });
+  } catch (err) {
+    handleFirestoreError(err, OperationType.WRITE, path);
+  }
+}
+
 window.FirebaseBridge = {
   ready: true,
   getCurrentUser: () => currentUser,
@@ -464,6 +564,9 @@ window.FirebaseBridge = {
   saveTrashedProcess,
   deleteTrashedProcess,
   saveMetaState,
+  subscribeSiteConfig,
+  saveSiteConfig,
+  saveAdminEmails,
   subscribeAuth(callbacks) {
     return onAuthStateChanged(auth, async user => {
       currentUser = user;
@@ -474,7 +577,13 @@ window.FirebaseBridge = {
         } catch (err) {
           console.error(err);
         }
-        callbacks.onSignedIn({ uid: user.uid, displayName });
+        const adminInfo = await checkAdminStatus(user);
+        callbacks.onSignedIn({
+          uid: user.uid,
+          displayName,
+          isAdmin: adminInfo.isAdmin,
+          adminEmails: adminInfo.adminEmails
+        });
         attachUserListeners(user.uid, callbacks);
       } else {
         clearListeners();

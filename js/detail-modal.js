@@ -11,7 +11,7 @@ import {
   validateExternalUrl,
   formatDateBogota,
   formatCop
-} from './security.js';
+} from './security.js?v=6';
 import {
   fetchContractDetail,
   extraerEnlace,
@@ -19,7 +19,7 @@ import {
   obtenerClaveUnica,
   obtenerIdDetalle,
   abortScope
-} from './secop-api.js';
+} from './secop-api.js?v=6';
 
 const EMPTY_VALUE = 'No registrado en SECOP';
 

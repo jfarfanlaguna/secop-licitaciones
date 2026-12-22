@@ -14,7 +14,7 @@ import {
   formatDateBogota,
   formatCop,
   formatCopCompact
-} from './js/security.js';
+} from './js/security.js?v=6';
 
 import {
   PAGE_SIZE,
@@ -27,7 +27,20 @@ import {
   clasificarEstado,
   calcularEtiquetaFrescura,
   calcularDiasHastaCierre
-} from './js/secop-api.js';
+} from './js/secop-api.js?v=6';
+
+import {
+  applySiteConfigToDOM,
+  mergeSiteConfig,
+  setCurrentAdminEmails,
+  setBillingPeriod,
+  openLegalModal,
+  populateAdminForm,
+  updateAdminAnnualPreview,
+  readAdminFormPayload,
+  initLandingInteractions,
+  getSiteConfig
+} from './js/site-config.js?v=6';
 
 /* ==========================================================================
    CATÁLOGOS ESTÁTICOS
@@ -227,8 +240,9 @@ let starredMap   = {};
 let trashMap     = {};
 let presetsList  = DEFAULT_PRESETS.map(p => ({ ...p }));
 let carpetasList = [];
-let authState    = { uid: null, displayName: '' };
+let authState    = { uid: null, displayName: '', isAdmin: false };
 let firebaseSubscribed = false;
+let pendingAdminOpen = false;
 
 let vistaActual = 'todos';
 let itemPendienteCarpeta = null;
@@ -239,7 +253,7 @@ const todosState = {
   items: [],
   page: 0,
   hasNext: false,
-  portalMode: 'ALL', // 'ALL' | 'S2' | 'S1'
+  hasSearched: false,
   sort: { field: 'fecha_de_publicacion_del', dir: 'desc' },
   loading: false
 };
@@ -249,7 +263,6 @@ const perfilState = {
   items: [],
   page: 0,
   hasNext: false,
-  portalMode: 'ALL',
   sort: { field: 'fecha_de_publicacion_del', dir: 'desc' },
   loading: false
 };
@@ -296,20 +309,62 @@ function showToast(msg, type = 'ok') {
   }, 3400);
 }
 
-function portalModeToFlags(mode) {
-  if (mode === 'S2') return { s2: true, s1: false };
-  if (mode === 'S1') return { s2: false, s1: true };
-  return { s2: true, s1: true };
+/* ==========================================================================
+   CONTROL DE PORTADA COMERCIAL VS PLATAFORMA PRIVADA + ADMIN
+   ========================================================================== */
+function setAuthGateVisibility(isSignedIn) {
+  const landing = document.getElementById('landingView');
+  const shell = document.getElementById('appShell');
+  const skip = document.querySelector('.skip-link');
+  if (landing) landing.hidden = isSignedIn;
+  if (shell) shell.hidden = !isSignedIn;
+  if (skip) skip.setAttribute('href', isSignedIn ? '#mainContent' : '#mainSkipTarget');
+
+  if (!isSignedIn) {
+    const cfg = getSiteConfig();
+    document.title = `${cfg.brandName} — Monitor de Contratación Pública en Colombia`;
+  } else {
+    document.title = VIEW_TITLES[vistaActual] || 'SECOP Licitaciones';
+  }
 }
 
-function flagsToPortalMode(portals) {
-  const arr = Array.isArray(portals) ? portals : ['S2', 'S1'];
-  const hasS2 = arr.includes('S2');
-  const hasS1 = arr.includes('S1');
-  if (hasS2 && hasS1) return 'ALL';
-  if (hasS2) return 'S2';
-  if (hasS1) return 'S1';
-  return 'ALL';
+async function solicitarAccesoAdmin() {
+  if (!authState.uid) {
+    pendingAdminOpen = true;
+    showToast('Inicia sesión con tu cuenta de Google administradora.');
+    await iniciarSesionGoogle();
+    return;
+  }
+  if (!authState.isAdmin) {
+    showToast('Acceso reservado únicamente para administradores autorizados.', 'warn');
+    return;
+  }
+  populateAdminForm(getSiteConfig());
+  document.getElementById('adminModal')?.showModal();
+}
+
+async function guardarConfigAdmin() {
+  if (!authState.uid || !authState.isAdmin) {
+    showToast('No tienes permisos de administrador.', 'error');
+    return;
+  }
+  const btn = document.getElementById('btnSaveAdminConfig');
+  if (btn) btn.disabled = true;
+
+  const { siteConfig, adminEmails } = readAdminFormPayload();
+  try {
+    await window.FirebaseBridge.saveSiteConfig(authState.uid, siteConfig);
+    await window.FirebaseBridge.saveAdminEmails(authState.uid, adminEmails);
+    mergeSiteConfig(siteConfig);
+    setCurrentAdminEmails(adminEmails);
+    document.getElementById('adminModal')?.close();
+    showToast('Cambios publicados en tiempo real.');
+  } catch (err) {
+    console.error(err);
+    showToast('No se pudieron guardar los cambios en Firestore.', 'error');
+  } finally {
+    if (btn) btn.disabled = false;
+  }
 }
 
 /* ==========================================================================
@@ -332,21 +387,44 @@ function conectarFirebaseBridge() {
   if (firebaseSubscribed || !window.FirebaseBridge) return;
   firebaseSubscribed = true;
 
+  if (typeof window.FirebaseBridge.subscribeSiteConfig === 'function') {
+    window.FirebaseBridge.subscribeSiteConfig(remote => mergeSiteConfig(remote));
+  }
+
   window.FirebaseBridge.subscribeAuth({
-    onSignedIn({ uid, displayName }) {
-      authState = { uid, displayName };
+    onSignedIn({ uid, displayName, isAdmin, adminEmails }) {
+      authState = { uid, displayName, isAdmin: Boolean(isAdmin) };
+      setCurrentAdminEmails(adminEmails || []);
       aplicarDatosUsuarioUI();
-      showToast(`Hola, ${displayName}`);
+      setAuthGateVisibility(true);
+      showToast(`Bienvenido, ${displayName}`);
+      handleHashRoute();
+
+      if (pendingAdminOpen) {
+        pendingAdminOpen = false;
+        if (authState.isAdmin) {
+          populateAdminForm(getSiteConfig());
+          document.getElementById('adminModal')?.showModal();
+        } else {
+          showToast('Esta cuenta de Google no tiene permisos de administrador.', 'warn');
+        }
+      }
     },
     onSignedOut() {
-      authState = { uid: null, displayName: '' };
+      authState = { uid: null, displayName: '', isAdmin: false };
+      pendingAdminOpen = false;
       guardadosMap = {};
       starredMap = {};
       trashMap = {};
       carpetasList = [];
       presetsList = DEFAULT_PRESETS.map(p => ({ ...p }));
       perfilState.activeId = null;
+      perfilState.items = [];
+      todosState.items = [];
+      todosState.hasSearched = false;
+      setCurrentAdminEmails([]);
       aplicarDatosUsuarioUI();
+      setAuthGateVisibility(false);
       refrescarTodasLasVistas();
     },
     onTracked(map) {
@@ -358,7 +436,7 @@ function conectarFirebaseBridge() {
         ? list
         : DEFAULT_PRESETS.map(p => ({ ...p }));
       renderizarPerfiles();
-      if (vistaActual === 'perfiles') {
+      if (authState.uid && vistaActual === 'perfiles') {
         const stillExists = presetsList.some(p => p.id === perfilState.activeId);
         if (!stillExists && presetsList.length > 0) {
           const def = presetsList.find(p => p.fija) || presetsList[0];
@@ -369,7 +447,7 @@ function conectarFirebaseBridge() {
     onTrash(map) {
       trashMap = map || {};
       actualizarContadores();
-      if (vistaActual === 'todos') renderScopeResults('todos');
+      if (vistaActual === 'todos' && todosState.hasSearched) renderScopeResults('todos');
       if (vistaActual === 'perfiles' && perfilState.activeId) renderScopeResults('perfiles');
       if (vistaActual === 'papelera') renderPapelera();
     },
@@ -380,7 +458,7 @@ function conectarFirebaseBridge() {
       renderizarCarpetas();
       actualizarSelectorFiltroCarpetas();
       renderizarFlyoutCarpetas();
-      if (vistaActual === 'todos') renderScopeResults('todos');
+      if (vistaActual === 'todos' && todosState.hasSearched) renderScopeResults('todos');
       if (vistaActual === 'perfiles' && perfilState.activeId) renderScopeResults('perfiles');
     }
   });
@@ -407,6 +485,7 @@ async function iniciarSesionGoogle() {
     const user = await window.FirebaseBridge.signInWithGoogle();
     return user ? user.uid : null;
   } catch (err) {
+    pendingAdminOpen = false;
     if (err && err.code !== 'auth/popup-closed-by-user') {
       showToast('No se pudo completar el inicio de sesión con Google.', 'warn');
     }
@@ -426,7 +505,7 @@ async function cerrarSesionGoogle() {
 
 async function ensureSignedIn() {
   if (authState.uid) return authState.uid;
-  showToast('Ingresa con tu cuenta de Google para guardar tus datos privados.');
+  showToast('Ingresa con tu cuenta de Google para continuar.');
   const uid = await iniciarSesionGoogle();
   if (uid) {
     authState.uid = uid;
@@ -551,7 +630,7 @@ async function abrirDetalleContrato(itemOrRef, { standalone = false } = {}) {
   }
 
   try {
-    const { openContractDetail } = await import('./js/detail-modal.js');
+    const { openContractDetail } = await import('./js/detail-modal.js?v=6');
     await openContractDetail({
       portal,
       id,
@@ -573,6 +652,7 @@ async function abrirDetalleContrato(itemOrRef, { standalone = false } = {}) {
 }
 
 function handleHashRoute() {
+  if (!authState.uid) return;
   const route = parseContractHash();
   if (route) {
     abrirDetalleContrato(route, { standalone: true });
@@ -723,8 +803,15 @@ async function ejecutarConsultaScope(scope, { forceRefresh = false } = {}) {
   const filtros = isTodos ? getTodosFiltros() : getPerfilFiltros();
   if (!filtros) return;
 
-  const portals = portalModeToFlags(state.portalMode);
+  const portals = { s2: true, s1: true };
   state.loading = true;
+  if (isTodos) {
+    todosState.hasSearched = true;
+    const initEl = document.getElementById('todosInitialState');
+    const footEl = document.getElementById('todosPaginationFooter');
+    if (initEl) initEl.hidden = true;
+    if (footEl) footEl.hidden = false;
+  }
 
   if (isTodos) {
     const btn = document.getElementById('btnBuscar');
@@ -855,16 +942,10 @@ function renderActiveFiltersChips(scope) {
   if (isTodos) {
     const f = getTodosFiltros();
     if (f.q) chips.push({ label: `Búsqueda: "${f.q}"`, clear: () => { document.getElementById('filtroUniversal').value = ''; } });
-    if (todosState.portalMode !== 'ALL') {
-      chips.push({
-        label: `Fuente: ${todosState.portalMode === 'S2' ? 'SECOP II' : 'SECOP I'}`,
-        clear: () => setPortalMode('todos', 'ALL', false)
-      });
-    }
     if (f.depto) chips.push({ label: `Depto: ${f.depto}`, clear: () => { document.getElementById('selDepto').value = ''; onDepartamentoChange(); } });
     if (f.ciudad) chips.push({ label: `Municipio: ${f.ciudad}`, clear: () => limpiarMunicipioUI() });
     if (f.entidad) chips.push({ label: `Entidad: ${f.entidad}`, clear: () => { document.getElementById('filtroEntidad').value = ''; } });
-    if (f.modalidad !== 'SOLO_OFERTABLES') chips.push({ label: `Modalidad: ${f.modalidad}`, clear: () => { document.getElementById('filtroModalidad').value = 'SOLO_OFERTABLES'; } });
+    if (f.modalidad !== 'TODAS') chips.push({ label: `Modalidad: ${f.modalidad}`, clear: () => { document.getElementById('filtroModalidad').value = 'TODAS'; } });
     if (f.tipoContrato) chips.push({ label: `Tipo: ${f.tipoContrato}`, clear: () => { document.getElementById('filtroTipo').value = ''; } });
     if (f.unspscCodes.length) chips.push({ label: `UNSPSC: ${f.unspscCodes.join(', ')}`, clear: () => { document.getElementById('filtroUnspsc').value = ''; } });
     if (f.minPrice) chips.push({ label: `Desde: ${formatCopCompact(f.minPrice)}`, clear: () => { document.getElementById('filtroMinPrice').value = ''; } });
@@ -1036,18 +1117,25 @@ function resolverLayoutScope(scope) {
 
 function renderScopeResults(scope) {
   const isTodos = scope === 'todos';
-  const filtrados = getFilteredAndSorted(scope);
-  const layout = resolverLayoutScope(scope);
   const tableCont = document.getElementById(isTodos ? 'tableContainer' : 'perfilTableContainer');
   const cardsCont = document.getElementById(isTodos ? 'cardsContainer' : 'perfilCardsContainer');
 
-  if (layout === 'table') {
-    if (tableCont) tableCont.hidden = false;
+  if (isTodos && !todosState.hasSearched) {
+    const initEl = document.getElementById('todosInitialState');
+    const footEl = document.getElementById('todosPaginationFooter');
+    if (initEl) initEl.hidden = false;
+    if (footEl) footEl.hidden = true;
+    if (tableCont) tableCont.hidden = true;
     if (cardsCont) cardsCont.hidden = true;
+    return;
+  }
+
+  const filtrados = getFilteredAndSorted(scope);
+  const layout = syncScopeLayoutContainers(scope);
+
+  if (layout === 'table') {
     renderTableDOM(filtrados, scope);
   } else {
-    if (tableCont) tableCont.hidden = true;
-    if (cardsCont) cardsCont.hidden = false;
     renderCardsDOM(filtrados, isTodos ? 'cardsContainer' : 'perfilCardsContainer', false);
   }
 }
@@ -1495,8 +1583,6 @@ function seleccionarPerfilEnVista(profileId) {
 
   perfilState.activeId = p.id;
   perfilState.page = 0;
-  perfilState.portalMode = flagsToPortalMode(p.portals);
-  syncSegmentedButtons('perfilPortalGroup', perfilState.portalMode);
 
   // Limpiar refinamientos previos al cambiar de perfil
   document.getElementById('perfilSearchInput').value = '';
@@ -1527,12 +1613,11 @@ function seleccionarPerfilEnVista(profileId) {
 
 function buildProfileTagLabels(p) {
   const tags = [];
-  tags.push((p.portals || ['S2', 'S1']).join(' + '));
   tags.push(p.depto ? (p.ciudad ? `${p.ciudad}, ${p.depto}` : p.depto) : (p.ciudad || 'Colombia'));
   if (p.unspsc) tags.push(`UNSPSC: ${p.unspsc}`);
   if (p.query) tags.push(`"${p.query}"`);
   if (p.tipo) tags.push(p.tipo);
-  if (p.modalidad && p.modalidad !== 'SOLO_OFERTABLES') tags.push(p.modalidad);
+  if (p.modalidad && p.modalidad !== 'TODAS') tags.push(p.modalidad);
   if (p.minPrice || p.maxPrice) {
     tags.push(`${p.minPrice ? formatCopCompact(p.minPrice) : '$0'} – ${p.maxPrice ? formatCopCompact(p.maxPrice) : '∞'}`);
   }
@@ -1604,11 +1689,6 @@ function limpiarRefinamientosPerfil() {
   document.getElementById('perfilRefMaxPrice').value = '';
   document.getElementById('perfilViewFilterMode').value = 'all';
   clearColFilters('perfiles', false);
-  const p = getPerfilActivo();
-  if (p) {
-    perfilState.portalMode = flagsToPortalMode(p.portals);
-    syncSegmentedButtons('perfilPortalGroup', perfilState.portalMode);
-  }
   perfilState.page = 0;
   ejecutarConsultaScope('perfiles');
 }
@@ -1734,10 +1814,7 @@ function editarPerfilWizard(id) {
 
   document.getElementById('cfgUnspsc').value = manualCodes.join(', ');
   document.getElementById('cfgQuery').value = p.query || '';
-  const portals = Array.isArray(p.portals) ? p.portals : ['S2', 'S1'];
-  document.getElementById('cfgPortalS2').checked = portals.includes('S2');
-  document.getElementById('cfgPortalS1').checked = portals.includes('S1');
-  document.getElementById('cfgModalidad').value = p.modalidad || 'SOLO_OFERTABLES';
+  document.getElementById('cfgModalidad').value = p.modalidad || 'TODAS';
   document.getElementById('cfgTipo').value = p.tipo || '';
   document.getElementById('cfgDepto').value = p.depto || '';
   document.getElementById('cfgCiudad').value = p.ciudad || '';
@@ -1788,16 +1865,13 @@ function actualizarResumenWizard() {
   box.textContent = '';
 
   const unspsc = obtenerUnspscCombinadoWizard();
-  const portals = [];
-  if (document.getElementById('cfgPortalS2').checked) portals.push('SECOP II');
-  if (document.getElementById('cfgPortalS1').checked) portals.push('SECOP I');
   const depto = document.getElementById('cfgDepto').value || 'Toda Colombia';
   const ciudad = document.getElementById('cfgCiudad').value.trim();
   const minP = document.getElementById('cfgMinPrice').value;
   const maxP = document.getElementById('cfgMaxPrice').value;
 
   const lines = [
-    `Portales: ${portals.join(' + ') || 'Ninguno'} · Modalidad: ${document.getElementById('cfgModalidad').value}`,
+    `Modalidad: ${document.getElementById('cfgModalidad').value}`,
     `Ubicación: ${ciudad ? `${ciudad}, ${depto}` : depto}`,
     `Actividades / UNSPSC: ${unspsc || 'Todas las actividades'}`,
     `Rango cuantía: ${minP ? formatCop(minP) : '$0'} — ${maxP ? formatCop(maxP) : 'Sin límite superior'}`
@@ -1819,11 +1893,9 @@ function limpiarFormularioPreset() {
   document.getElementById('cfgDescripcion').value = '';
   document.getElementById('cfgUnspsc').value = '';
   document.getElementById('cfgQuery').value = '';
-  document.getElementById('cfgPortalS2').checked = true;
-  document.getElementById('cfgPortalS1').checked = true;
   document.getElementById('cfgDepto').value = '';
   document.getElementById('cfgCiudad').value = '';
-  document.getElementById('cfgModalidad').value = 'SOLO_OFERTABLES';
+  document.getElementById('cfgModalidad').value = 'TODAS';
   document.getElementById('cfgTipo').value = '';
   document.getElementById('cfgMinPrice').value = '';
   document.getElementById('cfgMaxPrice').value = '';
@@ -1843,10 +1915,7 @@ async function guardarPresetPersonalizado() {
   const uid = await ensureSignedIn();
   if (!uid) return;
 
-  const portals = [];
-  if (document.getElementById('cfgPortalS2').checked) portals.push('S2');
-  if (document.getElementById('cfgPortalS1').checked) portals.push('S1');
-  if (portals.length === 0) portals.push('S2', 'S1');
+  const portals = ['S2', 'S1'];
 
   const esFija = document.getElementById('cfgFija').checked;
   const writes = [];
@@ -2119,7 +2188,6 @@ function renderSeguimientos() {
   const todos = Object.values(guardadosMap);
   const filtroCarpeta = document.getElementById('filtroSegCarpeta').value;
   const filtroEstado = document.getElementById('filtroSegEstado').value;
-  const filtroPortal = document.getElementById('filtroSegPortal').value;
   const layoutMode = document.getElementById('segLayoutMode').value;
 
   const filtrados = todos.filter(item => {
@@ -2127,8 +2195,7 @@ function renderSeguimientos() {
       || (filtroCarpeta === '__SIN_CARPETA__' && !item._carpeta)
       || item._carpeta === filtroCarpeta;
     const matchEstado = !filtroEstado || (item._estadoSeguimiento || 'Por revisar') === filtroEstado;
-    const matchPortal = !filtroPortal || (item._portal || 'S2') === filtroPortal;
-    return matchCarpeta && matchEstado && matchPortal;
+    return matchCarpeta && matchEstado;
   });
 
   const suma = filtrados.reduce((acc, d) => acc + (parseFloat(d.precio_base) || 0), 0);
@@ -2771,42 +2838,17 @@ function limpiarMunicipioUI() {
   if (lib) lib.value = '';
 }
 
-function setPortalMode(scope, mode, triggerFetch = true) {
-  const state = scope === 'todos' ? todosState : perfilState;
-  state.portalMode = mode;
-  syncSegmentedButtons(scope === 'todos' ? 'todosPortalGroup' : 'perfilPortalGroup', mode);
-  if (scope === 'todos') {
-    const lbl = document.getElementById('lblPortalColTodos');
-    if (lbl) lbl.textContent = mode === 'ALL' ? 'S1+S2' : mode;
-  }
-  if (triggerFetch) {
-    state.page = 0;
-    ejecutarConsultaScope(scope);
-  }
-}
-
-function syncSegmentedButtons(groupId, activeMode) {
-  const grp = document.getElementById(groupId);
-  if (!grp) return;
-  grp.querySelectorAll('.seg-btn').forEach(btn => {
-    const isAct = btn.dataset.portal === activeMode;
-    btn.classList.toggle('is-active', isAct);
-    btn.setAttribute('aria-pressed', String(isAct));
-  });
-}
-
 function clearColFilters(scope, rerender = true) {
   document.querySelectorAll(`.col-filter[data-scope="${scope}"]`).forEach(input => { input.value = ''; });
   if (rerender) renderScopeResults(scope);
 }
 
 function limpiarFiltrosTodos() {
-  setPortalMode('todos', 'ALL', false);
   document.getElementById('filtroUniversal').value = '';
   document.getElementById('selDepto').value = '';
   onDepartamentoChange();
   document.getElementById('filtroEntidad').value = '';
-  document.getElementById('filtroModalidad').value = 'SOLO_OFERTABLES';
+  document.getElementById('filtroModalidad').value = 'TODAS';
   document.getElementById('filtroTipo').value = '';
   document.getElementById('filtroUnspsc').value = '';
   document.getElementById('filtroMinPrice').value = '';
@@ -2815,7 +2857,10 @@ function limpiarFiltrosTodos() {
   document.getElementById('viewFilterMode').value = 'all';
   clearColFilters('todos', false);
   todosState.page = 0;
-  ejecutarConsultaScope('todos');
+  todosState.items = [];
+  todosState.hasMore = false;
+  todosState.hasSearched = false;
+  renderScopeResults('todos');
 }
 
 function actualizarContadores() {
@@ -2851,14 +2896,14 @@ function aplicarDatosUsuarioUI() {
   if (av) av.textContent = initials;
   if (btn) btn.title = signedIn ? nombre : 'Ingresar con Google';
 
-  const cardOut = document.getElementById('accountCardSignedOut');
   const cardIn = document.getElementById('accountCardSignedIn');
   const accName = document.getElementById('accountDisplayName');
   const accAv = document.getElementById('accountAvatarInitials');
-  if (cardOut) cardOut.hidden = signedIn;
+  const adminCard = document.getElementById('adminAccountCard');
   if (cardIn) cardIn.hidden = !signedIn;
   if (accName) accName.textContent = nombre;
   if (accAv) accAv.textContent = initials;
+  if (adminCard) adminCard.hidden = !(signedIn && authState.isAdmin);
 }
 
 function compartirProceso(item) {
@@ -2885,7 +2930,7 @@ async function exportarCSVSeguro(origen) {
   }
 
   try {
-    const { exportarRegistrosCSV } = await import('./js/export-csv.js');
+    const { exportarRegistrosCSV } = await import('./js/export-csv.js?v=6');
     const count = exportarRegistrosCSV(fuente, origen);
     showToast(`Archivo CSV exportado (${count} registros).`);
   } catch (err) {
@@ -2993,6 +3038,47 @@ function initDialogClosedByFallback() {
 }
 
 function bindEvents() {
+  // Portada comercial (Landing Page) y acceso con Google
+  document.getElementById('btnLandingHeaderLogin')?.addEventListener('click', iniciarSesionGoogle);
+  document.getElementById('btnLandingHeroLogin')?.addEventListener('click', iniciarSesionGoogle);
+  document.getElementById('btnLandingPricingLogin')?.addEventListener('click', iniciarSesionGoogle);
+
+  document.getElementById('btnPlanMonthly')?.addEventListener('click', () => setBillingPeriod('monthly'));
+  document.getElementById('btnPlanAnnual')?.addEventListener('click', () => setBillingPeriod('annual'));
+
+  document.getElementById('btnCopyContactEmail')?.addEventListener('click', () => {
+    const email = getSiteConfig().contactEmail || 'lakendew@gmail.com';
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(email)
+        .then(() => showToast(`Correo copiado: ${email}`))
+        .catch(() => showToast(`Correo de contacto: ${email}`));
+    } else {
+      showToast(`Correo de contacto: ${email}`);
+    }
+  });
+
+  // Documentos legales (Privacidad, Términos, Cookies)
+  document.querySelectorAll('[data-legal]').forEach(btn => {
+    btn.addEventListener('click', () => openLegalModal(btn.dataset.legal));
+  });
+  document.getElementById('btnCloseLegalModal')?.addEventListener('click', () => document.getElementById('legalModal').close());
+  document.getElementById('btnCloseLegalFoot')?.addEventListener('click', () => document.getElementById('legalModal').close());
+
+  // Acceso discreto al panel de administración (footer, cuenta y atajo Ctrl+Shift+A)
+  document.getElementById('btnDiscreetAdmin')?.addEventListener('click', solicitarAccesoAdmin);
+  document.getElementById('btnOpenAdminFromAccount')?.addEventListener('click', solicitarAccesoAdmin);
+  document.addEventListener('keydown', e => {
+    if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key && e.key.toLowerCase() === 'a') {
+      e.preventDefault();
+      solicitarAccesoAdmin();
+    }
+  });
+  document.getElementById('btnCloseAdminModal')?.addEventListener('click', () => document.getElementById('adminModal').close());
+  document.getElementById('btnCancelAdminModal')?.addEventListener('click', () => document.getElementById('adminModal').close());
+  document.getElementById('btnSaveAdminConfig')?.addEventListener('click', guardarConfigAdmin);
+  document.getElementById('admMonthlyPrice')?.addEventListener('input', updateAdminAnnualPreview);
+  document.getElementById('admAnnualMonths')?.addEventListener('input', updateAdminAnnualPreview);
+
   // Topbar y navegación principal
   document.getElementById('btnBrandHome')?.addEventListener('click', () => switchView('todos'));
   document.getElementById('btnNotificaciones')?.addEventListener('click', abrirModalNotificaciones);
@@ -3013,8 +3099,10 @@ function bindEvents() {
   });
   document.getElementById('mainContent')?.addEventListener('click', closeFlyouts);
 
-  // Vista Todos los Contratos
+  // Vista Todos los Contratos (sin carga masiva automática al entrar)
   const debouncedTodosSearch = debounce(() => {
+    const q = document.getElementById('filtroUniversal')?.value.trim() || '';
+    if (!q && !todosState.hasSearched) return;
     todosState.page = 0;
     ejecutarConsultaScope('todos');
   }, 350);
@@ -3036,10 +3124,12 @@ function bindEvents() {
     todosState.page = 0;
     ejecutarConsultaScope('todos');
   });
-
-  document.getElementById('todosPortalGroup')?.addEventListener('click', e => {
-    const btn = e.target.closest('.seg-btn[data-portal]');
-    if (btn) setPortalMode('todos', btn.dataset.portal, true);
+  document.getElementById('btnExplorarRecientes')?.addEventListener('click', () => {
+    todosState.page = 0;
+    ejecutarConsultaScope('todos');
+  });
+  document.getElementById('btnIrAPerfilesDesdeInicio')?.addEventListener('click', () => {
+    switchView('perfiles');
   });
 
   document.getElementById('viewFilterMode')?.addEventListener('change', () => renderScopeResults('todos'));
@@ -3122,11 +3212,6 @@ function bindEvents() {
     ejecutarConsultaScope('perfiles');
   });
 
-  document.getElementById('perfilPortalGroup')?.addEventListener('click', e => {
-    const btn = e.target.closest('.seg-btn[data-portal]');
-    if (btn) setPortalMode('perfiles', btn.dataset.portal, true);
-  });
-
   document.getElementById('perfilViewFilterMode')?.addEventListener('change', () => renderScopeResults('perfiles'));
   document.getElementById('perfilLayoutMode')?.addEventListener('change', () => renderScopeResults('perfiles'));
 
@@ -3169,13 +3254,11 @@ function bindEvents() {
   document.getElementById('btnExportSeguimientos')?.addEventListener('click', () => exportarCSVSeguro('seguimientos'));
   document.getElementById('filtroSegCarpeta')?.addEventListener('change', renderSeguimientos);
   document.getElementById('filtroSegEstado')?.addEventListener('change', renderSeguimientos);
-  document.getElementById('filtroSegPortal')?.addEventListener('change', renderSeguimientos);
   document.getElementById('segLayoutMode')?.addEventListener('change', renderSeguimientos);
 
   document.getElementById('btnNuevaCarpeta')?.addEventListener('click', abrirModalNuevaCarpeta);
   document.getElementById('btnVaciarPapelera')?.addEventListener('click', vaciarPapelera);
 
-  document.getElementById('btnGoogleSignIn')?.addEventListener('click', iniciarSesionGoogle);
   document.getElementById('btnGoogleSignOut')?.addEventListener('click', cerrarSesionGoogle);
   document.getElementById('btnExportarJSON')?.addEventListener('click', exportarRespaldoJSON);
   document.getElementById('btnImportarJSON')?.addEventListener('click', () => document.getElementById('inputImportarJSON').click());
@@ -3207,7 +3290,7 @@ function bindEvents() {
     const isMobileNow = window.innerWidth <= 900;
     if (isMobileNow !== lastIsMobileViewport) {
       lastIsMobileViewport = isMobileNow;
-      if (vistaActual === 'todos' && document.getElementById('layoutMode')?.value === 'auto') {
+      if (vistaActual === 'todos' && todosState.hasSearched && document.getElementById('layoutMode')?.value === 'auto') {
         renderScopeResults('todos');
       }
       if (vistaActual === 'perfiles' && perfilState.activeId && document.getElementById('perfilLayoutMode')?.value === 'auto') {
@@ -3226,6 +3309,9 @@ window.addEventListener('firebase-bridge-ready', conectarFirebaseBridge);
 
 document.addEventListener('DOMContentLoaded', () => {
   initDialogClosedByFallback();
+  applySiteConfigToDOM();
+  initLandingInteractions();
+  setAuthGateVisibility(false);
   bindEvents();
   aplicarDatosUsuarioUI();
   construirActividadesWizard();
@@ -3234,6 +3320,5 @@ document.addEventListener('DOMContentLoaded', () => {
   renderizarCarpetas();
   renderizarFlyoutCarpetas();
   conectarFirebaseBridge();
-  ejecutarConsultaScope('todos');
   handleHashRoute();
 });

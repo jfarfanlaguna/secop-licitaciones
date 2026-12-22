@@ -114,6 +114,60 @@
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["ownerId", "folders", "starredKeys", "updatedAt"]
+    },
+    "SiteConfig": {
+      "title": "Site Configuration",
+      "description": "Public landing page content, subscription pricing, contact info, and legal policies editable only by verified admins.",
+      "type": "object",
+      "properties": {
+        "brandName": { "type": "string", "maxLength": 80 },
+        "heroTitle": { "type": "string", "maxLength": 180 },
+        "heroSubtitle": { "type": "string", "maxLength": 500 },
+        "monthlyPrice": { "type": "number" },
+        "annualMonthsCharged": { "type": "number" },
+        "contactEmail": { "type": "string", "maxLength": 120 },
+        "aboutTitle": { "type": "string", "maxLength": 120 },
+        "aboutText": { "type": "string", "maxLength": 3000 },
+        "stat1Value": { "type": "string", "maxLength": 40 },
+        "stat1Label": { "type": "string", "maxLength": 80 },
+        "stat2Value": { "type": "string", "maxLength": 40 },
+        "stat2Label": { "type": "string", "maxLength": 80 },
+        "stat3Value": { "type": "string", "maxLength": 40 },
+        "stat3Label": { "type": "string", "maxLength": 80 },
+        "stat4Value": { "type": "string", "maxLength": 40 },
+        "stat4Label": { "type": "string", "maxLength": 80 },
+        "privacyPolicy": { "type": "string", "maxLength": 20000 },
+        "termsConditions": { "type": "string", "maxLength": 20000 },
+        "cookiesPolicy": { "type": "string", "maxLength": 20000 },
+        "updatedAt": { "type": "string", "format": "date-time" },
+        "updatedBy": { "type": "string", "maxLength": 128 }
+      },
+      "required": [
+        "brandName",
+        "heroTitle",
+        "heroSubtitle",
+        "monthlyPrice",
+        "annualMonthsCharged",
+        "contactEmail",
+        "aboutTitle",
+        "aboutText",
+        "privacyPolicy",
+        "termsConditions",
+        "cookiesPolicy",
+        "updatedAt",
+        "updatedBy"
+      ]
+    },
+    "AdminAccess": {
+      "title": "Admin Access List",
+      "description": "Authorized Google admin emails managed strictly by existing verified admins.",
+      "type": "object",
+      "properties": {
+        "adminEmails": { "type": "array", "maxItems": 10 },
+        "updatedAt": { "type": "string", "format": "date-time" },
+        "updatedBy": { "type": "string", "maxLength": 128 }
+      },
+      "required": ["adminEmails", "updatedAt", "updatedBy"]
     }
   },
   "firestore": {
@@ -136,6 +190,10 @@
     "/users/{userId}/meta/{metaId}": {
       "schema": "UserMetaState",
       "description": "Private folders list and favorite tender keys (docId: state)."
+    },
+    "/siteConfig/{configId}": {
+      "schema": "SiteConfig",
+      "description": "Site configuration singletons: 'public' (public read, admin-only write) and 'admins' (admin-only read/write)."
     }
   }
 }

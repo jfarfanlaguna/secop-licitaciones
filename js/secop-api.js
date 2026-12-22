@@ -11,7 +11,7 @@ import {
   validateExternalUrl,
   safeSessionCache,
   parseSecopDate
-} from './security.js';
+} from './security.js?v=6';
 
 export const API_SECOP_II = 'https://www.datos.gov.co/resource/p6dx-8zbt.json';
 export const API_SECOP_I  = 'https://www.datos.gov.co/resource/f789-7hwg.json';

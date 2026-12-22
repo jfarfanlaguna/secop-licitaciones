@@ -3,524 +3,455 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <meta name="description" content="Plataforma de consulta y seguimiento de licitaciones públicas en Colombia (SECOP I y SECOP II).">
+  <meta name="description" content="SECOP Licitaciones — Plataforma profesional de búsqueda, perfiles y seguimiento de licitaciones públicas en Colombia (SECOP I y SECOP II).">
   <meta name="referrer" content="strict-origin-when-cross-origin">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://www.gstatic.com https://apis.google.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self' https://www.datos.gov.co https://*.googleapis.com https://*.firebaseio.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com; frame-src https://essential-castle-0m2sj.firebaseapp.com https://accounts.google.com; object-src 'none'; base-uri 'self'; form-action 'self'">
-  <title>SECOP Licitaciones</title>
+  <title>SECOP Licitaciones — Monitor de Contratación Pública en Colombia</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='15' fill='%23dce6df' stroke='%234b6e5a' stroke-width='2'/%3E%3Ccircle cx='14' cy='14' r='6' fill='none' stroke='%231e2d25' stroke-width='2.6'/%3E%3Cline x1='18.5' y1='18.5' x2='24' y2='24' stroke='%231e2d25' stroke-width='2.6' stroke-linecap='round'/%3E%3C/svg%3E">
   <link rel="preconnect" href="https://www.datos.gov.co" crossorigin>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="styles.css?v=6">
 </head>
 <body>
-  <a href="#mainContent" class="skip-link">Saltar al contenido principal</a>
+  <a href="#mainSkipTarget" class="skip-link">Saltar al contenido principal</a>
   <div id="srStatus" class="sr-only" aria-live="polite" aria-atomic="true"></div>
 
   <!-- ==================================================================== -->
-  <!-- BARRA SUPERIOR LIMPIA                                                -->
+  <!-- PORTADA COMERCIAL DE ACCESO (VISIBLE ANTES DE INICIAR SESIÓN)        -->
   <!-- ==================================================================== -->
-  <header class="topbar">
-    <div class="topbar-left">
-      <button type="button" class="brand-logo" id="btnBrandHome" aria-label="Ir a Contratos">
-        <span>SECOP</span>
-        <span class="brand-icon" aria-hidden="true">
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
-            <circle cx="11" cy="11" r="7"></circle>
-            <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
-          </svg>
-        </span>
-        <span class="brand-accent">Licitaciones</span>
-      </button>
-    </div>
+  <div id="landingView" class="landing-view">
+    <header class="landing-header">
+      <div class="landing-container landing-nav-row">
+        <a href="#landingView" class="brand-logo landing-brand">
+          <span class="brand-icon" aria-hidden="true">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="11" cy="11" r="7"></circle>
+              <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+            </svg>
+          </span>
+          <span id="landingBrandName">SECOP Licitaciones</span>
+        </a>
 
-    <div class="topbar-right">
-      <a href="https://community.secop.gov.co/Public/Tendering/ContractNoticeManagement/Index" target="_blank" rel="noopener noreferrer" class="topbar-link hide-md">
-        SECOP II ↗
-      </a>
-      <a href="https://www.contratos.gov.co/consultas/inicioConsulta.do" target="_blank" rel="noopener noreferrer" class="topbar-link hide-md">
-        SECOP I ↗
-      </a>
+        <nav class="landing-links" aria-label="Secciones de portada">
+          <a href="#secBeneficios">Beneficios</a>
+          <a href="#secSuscripcion">Suscripción</a>
+          <a href="#secNosotros">Nosotros</a>
+        </nav>
 
-      <button type="button" class="notif-btn" id="btnNotificaciones" aria-label="Alertas y novedades" title="Alertas y novedades">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path>
-          <path d="M13.73 21a2 2 0 0 1-3.46 0"></path>
-        </svg>
-        <span class="notif-dot" id="badgeNotif">0</span>
-      </button>
+        <button type="button" class="btn btn-primary" id="btnLandingHeaderLogin">
+          <svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M21.35 11.1h-9.18v2.92h5.27c-.23 1.38-1.45 4.05-5.27 4.05-3.17 0-5.76-2.63-5.76-5.87s2.59-5.87 5.76-5.87c1.81 0 3.02.77 3.71 1.43l2.53-2.44C16.79 3.81 14.7 2.9 12.17 2.9 7.12 2.9 3.03 7 3.03 12.2s4.09 9.3 9.14 9.3c5.28 0 8.78-3.71 8.78-8.94 0-.6-.07-1.06-.15-1.46z"/></svg>
+          <span>Ingresar con Google</span>
+        </button>
+      </div>
+    </header>
 
-      <button type="button" class="user-pill" id="btnCuentaTopbar" title="Ingresar con Google">
-        <span class="user-avatar" id="userAvatarInitials" aria-hidden="true">G</span>
-        <span class="user-name" id="lblUsuarioTopbar">Ingresar con Google</span>
-      </button>
-    </div>
-  </header>
+    <main id="mainSkipTarget" tabindex="-1">
+      <!-- HERO INTERACTIVO -->
+      <section class="landing-hero">
+        <div class="landing-container hero-grid">
+          <div class="hero-copy">
+            <span class="hero-eyebrow">Monitor oficial · SECOP I y SECOP II unificados</span>
+            <h1 id="landingHeroTitle">Todas las licitaciones públicas de Colombia, organizadas para ganar</h1>
+            <p class="hero-subtitle" id="landingHeroSubtitle">
+              Centraliza oportunidades de SECOP I y SECOP II en tiempo real, filtra por tus perfiles de negocio, lleva el seguimiento de cada proceso y consulta expedientes completos sin perder tiempo.
+            </p>
+            <div class="hero-cta-row">
+              <button type="button" class="btn btn-primary btn-lg" id="btnLandingHeroLogin">
+                <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M21.35 11.1h-9.18v2.92h5.27c-.23 1.38-1.45 4.05-5.27 4.05-3.17 0-5.76-2.63-5.76-5.87s2.59-5.87 5.76-5.87c1.81 0 3.02.77 3.71 1.43l2.53-2.44C16.79 3.81 14.7 2.9 12.17 2.9 7.12 2.9 3.03 7 3.03 12.2s4.09 9.3 9.14 9.3c5.28 0 8.78-3.71 8.78-8.94 0-.6-.07-1.06-.15-1.46z"/></svg>
+                <span>Ingresar con mi cuenta de Google</span>
+              </button>
+              <a href="#secSuscripcion" class="btn btn-lg btn-outline-green">Ver suscripción</a>
+            </div>
+            <p class="hero-trust-note">
+              Acceso privado con Google · Solo se extrae tu nombre · Tus perfiles y seguimientos están protegidos por usuario.
+            </p>
+          </div>
 
-  <!-- ==================================================================== -->
-  <!-- NAVEGACIÓN LATERAL (ESCRITORIO) / INFERIOR (CELULAR)                 -->
-  <!-- ==================================================================== -->
-  <nav class="sidebar" aria-label="Principal">
-    <div class="side-group">
-      <button type="button" class="side-item active" id="nav-todos" data-view="todos" aria-current="page">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><line x1="7" y1="9" x2="17" y2="9"/><line x1="7" y1="13" x2="13" y2="13"/><line x1="7" y1="17" x2="11" y2="17"/></svg>
-        <span>Contratos</span>
-      </button>
-    </div>
+          <!-- VISTA PREVIA INTERACTIVA (reacciona al cursor) -->
+          <div class="hero-visual-stage" id="heroInteractiveStage" aria-label="Vista previa interactiva de la plataforma">
+            <div class="hero-interactive-card" id="heroInteractiveCard">
+              <div class="mock-window-head">
+                <span class="mock-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+                <span class="mock-url">SECOP Licitaciones · Panel en vivo</span>
+                <span class="mock-live-pill">● En línea</span>
+              </div>
 
-    <div class="side-group">
-      <button type="button" class="side-item" id="nav-perfiles" data-view="perfiles">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/></svg>
-        <span>Perfiles</span>
-      </button>
-    </div>
+              <div class="mock-search-bar">
+                <span class="mock-search-icon" aria-hidden="true">⌕</span>
+                <span>Consultoría ambiental · Ingeniería · Obras</span>
+                <span class="mock-kbd">50 / pág.</span>
+              </div>
 
-    <div class="side-group">
-      <button type="button" class="side-item" id="nav-seguimientos" data-view="seguimientos">
-        <span class="side-badge" id="badgeSeguimientos">0</span>
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.9 19.1C1 15.2 1 8.8 4.9 4.9"/><path d="M7.8 16.2c-2.3-2.3-2.3-6.1 0-8.5"/><circle cx="12" cy="12" r="2"/><path d="M16.2 7.8c2.3 2.3 2.3 6.1 0 8.5"/><path d="M19.1 4.9C23 8.8 23 15.1 19.1 19"/></svg>
-        <span>Seguimientos</span>
-      </button>
-    </div>
+              <div class="mock-rows">
+                <div class="mock-row">
+                  <div class="mock-row-top">
+                    <span class="portal-badge s2 badge-xs">S2</span>
+                    <span class="mock-entity">GOBERNACIÓN DEL HUILA</span>
+                    <span class="status-badge open">Convocatoria</span>
+                  </div>
+                  <div class="mock-obj">Estudios y diseños técnicos para infraestructura hídrica y gestión ambiental municipal</div>
+                  <div class="mock-row-foot">
+                    <strong>$ 485.000.000</strong>
+                    <span class="mock-stage-tag">Estudiando pliegos</span>
+                  </div>
+                </div>
 
-    <div class="side-group">
-      <button type="button" class="side-item" id="nav-carpetas" data-view="carpetas">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
-        <span>Carpetas</span>
-      </button>
-      <button type="button" class="side-expand-btn" id="btnFlyoutCarpetas" title="Ver carpetas" aria-label="Desplegar carpetas">»</button>
-    </div>
+                <div class="mock-row">
+                  <div class="mock-row-top">
+                    <span class="portal-badge s1 badge-xs">S1</span>
+                    <span class="mock-entity">ALCALDÍA DE NEIVA</span>
+                    <span class="status-badge eval">En evaluación</span>
+                  </div>
+                  <div class="mock-obj">Interventoría técnica, administrativa y financiera para mantenimiento vial rural</div>
+                  <div class="mock-row-foot">
+                    <strong>$ 218.500.000</strong>
+                    <span class="mock-stage-tag">Preparando oferta</span>
+                  </div>
+                </div>
 
-    <div class="side-group">
-      <button type="button" class="side-item" id="nav-papelera" data-view="papelera">
-        <span class="side-badge muted" id="badgePapelera">0</span>
-        <svg viewBox="0 0 24 24" aria-hidden="true"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>
-        <span>Papelera</span>
-      </button>
-    </div>
+                <div class="mock-row">
+                  <div class="mock-row-top">
+                    <span class="portal-badge s2 badge-xs">S2</span>
+                    <span class="mock-entity">CORPORACIÓN AUTÓNOMA</span>
+                    <span class="status-badge open">Abierto</span>
+                  </div>
+                  <div class="mock-obj">Suministro e implementación de monitoreo de calidad de agua y soporte técnico</div>
+                  <div class="mock-row-foot">
+                    <strong>$ 94.200.000</strong>
+                    <span class="mock-stage-tag">En carpeta · Prioridad</span>
+                  </div>
+                </div>
+              </div>
 
-    <div class="side-group">
-      <button type="button" class="side-item" id="nav-ajustes" data-view="ajustes">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l-.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
-        <span>Cuenta</span>
-      </button>
-    </div>
-  </nav>
+              <div class="mock-floating-pill">
+                <span>📡 Seguimiento CRM + Perfiles UNSPSC + Detalle completo</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
 
-  <!-- Panel Flyout de Carpetas -->
-  <aside class="flyout-drawer" id="flyoutCarpetas" aria-label="Carpetas">
-    <div class="flyout-header">
-      <h2>Carpetas</h2>
-      <button type="button" class="btn-clear-col" id="btnCloseFlyoutCarpetas" aria-label="Cerrar carpetas">✕</button>
-    </div>
-    <div class="flyout-body" id="flyoutCarpetasBody"></div>
-    <div class="flyout-footer">
-      <button type="button" class="btn btn-primary btn-full" id="btnFlyoutNewCarpeta">+ Nueva carpeta</button>
-    </div>
-  </aside>
+      <!-- INDICADORES CLAVE (Editables desde Admin) -->
+      <section class="landing-stats-band" aria-label="Indicadores de la plataforma">
+        <div class="landing-container stats-grid">
+          <div class="stat-card">
+            <strong id="stat1Value">SECOP I + II</strong>
+            <span id="stat1Label">Portales oficiales unificados</span>
+          </div>
+          <div class="stat-card">
+            <strong id="stat2Value">50 / pág.</strong>
+            <span id="stat2Label">Consulta ágil y detallada</span>
+          </div>
+          <div class="stat-card">
+            <strong id="stat3Value">100% Privado</strong>
+            <span id="stat3Label">Seguimiento aislado por usuario</span>
+          </div>
+          <div class="stat-card">
+            <strong id="stat4Value">24/7</strong>
+            <span id="stat4Label">Acceso desde computador o celular</span>
+          </div>
+        </div>
+      </section>
 
-  <!-- ==================================================================== -->
-  <!-- CONTENIDO PRINCIPAL                                                  -->
-  <!-- ==================================================================== -->
-  <main class="main" id="mainContent" tabindex="-1">
+      <!-- BENEFICIOS -->
+      <section id="secBeneficios" class="landing-section">
+        <div class="landing-container">
+          <div class="landing-section-head">
+            <h2>Diseñada para ahorrar horas cada semana</h2>
+            <p>Todo el flujo profesional de búsqueda, calificación y seguimiento en un espacio limpio y rápido.</p>
+          </div>
+          <div class="features-grid">
+            <article class="feature-card">
+              <div class="feature-icon" aria-hidden="true">⌕</div>
+              <h3>Búsqueda unificada y detalle completo</h3>
+              <p>Consulta procesos de SECOP I y SECOP II sin cambiar de portal, con paginación ágil de 50 resultados y ficha técnica completa bajo demanda.</p>
+            </article>
+            <article class="feature-card">
+              <div class="feature-icon" aria-hidden="true">⛃</div>
+              <h3>Perfiles de negocio a tu medida</h3>
+              <p>Configura tus actividades UNSPSC, regiones y rangos de cuantía una sola vez y consulta tus oportunidades directamente dentro de cada perfil.</p>
+            </article>
+            <article class="feature-card">
+              <div class="feature-icon" aria-hidden="true">📡</div>
+              <h3>Seguimiento CRM, carpetas y exportación</h3>
+              <p>Organiza tus procesos en etapas Kanban, carpetas privadas, notas, listas de chequeo y exporta reportes CSV listos para Excel.</p>
+            </article>
+          </div>
+        </div>
+      </section>
 
-    <!-- ================================================================ -->
-    <!-- VISTA 1: TODOS LOS CONTRATOS (Limpia, sin KPIs ni pills perfiles) -->
-    <!-- ================================================================ -->
-    <section id="view-todos" class="view-section active" aria-labelledby="heading-todos">
-      <h1 id="heading-todos" class="sr-only">Monitor de licitaciones SECOP I y SECOP II</h1>
+      <!-- SUSCRIPCIÓN ÚNICA (MENSUAL $9.900 / ANUAL 10 MESES = $99.000) -->
+      <section id="secSuscripcion" class="landing-section landing-section-alt">
+        <div class="landing-container">
+          <div class="landing-section-head">
+            <h2>Un solo plan, claro y accesible</h2>
+            <p>Sin letras pequeñas ni niveles confusos: acceso completo a toda la plataforma desde el primer día.</p>
+          </div>
 
-      <div class="toolbar">
-        <div class="toolbar-left">
-          <div class="quick-search">
-            <input type="search" id="filtroUniversal" aria-label="Buscar por objeto, entidad o código" placeholder="Buscar por objeto, entidad o código...">
-            <button type="button" class="quick-search-btn" id="btnQuickSearch" aria-label="Ejecutar búsqueda">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+          <div class="pricing-toggle-wrap" role="group" aria-label="Modalidad de pago">
+            <button type="button" class="seg-btn is-active" id="btnPlanMonthly" aria-pressed="true">Mensual</button>
+            <button type="button" class="seg-btn" id="btnPlanAnnual" aria-pressed="false">
+              Anual · <span id="pricingSaveBadge">Ahorra 2 meses (pagas 10 de 12)</span>
             </button>
           </div>
 
-          <div class="source-segmented" role="group" aria-label="Fuente de contratos" id="todosPortalGroup">
-            <button type="button" class="seg-btn is-active" data-portal="ALL" aria-pressed="true">Todos</button>
-            <button type="button" class="seg-btn" data-portal="S2" aria-pressed="false">SECOP II</button>
-            <button type="button" class="seg-btn" data-portal="S1" aria-pressed="false">SECOP I</button>
-          </div>
-
-          <div class="ctrl-group">
-            <label for="viewFilterMode">Ver:</label>
-            <select id="viewFilterMode" class="ctrl-select">
-              <option value="all">Todos</option>
-              <option value="tracked">En seguimiento</option>
-              <option value="starred">Favoritos</option>
-              <option value="open">Abiertos</option>
-              <option value="with_notes">Con notas</option>
-            </select>
-          </div>
-
-          <button type="button" class="btn btn-primary" id="btnBuscar">
-            <span id="btnText">Buscar</span>
-          </button>
-
-          <button type="button" class="btn" id="btnToggleDrawer" aria-expanded="false" aria-controls="apiDrawer">
-            ⚙ Filtros
-          </button>
-        </div>
-
-        <div class="toolbar-right">
-          <div class="ctrl-group">
-            <label for="layoutMode">Vista:</label>
-            <select id="layoutMode" class="ctrl-select">
-              <option value="auto" selected>Automática</option>
-              <option value="table">Tabla</option>
-              <option value="cards">Tarjetas</option>
-            </select>
-          </div>
-
-          <button type="button" class="btn" id="btnRefreshTodos" title="Actualizar datos desde Datos Abiertos (ignorar caché)">↻ Actualizar</button>
-          <button type="button" class="btn" id="btnExportTodos" title="Exportar CSV seguro">⬇ CSV</button>
-
-          <div class="pagination" aria-label="Paginación de contratos">
-            <button type="button" class="page-btn" id="btnPrevPage" aria-label="Página anterior" title="Página anterior">‹ Anterior</button>
-            <span class="page-range" id="lblPagina">Pág. 1</span>
-            <button type="button" class="page-btn" id="btnNextPage" aria-label="Página siguiente" title="Página siguiente">Siguiente ›</button>
-          </div>
-        </div>
-      </div>
-
-      <!-- Chips de filtros activos (limpieza en 1 clic) -->
-      <div class="active-filters-bar" id="activeFiltersBar" hidden aria-label="Filtros activos"></div>
-
-      <!-- Barra de acciones masivas -->
-      <div class="bulk-bar" id="bulkActionBar" role="region" aria-label="Acciones masivas">
-        <span><strong id="bulkCount">0</strong> seleccionado(s)</span>
-        <div class="btn-row">
-          <button type="button" class="btn btn-sm btn-primary" id="btnBulkSeguir">Seguir</button>
-          <button type="button" class="btn btn-sm" id="btnBulkCarpeta">Carpeta</button>
-          <button type="button" class="btn btn-sm btn-danger" id="btnBulkPapelera">Papelera</button>
-          <button type="button" class="btn btn-sm" id="btnBulkCancelar">Cancelar</button>
-        </div>
-      </div>
-
-      <!-- Panel colapsable de filtros avanzados -->
-      <div class="api-drawer" id="apiDrawer">
-        <div class="drawer-title-row">
-          <h2>Filtros avanzados</h2>
-          <span class="drawer-hint">Límite fijo: 50 contratos por página</span>
-        </div>
-
-        <div class="grid-filters">
-          <div class="field">
-            <label for="selDepto">Departamento</label>
-            <select id="selDepto">
-              <option value="" selected>Todos</option>
-              <option value="Amazonas">Amazonas</option>
-              <option value="Antioquia">Antioquia</option>
-              <option value="Arauca">Arauca</option>
-              <option value="Atlántico">Atlántico</option>
-              <option value="Bogotá D.C.">Bogotá D.C.</option>
-              <option value="Bolívar">Bolívar</option>
-              <option value="Boyacá">Boyacá</option>
-              <option value="Caldas">Caldas</option>
-              <option value="Caquetá">Caquetá</option>
-              <option value="Casanare">Casanare</option>
-              <option value="Cauca">Cauca</option>
-              <option value="Cesar">Cesar</option>
-              <option value="Chocó">Chocó</option>
-              <option value="Córdoba">Córdoba</option>
-              <option value="Cundinamarca">Cundinamarca</option>
-              <option value="Guainía">Guainía</option>
-              <option value="Guaviare">Guaviare</option>
-              <option value="Huila">Huila</option>
-              <option value="La Guajira">La Guajira</option>
-              <option value="Magdalena">Magdalena</option>
-              <option value="Meta">Meta</option>
-              <option value="Nariño">Nariño</option>
-              <option value="Norte de Santander">Norte de Santander</option>
-              <option value="Putumayo">Putumayo</option>
-              <option value="Quindío">Quindío</option>
-              <option value="Risaralda">Risaralda</option>
-              <option value="San Andrés y Providencia">San Andrés y Providencia</option>
-              <option value="Santander">Santander</option>
-              <option value="Sucre">Sucre</option>
-              <option value="Tolima">Tolima</option>
-              <option value="Valle del Cauca">Valle del Cauca</option>
-              <option value="Vaupés">Vaupés</option>
-              <option value="Vichada">Vichada</option>
-            </select>
-          </div>
-
-          <div class="field">
-            <label for="txtCiudadLibre">Municipio</label>
-            <div id="contenedorCiudad">
-              <input type="text" id="txtCiudadLibre" list="dlCiudadesPrincipales" placeholder="Cualquier municipio">
-            </div>
-          </div>
-
-          <datalist id="dlCiudadesPrincipales">
-            <option value="Neiva"></option>
-            <option value="Pitalito"></option>
-            <option value="Garzón"></option>
-            <option value="La Plata"></option>
-            <option value="Campoalegre"></option>
-            <option value="Rivera"></option>
-            <option value="Palermo"></option>
-            <option value="Bogotá"></option>
-            <option value="Medellín"></option>
-            <option value="Cali"></option>
-            <option value="Barranquilla"></option>
-            <option value="Bucaramanga"></option>
-            <option value="Ibagué"></option>
-            <option value="Manizales"></option>
-            <option value="Pereira"></option>
-            <option value="Villavicencio"></option>
-          </datalist>
-
-          <div class="field">
-            <label for="filtroEntidad">Entidad</label>
-            <input type="text" id="filtroEntidad" placeholder="Nombre de entidad...">
-          </div>
-
-          <div class="field">
-            <label for="filtroModalidad">Modalidad</label>
-            <select id="filtroModalidad">
-              <option value="SOLO_OFERTABLES" selected>Solo Ofertables</option>
-              <option value="Mínima cuantía">Mínima Cuantía</option>
-              <option value="Licitación pública">Licitación Pública</option>
-              <option value="Selección abreviada menor cuantía">Selección Abreviada Menor Cuantía</option>
-              <option value="Selección abreviada subasta inversa">Selección Abreviada Subasta Inversa</option>
-              <option value="Concurso de méritos">Concurso de Méritos</option>
-              <option value="Regimen Especial">Régimen Especial</option>
-              <option value="Contratacion Directa">Contratación Directa</option>
-              <option value="TODAS">Todas</option>
-            </select>
-          </div>
-
-          <div class="field">
-            <label for="filtroTipo">Tipo de contrato</label>
-            <select id="filtroTipo">
-              <option value="" selected>Todos</option>
-              <option value="Obra">Obra</option>
-              <option value="Consultoría">Consultoría</option>
-              <option value="Suministro">Suministro</option>
-              <option value="Prestación de servicios">Prestación de Servicios</option>
-              <option value="Compraventa">Compraventa</option>
-              <option value="Interventoría">Interventoría</option>
-            </select>
-          </div>
-
-          <div class="field">
-            <label for="filtroUnspsc">Código UNSPSC</label>
-            <input type="text" id="filtroUnspsc" list="dlUnspsc" placeholder="Ej: 8110, 7710">
-          </div>
-
-          <datalist id="dlUnspsc">
-            <option value="8110">8110 - Ingeniería profesional</option>
-            <option value="7710">7710 - Gestión ambiental</option>
-            <option value="7711">7711 - Protección ambiental</option>
-            <option value="7210">7210 - Construcción y mantenimiento</option>
-            <option value="7214">7214 - Construcción pesada</option>
-            <option value="8010">8010 - Asesoría de proyectos</option>
-            <option value="7017">7017 - Recursos hídricos</option>
-            <option value="4321">4321 - Equipos informáticos</option>
-            <option value="8111">8111 - Servicios TI y software</option>
-          </datalist>
-
-          <div class="field">
-            <label for="filtroMinPrice">Cuantía desde (COP)</label>
-            <input type="number" id="filtroMinPrice" min="0" step="1000000" placeholder="0">
-          </div>
-
-          <div class="field">
-            <label for="filtroMaxPrice">Cuantía hasta (COP)</label>
-            <input type="number" id="filtroMaxPrice" min="0" step="1000000" placeholder="Sin límite">
-          </div>
-
-          <div class="field">
-            <label for="filtroFecha">Publicación</label>
-            <select id="filtroFecha">
-              <option value="7">Últimos 7 días</option>
-              <option value="15">Últimos 15 días</option>
-              <option value="30" selected>Últimos 30 días</option>
-              <option value="90">Últimos 3 meses</option>
-              <option value="365">Último año</option>
-            </select>
-          </div>
-        </div>
-
-        <div class="drawer-actions">
-          <button type="button" class="btn" id="btnLimpiarFiltros">Limpiar filtros</button>
-          <button type="button" class="btn btn-primary" id="btnAplicarFiltros">Aplicar filtros</button>
-        </div>
-      </div>
-
-      <!-- TABLA (Escritorio) -->
-      <div class="table-wrapper" id="tableContainer" tabindex="0" role="region" aria-label="Tabla de procesos">
-        <table class="data-table">
-          <caption class="sr-only">Listado de 50 procesos SECOP I y SECOP II por página</caption>
-          <thead>
-            <tr class="header-titles">
-              <th scope="col" class="col-w-chk">
-                <input type="checkbox" id="chkSelectAll" aria-label="Seleccionar todos los procesos visibles">
-              </th>
-              <th scope="col" class="col-w-portal">Portal</th>
-              <th scope="col" class="col-w-entity">
-                <button type="button" class="th-sort-btn" data-scope="todos" data-sort="entidad">Entidad <span class="sort-indicator" id="sort-todos-entidad">↕</span></button>
-              </th>
-              <th scope="col" class="col-w-object">Objeto</th>
-              <th scope="col" class="col-w-budget">
-                <button type="button" class="th-sort-btn" data-scope="todos" data-sort="precio_base">Cuantía <span class="sort-indicator" id="sort-todos-precio_base">↕</span></button>
-              </th>
-              <th scope="col" class="col-w-mod">Modalidad</th>
-              <th scope="col" class="col-w-code">Número</th>
-              <th scope="col" class="col-w-status">
-                <button type="button" class="th-sort-btn" data-scope="todos" data-sort="fase">Estado <span class="sort-indicator" id="sort-todos-fase">↕</span></button>
-              </th>
-              <th scope="col" class="col-w-date">
-                <button type="button" class="th-sort-btn" data-scope="todos" data-sort="fecha_de_publicacion_del">F. publicación <span class="sort-indicator" id="sort-todos-fecha_de_publicacion_del">↓</span></button>
-              </th>
-              <th scope="col" class="col-w-loc">Ubicación</th>
-              <th scope="col" class="col-w-contractor">Contratista(s)</th>
-              <th scope="col" class="col-w-unspsc">UNSPSC</th>
-            </tr>
-            <tr class="header-filters">
-              <th><button type="button" class="btn-clear-col" id="btnClearColTodos" title="Borrar filtros de columna" aria-label="Borrar filtros de columna">✕</button></th>
-              <th><span class="col-filter-badge" id="lblPortalColTodos">S1+S2</span></th>
-              <th><input type="text" id="colEntidad" class="col-filter" data-scope="todos" aria-label="Filtrar entidad" placeholder="Filtrar"></th>
-              <th><input type="text" id="colObjeto" class="col-filter" data-scope="todos" aria-label="Filtrar objeto" placeholder="Filtrar"></th>
-              <th><input type="text" id="colPresupuesto" class="col-filter" data-scope="todos" aria-label="Filtrar cuantía" placeholder="Filtrar"></th>
-              <th><input type="text" id="colModalidad" class="col-filter" data-scope="todos" aria-label="Filtrar modalidad" placeholder="Filtrar"></th>
-              <th><input type="text" id="colCodigo" class="col-filter" data-scope="todos" aria-label="Filtrar número" placeholder="Filtrar"></th>
-              <th><input type="text" id="colEstado" class="col-filter" data-scope="todos" aria-label="Filtrar estado" placeholder="Filtrar"></th>
-              <th><input type="text" id="colFecha" class="col-filter" data-scope="todos" aria-label="Filtrar fecha" placeholder="Filtrar"></th>
-              <th><input type="text" id="colUbicacion" class="col-filter" data-scope="todos" aria-label="Filtrar ubicación" placeholder="Filtrar"></th>
-              <th><input type="text" id="colContratista" class="col-filter" data-scope="todos" aria-label="Filtrar contratista" placeholder="Filtrar"></th>
-              <th><input type="text" id="colUnspsc" class="col-filter" data-scope="todos" aria-label="Filtrar UNSPSC" placeholder="Código"></th>
-            </tr>
-          </thead>
-          <tbody id="tableBody"></tbody>
-        </table>
-      </div>
-
-      <!-- TARJETAS (Automático en celular / opcional en escritorio) -->
-      <div class="cards-list" id="cardsContainer" hidden></div>
-
-      <!-- Paginación inferior para no regresar arriba tras leer 50 filas -->
-      <div class="pagination-footer" id="todosPaginationFooter">
-        <span class="page-meta" id="lblPaginaFooter">Mostrando hasta 50 contratos por página</span>
-        <div class="pagination" aria-label="Paginación inferior">
-          <button type="button" class="page-btn" id="btnPrevPageBottom" aria-label="Página anterior">‹ Anterior</button>
-          <span class="page-range" id="lblPaginaBottom">Pág. 1</span>
-          <button type="button" class="page-btn" id="btnNextPageBottom" aria-label="Página siguiente">Siguiente ›</button>
-        </div>
-      </div>
-    </section>
-
-    <!-- ================================================================ -->
-    <!-- VISTA 2: PERFILES (100% AUTÓNOMA: GESTIÓN + BÚSQUEDA + TABLA)     -->
-    <!-- ================================================================ -->
-    <section id="view-perfiles" class="view-section" aria-labelledby="heading-perfiles">
-      <div class="page-header">
-        <h2 id="heading-perfiles">Mis perfiles</h2>
-        <div class="btn-row">
-          <button type="button" class="btn" id="btnRestaurarPerfiles">Restaurar ejemplos</button>
-          <button type="button" class="btn btn-primary" id="btnNuevoPerfil">+ Nuevo perfil</button>
-        </div>
-      </div>
-
-      <!-- Wizard de 5 pasos para crear/editar perfiles -->
-      <div class="wizard-card" id="perfilWizardCard" hidden>
-        <h3 class="wizard-title" id="wizardTitle">Crear perfil</h3>
-
-        <div class="wizard-stepper" role="tablist" aria-label="Pasos del perfil">
-          <button type="button" class="step-node active" id="stepNode-1" data-step="1">
-            <span class="step-circle">1/5</span> <span>Actividad</span>
-          </button>
-          <span class="step-divider" aria-hidden="true"></span>
-          <button type="button" class="step-node" id="stepNode-2" data-step="2">
-            <span class="step-circle">2/5</span> <span>Modalidad</span>
-          </button>
-          <span class="step-divider" aria-hidden="true"></span>
-          <button type="button" class="step-node" id="stepNode-3" data-step="3">
-            <span class="step-circle">3/5</span> <span>Ubicación</span>
-          </button>
-          <span class="step-divider" aria-hidden="true"></span>
-          <button type="button" class="step-node" id="stepNode-4" data-step="4">
-            <span class="step-circle">4/5</span> <span>Cuantía</span>
-          </button>
-          <span class="step-divider" aria-hidden="true"></span>
-          <button type="button" class="step-node" id="stepNode-5" data-step="5">
-            <span class="step-circle">5/5</span> <span>Nombre</span>
-          </button>
-        </div>
-
-        <div class="wizard-step-pane active" id="wizardStep-1">
-          <div class="wizard-search-bar">
-            <div class="quick-search quick-search-full">
-              <input type="search" id="wizSearchAct" aria-label="Buscar actividad económica" placeholder="Buscar actividad económica o UNSPSC...">
-            </div>
-          </div>
-          <div class="activity-grid" id="wizardActivityGrid"></div>
-          <div class="grid-filters wizard-extra-row">
-            <div class="field">
-              <label for="cfgUnspsc">Códigos UNSPSC adicionales</label>
-              <input type="text" id="cfgUnspsc" placeholder="Ej: 8110, 7710, 7017">
-            </div>
-            <div class="field">
-              <label for="cfgQuery">Palabras clave</label>
-              <input type="text" id="cfgQuery" placeholder="Ej: consultoría, interventoría">
-            </div>
-          </div>
-        </div>
-
-        <div class="wizard-step-pane" id="wizardStep-2">
-          <div class="grid-filters wizard-narrow">
-            <div class="field">
-              <span class="field-group-label">Portales</span>
-              <div class="portal-toggle-group">
-                <label class="portal-check-pill">
-                  <input type="checkbox" id="cfgPortalS2" checked>
-                  <span class="portal-badge s2 badge-xs">S2</span> SECOP II
-                </label>
-                <label class="portal-check-pill">
-                  <input type="checkbox" id="cfgPortalS1" checked>
-                  <span class="portal-badge s1 badge-xs">S1</span> SECOP I
-                </label>
+          <div class="pricing-single-card">
+            <div class="pricing-card-top">
+              <span class="tag tag-green">Acceso total</span>
+              <h3>Suscripción Profesional</h3>
+              <div class="pricing-figure">
+                <strong id="pricingMainAmount">$ 9.900</strong>
+                <span id="pricingMainPeriod">COP / mes</span>
               </div>
+              <p class="pricing-sub-note" id="pricingSubNote">
+                O elige el plan anual por $ 99.000/año (solo 10 meses en un solo pago y ahorras $ 19.800).
+              </p>
             </div>
-            <div class="field">
-              <label for="cfgModalidad">Modalidad</label>
-              <select id="cfgModalidad">
-                <option value="SOLO_OFERTABLES">Solo Ofertables</option>
-                <option value="Mínima cuantía">Mínima Cuantía</option>
-                <option value="Licitación pública">Licitación Pública</option>
-                <option value="Selección abreviada menor cuantía">Selección Abreviada Menor Cuantía</option>
-                <option value="Selección abreviada subasta inversa">Selección Abreviada Subasta Inversa</option>
-                <option value="Concurso de méritos">Concurso de Méritos</option>
-                <option value="Regimen Especial">Régimen Especial</option>
-                <option value="TODAS">Todas</option>
+
+            <ul class="pricing-checklist">
+              <li>Consulta unificada de SECOP I y SECOP II con detalle técnico completo</li>
+              <li>Perfiles de búsqueda ilimitados por código UNSPSC, departamento y cuantía</li>
+              <li>Seguimiento privado por usuario con carpetas, notas, checklist y tablero Kanban</li>
+              <li>Exportación CSV segura para Excel y acceso adaptable en computador o celular</li>
+              <li>Actualización directa de estados y acompañamiento por correo electrónico</li>
+            </ul>
+
+            <div class="pricing-cta-stack">
+              <button type="button" class="btn btn-primary btn-lg btn-full" id="btnLandingPricingLogin">
+                Ingresar con Google
+              </button>
+              <a id="landingPricingContactLink" href="mailto:lakendew@gmail.com" class="btn btn-outline-green btn-full">
+                Solicitar suscripción o más información
+              </a>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- NOSOTROS Y CONTACTO -->
+      <section id="secNosotros" class="landing-section">
+        <div class="landing-container about-grid">
+          <div class="about-copy">
+            <span class="strip-label">Nosotros</span>
+            <h2 id="landingAboutTitle">Sobre nosotros</h2>
+            <p id="landingAboutText">
+              Somos una plataforma diseñada para empresas, consultores y contratistas en Colombia que buscan simplificar el monitoreo diario de contratación pública. Unificamos la información oficial de Datos Abiertos (SECOP I y SECOP II) en una interfaz clara, rápida y pensada para ayudarte a encontrar oportunidades reales y organizar tus propuestas.
+            </p>
+          </div>
+
+          <div class="contact-card">
+            <span class="strip-label">Contacto e información comercial</span>
+            <h3>¿Quieres adquirir tu suscripción o conocer más?</h3>
+            <p>Escríbenos directamente y te responderemos con toda la información para activar tu acceso mensual o anual.</p>
+            <div class="contact-email-box">
+              <a id="landingContactEmailLink" href="mailto:lakendew@gmail.com" class="contact-email-link">lakendew@gmail.com</a>
+              <button type="button" class="btn btn-sm" id="btnCopyContactEmail">Copiar correo</button>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- PIE DE PÁGINA LEGAL + PROTECCIÓN + ACCESO ADMIN DISCRETO -->
+    <footer class="landing-footer">
+      <div class="landing-container landing-footer-inner">
+        <div class="footer-brand-block">
+          <strong id="landingFooterBrand">SECOP Licitaciones</strong>
+          <p class="footer-rights">
+            © 2026 Todos los derechos reservados. Prohibida la reproducción total o parcial del diseño, estructura o contenido sin autorización previa.
+          </p>
+        </div>
+
+        <div class="footer-legal-links">
+          <button type="button" class="footer-link-btn" data-legal="privacy">Política de privacidad</button>
+          <button type="button" class="footer-link-btn" data-legal="terms">Términos y condiciones</button>
+          <button type="button" class="footer-link-btn" data-legal="cookies">Política de cookies</button>
+          <button type="button" class="footer-admin-trigger" id="btnDiscreetAdmin" title="Acceso administrativo">·</button>
+        </div>
+      </div>
+    </footer>
+  </div>
+
+  <!-- ==================================================================== -->
+  <!-- PLATAFORMA PRIVADA (SE DESPLIEGA SOLO AL INICIAR SESIÓN CON GOOGLE)  -->
+  <!-- ==================================================================== -->
+  <div id="appShell" class="app-shell" hidden>
+    <header class="topbar">
+      <div class="topbar-left">
+        <button type="button" class="brand-logo" id="btnBrandHome" aria-label="Ir a Contratos">
+          <span>SECOP</span>
+          <span class="brand-icon" aria-hidden="true">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="11" cy="11" r="7"></circle>
+              <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+            </svg>
+          </span>
+          <span class="brand-accent">Licitaciones</span>
+        </button>
+      </div>
+
+      <div class="topbar-right">
+        <a href="https://community.secop.gov.co/Public/Tendering/ContractNoticeManagement/Index" target="_blank" rel="noopener noreferrer" class="topbar-link hide-md">
+          SECOP II ↗
+        </a>
+        <a href="https://www.contratos.gov.co/consultas/inicioConsulta.do" target="_blank" rel="noopener noreferrer" class="topbar-link hide-md">
+          SECOP I ↗
+        </a>
+
+        <button type="button" class="notif-btn" id="btnNotificaciones" aria-label="Alertas y novedades" title="Alertas y novedades">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path>
+            <path d="M13.73 21a2 2 0 0 1-3.46 0"></path>
+          </svg>
+          <span class="notif-dot" id="badgeNotif">0</span>
+        </button>
+
+        <button type="button" class="user-pill" id="btnCuentaTopbar" title="Mi cuenta">
+          <span class="user-avatar" id="userAvatarInitials" aria-hidden="true">U</span>
+          <span class="user-name" id="lblUsuarioTopbar">Usuario</span>
+        </button>
+      </div>
+    </header>
+
+    <nav class="sidebar" aria-label="Principal">
+      <div class="side-group">
+        <button type="button" class="side-item active" id="nav-todos" data-view="todos" aria-current="page">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><line x1="7" y1="9" x2="17" y2="9"/><line x1="7" y1="13" x2="13" y2="13"/><line x1="7" y1="17" x2="11" y2="17"/></svg>
+          <span>Contratos</span>
+        </button>
+      </div>
+
+      <div class="side-group">
+        <button type="button" class="side-item" id="nav-perfiles" data-view="perfiles">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/></svg>
+          <span>Perfiles</span>
+        </button>
+      </div>
+
+      <div class="side-group">
+        <button type="button" class="side-item" id="nav-seguimientos" data-view="seguimientos">
+          <span class="side-badge" id="badgeSeguimientos">0</span>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.9 19.1C1 15.2 1 8.8 4.9 4.9"/><path d="M7.8 16.2c-2.3-2.3-2.3-6.1 0-8.5"/><circle cx="12" cy="12" r="2"/><path d="M16.2 7.8c2.3 2.3 2.3 6.1 0 8.5"/><path d="M19.1 4.9C23 8.8 23 15.1 19.1 19"/></svg>
+          <span>Seguimientos</span>
+        </button>
+      </div>
+
+      <div class="side-group">
+        <button type="button" class="side-item" id="nav-carpetas" data-view="carpetas">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
+          <span>Carpetas</span>
+        </button>
+        <button type="button" class="side-expand-btn" id="btnFlyoutCarpetas" title="Ver carpetas" aria-label="Desplegar carpetas">»</button>
+      </div>
+
+      <div class="side-group">
+        <button type="button" class="side-item" id="nav-papelera" data-view="papelera">
+          <span class="side-badge muted" id="badgePapelera">0</span>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>
+          <span>Papelera</span>
+        </button>
+      </div>
+
+      <div class="side-group">
+        <button type="button" class="side-item" id="nav-ajustes" data-view="ajustes">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l-.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+          <span>Cuenta</span>
+        </button>
+      </div>
+    </nav>
+
+    <aside class="flyout-drawer" id="flyoutCarpetas" aria-label="Carpetas">
+      <div class="flyout-header">
+        <h2>Carpetas</h2>
+        <button type="button" class="btn-clear-col" id="btnCloseFlyoutCarpetas" aria-label="Cerrar carpetas">✕</button>
+      </div>
+      <div class="flyout-body" id="flyoutCarpetasBody"></div>
+      <div class="flyout-footer">
+        <button type="button" class="btn btn-primary btn-full" id="btnFlyoutNewCarpeta">+ Nueva carpeta</button>
+      </div>
+    </aside>
+
+    <main class="main" id="mainContent" tabindex="-1">
+      <!-- VISTA 1: CONTRATOS (Sin KPIs superiores, sin barra perfiles, sin filtro plataforma, sin carga forzada por defecto) -->
+      <section id="view-todos" class="view-section active" aria-labelledby="heading-todos">
+        <h1 id="heading-todos" class="sr-only">Monitor de licitaciones SECOP I y SECOP II</h1>
+
+        <div class="toolbar">
+          <div class="toolbar-left">
+            <div class="quick-search">
+              <input type="search" id="filtroUniversal" aria-label="Buscar por objeto, entidad o código" placeholder="Buscar por objeto, entidad o código...">
+              <button type="button" class="quick-search-btn" id="btnQuickSearch" aria-label="Ejecutar búsqueda">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+              </button>
+            </div>
+
+            <div class="ctrl-group">
+              <label for="viewFilterMode">Ver:</label>
+              <select id="viewFilterMode" class="ctrl-select">
+                <option value="all">Todos</option>
+                <option value="tracked">En seguimiento</option>
+                <option value="starred">Favoritos</option>
+                <option value="open">Abiertos</option>
+                <option value="with_notes">Con notas</option>
               </select>
             </div>
-            <div class="field">
-              <label for="cfgTipo">Tipo de contrato</label>
-              <select id="cfgTipo">
-                <option value="">Todos</option>
-                <option value="Obra">Obra</option>
-                <option value="Consultoría">Consultoría</option>
-                <option value="Suministro">Suministro</option>
-                <option value="Prestación de servicios">Prestación de Servicios</option>
-                <option value="Compraventa">Compraventa</option>
-                <option value="Interventoría">Interventoría</option>
+
+            <button type="button" class="btn btn-primary" id="btnBuscar">
+              <span id="btnText">Buscar</span>
+            </button>
+
+            <button type="button" class="btn" id="btnToggleDrawer" aria-expanded="false" aria-controls="apiDrawer">
+              ⚙ Filtros
+            </button>
+          </div>
+
+          <div class="toolbar-right">
+            <div class="ctrl-group">
+              <label for="layoutMode">Vista:</label>
+              <select id="layoutMode" class="ctrl-select">
+                <option value="auto" selected>Automática</option>
+                <option value="table">Tabla</option>
+                <option value="cards">Tarjetas</option>
               </select>
+            </div>
+
+            <button type="button" class="btn" id="btnRefreshTodos" title="Actualizar datos desde Datos Abiertos">↻ Actualizar</button>
+            <button type="button" class="btn" id="btnExportTodos" title="Exportar CSV seguro">⬇ CSV</button>
+
+            <div class="pagination" aria-label="Paginación de contratos">
+              <button type="button" class="page-btn" id="btnPrevPage" aria-label="Página anterior" disabled>‹ Anterior</button>
+              <span class="page-range" id="lblPagina">Pág. 1</span>
+              <button type="button" class="page-btn" id="btnNextPage" aria-label="Página siguiente" disabled>Siguiente ›</button>
             </div>
           </div>
         </div>
 
-        <div class="wizard-step-pane" id="wizardStep-3">
-          <div class="grid-filters wizard-narrow-sm">
+        <div class="active-filters-bar" id="activeFiltersBar" hidden aria-label="Filtros activos"></div>
+
+        <div class="bulk-bar" id="bulkActionBar" role="region" aria-label="Acciones masivas">
+          <span><strong id="bulkCount">0</strong> seleccionado(s)</span>
+          <div class="btn-row">
+            <button type="button" class="btn btn-sm btn-primary" id="btnBulkSeguir">Seguir</button>
+            <button type="button" class="btn btn-sm" id="btnBulkCarpeta">Carpeta</button>
+            <button type="button" class="btn btn-sm btn-danger" id="btnBulkPapelera">Papelera</button>
+            <button type="button" class="btn btn-sm" id="btnBulkCancelar">Cancelar</button>
+          </div>
+        </div>
+
+        <!-- Filtros avanzados -->
+        <div class="api-drawer" id="apiDrawer">
+          <div class="drawer-title-row">
+            <h2>Filtros avanzados</h2>
+            <span class="drawer-hint">Límite fijo: 50 contratos por página</span>
+          </div>
+
+          <div class="grid-filters">
             <div class="field">
-              <label for="cfgDepto">Departamento</label>
-              <select id="cfgDepto">
-                <option value="">Toda Colombia</option>
+              <label for="selDepto">Departamento</label>
+              <select id="selDepto">
+                <option value="" selected>Todos</option>
                 <option value="Amazonas">Amazonas</option>
                 <option value="Antioquia">Antioquia</option>
                 <option value="Arauca">Arauca</option>
@@ -556,41 +487,96 @@
                 <option value="Vichada">Vichada</option>
               </select>
             </div>
-            <div class="field">
-              <label for="cfgCiudad">Municipio (opcional)</label>
-              <input type="text" id="cfgCiudad" list="dlCiudadesPrincipales" placeholder="Ej: Neiva, Bogotá...">
-            </div>
-          </div>
-        </div>
 
-        <div class="wizard-step-pane" id="wizardStep-4">
-          <div class="grid-filters wizard-narrow-sm">
             <div class="field">
-              <label for="cfgMinPrice">Cuantía desde (COP)</label>
-              <input type="number" id="cfgMinPrice" min="0" step="1000000" placeholder="0">
+              <label for="txtCiudadLibre">Municipio</label>
+              <div id="contenedorCiudad">
+                <input type="text" id="txtCiudadLibre" list="dlCiudadesPrincipales" placeholder="Cualquier municipio">
+              </div>
             </div>
-            <div class="field">
-              <label for="cfgMaxPrice">Cuantía hasta (COP)</label>
-              <input type="number" id="cfgMaxPrice" min="0" step="1000000" placeholder="Sin límite">
-            </div>
-          </div>
-          <div class="wizard-quick-ranges" id="wizardQuickRanges">
-            <button type="button" class="preset-chip" data-min="" data-max="">Cualquier cuantía</button>
-            <button type="button" class="preset-chip" data-min="10000000" data-max="100000000">$10M – $100M</button>
-            <button type="button" class="preset-chip" data-min="50000000" data-max="500000000">$50M – $500M</button>
-            <button type="button" class="preset-chip" data-min="500000000" data-max="">Más de $500M</button>
-          </div>
-        </div>
 
-        <div class="wizard-step-pane" id="wizardStep-5">
-          <div class="grid-filters wizard-narrow">
+            <datalist id="dlCiudadesPrincipales">
+              <option value="Neiva"></option>
+              <option value="Pitalito"></option>
+              <option value="Garzón"></option>
+              <option value="La Plata"></option>
+              <option value="Campoalegre"></option>
+              <option value="Rivera"></option>
+              <option value="Palermo"></option>
+              <option value="Bogotá"></option>
+              <option value="Medellín"></option>
+              <option value="Cali"></option>
+              <option value="Barranquilla"></option>
+              <option value="Bucaramanga"></option>
+              <option value="Ibagué"></option>
+              <option value="Manizales"></option>
+              <option value="Pereira"></option>
+              <option value="Villavicencio"></option>
+            </datalist>
+
             <div class="field">
-              <label for="cfgNombre">Nombre del perfil *</label>
-              <input type="text" id="cfgNombre" placeholder="Ej: Huila Ambiental e Ingeniería">
+              <label for="filtroEntidad">Entidad</label>
+              <input type="text" id="filtroEntidad" placeholder="Nombre de entidad...">
             </div>
+
             <div class="field">
-              <label for="cfgFecha">Histórico</label>
-              <select id="cfgFecha">
+              <label for="filtroModalidad">Modalidad</label>
+              <select id="filtroModalidad">
+                <option value="TODAS" selected>Todas</option>
+                <option value="SOLO_OFERTABLES">Solo Ofertables</option>
+                <option value="Mínima cuantía">Mínima Cuantía</option>
+                <option value="Licitación pública">Licitación Pública</option>
+                <option value="Selección abreviada menor cuantía">Selección Abreviada Menor Cuantía</option>
+                <option value="Selección abreviada subasta inversa">Selección Abreviada Subasta Inversa</option>
+                <option value="Concurso de méritos">Concurso de Méritos</option>
+                <option value="Regimen Especial">Régimen Especial</option>
+                <option value="Contratacion Directa">Contratación Directa</option>
+              </select>
+            </div>
+
+            <div class="field">
+              <label for="filtroTipo">Tipo de contrato</label>
+              <select id="filtroTipo">
+                <option value="" selected>Todos</option>
+                <option value="Obra">Obra</option>
+                <option value="Consultoría">Consultoría</option>
+                <option value="Suministro">Suministro</option>
+                <option value="Prestación de servicios">Prestación de Servicios</option>
+                <option value="Compraventa">Compraventa</option>
+                <option value="Interventoría">Interventoría</option>
+              </select>
+            </div>
+
+            <div class="field">
+              <label for="filtroUnspsc">Código UNSPSC</label>
+              <input type="text" id="filtroUnspsc" list="dlUnspsc" placeholder="Ej: 8110, 7710">
+            </div>
+
+            <datalist id="dlUnspsc">
+              <option value="8110">8110 - Ingeniería profesional</option>
+              <option value="7710">7710 - Gestión ambiental</option>
+              <option value="7711">7711 - Protección ambiental</option>
+              <option value="7210">7210 - Construcción y mantenimiento</option>
+              <option value="7214">7214 - Construcción pesada</option>
+              <option value="8010">8010 - Asesoría de proyectos</option>
+              <option value="7017">7017 - Recursos hídricos</option>
+              <option value="4321">4321 - Equipos informáticos</option>
+              <option value="8111">8111 - Servicios TI y software</option>
+            </datalist>
+
+            <div class="field">
+              <label for="filtroMinPrice">Cuantía desde (COP)</label>
+              <input type="number" id="filtroMinPrice" min="0" step="1000000" placeholder="0">
+            </div>
+
+            <div class="field">
+              <label for="filtroMaxPrice">Cuantía hasta (COP)</label>
+              <input type="number" id="filtroMaxPrice" min="0" step="1000000" placeholder="Sin límite">
+            </div>
+
+            <div class="field">
+              <label for="filtroFecha">Publicación</label>
+              <select id="filtroFecha">
                 <option value="7">Últimos 7 días</option>
                 <option value="15">Últimos 15 días</option>
                 <option value="30" selected>Últimos 30 días</option>
@@ -598,351 +584,581 @@
                 <option value="365">Último año</option>
               </select>
             </div>
-            <div class="field field-span-all">
-              <label for="cfgDescripcion">Descripción (opcional)</label>
-              <textarea id="cfgDescripcion" rows="2" placeholder="Resumen breve..."></textarea>
-            </div>
           </div>
 
-          <div class="wizard-narrow wizard-summary-wrap">
-            <label class="wizard-pin-check">
-              <input type="checkbox" id="cfgFija">
-              Fijar como perfil predeterminado al abrir Perfiles
-            </label>
-            <div id="wizardSummaryPreview" class="wizard-summary-box"></div>
-          </div>
-        </div>
-
-        <div class="wizard-nav">
-          <button type="button" class="btn" id="btnWizCancel">Cancelar</button>
-          <button type="button" class="btn" id="btnWizPrev">Atrás</button>
-          <button type="button" class="btn btn-primary" id="btnWizNext">Siguiente</button>
-          <button type="button" class="btn btn-primary" id="btnWizSave" hidden>Guardar perfil</button>
-        </div>
-      </div>
-
-      <!-- Tarjetas de perfiles disponibles -->
-      <div class="cards-grid" id="gridPerfiles"></div>
-
-      <!-- ESPACIO DE RESULTADOS INTEGRADO DENTRO DE PERFILES (sin redirigir) -->
-      <div class="perfil-workspace" id="perfilWorkspace" hidden>
-        <div class="perfil-active-banner">
-          <div class="perfil-active-info">
-            <span class="strip-label">Perfil activo</span>
-            <h3 id="perfilActivoTitulo">Selecciona un perfil</h3>
-            <div class="tag-list" id="perfilActivoTags"></div>
-          </div>
-          <div class="btn-row">
-            <button type="button" class="btn btn-sm" id="btnEditarPerfilActivo">✎ Editar perfil</button>
-            <button type="button" class="btn btn-sm" id="btnRefreshPerfil" title="Actualizar resultados del perfil">↻ Actualizar</button>
-          </div>
-        </div>
-
-        <div class="toolbar">
-          <div class="toolbar-left">
-            <div class="quick-search">
-              <input type="search" id="perfilSearchInput" aria-label="Buscar dentro del perfil activo" placeholder="Buscar dentro de este perfil...">
-              <button type="button" class="quick-search-btn" id="btnPerfilQuickSearch" aria-label="Buscar en perfil">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-              </button>
-            </div>
-
-            <div class="source-segmented" role="group" aria-label="Fuente del perfil" id="perfilPortalGroup">
-              <button type="button" class="seg-btn is-active" data-portal="ALL" aria-pressed="true">Todos</button>
-              <button type="button" class="seg-btn" data-portal="S2" aria-pressed="false">SECOP II</button>
-              <button type="button" class="seg-btn" data-portal="S1" aria-pressed="false">SECOP I</button>
-            </div>
-
-            <div class="ctrl-group">
-              <label for="perfilViewFilterMode">Ver:</label>
-              <select id="perfilViewFilterMode" class="ctrl-select">
-                <option value="all">Todos</option>
-                <option value="tracked">En seguimiento</option>
-                <option value="starred">Favoritos</option>
-                <option value="open">Abiertos</option>
-                <option value="with_notes">Con notas</option>
-              </select>
-            </div>
-
-            <button type="button" class="btn" id="btnPerfilToggleDrawer" aria-expanded="false" aria-controls="perfilRefineDrawer">
-              ⚙ Refinar
-            </button>
-          </div>
-
-          <div class="toolbar-right">
-            <div class="ctrl-group">
-              <label for="perfilLayoutMode">Vista:</label>
-              <select id="perfilLayoutMode" class="ctrl-select">
-                <option value="auto" selected>Automática</option>
-                <option value="table">Tabla</option>
-                <option value="cards">Tarjetas</option>
-              </select>
-            </div>
-
-            <button type="button" class="btn" id="btnExportPerfil" title="Exportar CSV de este perfil">⬇ CSV</button>
-
-            <div class="pagination" aria-label="Paginación de perfil">
-              <button type="button" class="page-btn" id="btnPerfilPrevPage" aria-label="Página anterior del perfil">‹ Anterior</button>
-              <span class="page-range" id="lblPerfilPagina">Pág. 1</span>
-              <button type="button" class="page-btn" id="btnPerfilNextPage" aria-label="Página siguiente del perfil">Siguiente ›</button>
-            </div>
-          </div>
-        </div>
-
-        <!-- Refinamientos adicionales sin salir del perfil -->
-        <div class="api-drawer" id="perfilRefineDrawer">
-          <div class="drawer-title-row">
-            <h2>Refinar búsqueda sobre este perfil</h2>
-            <span class="drawer-hint">No modifica la configuración guardada del perfil</span>
-          </div>
-          <div class="grid-filters">
-            <div class="field">
-              <label for="perfilRefEntidad">Entidad</label>
-              <input type="text" id="perfilRefEntidad" placeholder="Filtrar por entidad...">
-            </div>
-            <div class="field">
-              <label for="perfilRefCiudad">Municipio</label>
-              <input type="text" id="perfilRefCiudad" list="dlCiudadesPrincipales" placeholder="Sobrescribir municipio...">
-            </div>
-            <div class="field">
-              <label for="perfilRefModalidad">Modalidad</label>
-              <select id="perfilRefModalidad">
-                <option value="">Según el perfil</option>
-                <option value="SOLO_OFERTABLES">Solo Ofertables</option>
-                <option value="Mínima cuantía">Mínima Cuantía</option>
-                <option value="Licitación pública">Licitación Pública</option>
-                <option value="Selección abreviada menor cuantía">Selección Abreviada Menor Cuantía</option>
-                <option value="Concurso de méritos">Concurso de Méritos</option>
-                <option value="Regimen Especial">Régimen Especial</option>
-                <option value="TODAS">Todas</option>
-              </select>
-            </div>
-            <div class="field">
-              <label for="perfilRefFecha">Publicación</label>
-              <select id="perfilRefFecha">
-                <option value="">Según el perfil</option>
-                <option value="7">Últimos 7 días</option>
-                <option value="15">Últimos 15 días</option>
-                <option value="30">Últimos 30 días</option>
-                <option value="90">Últimos 3 meses</option>
-                <option value="365">Último año</option>
-              </select>
-            </div>
-            <div class="field">
-              <label for="perfilRefMinPrice">Cuantía desde (COP)</label>
-              <input type="number" id="perfilRefMinPrice" min="0" step="1000000" placeholder="Según el perfil">
-            </div>
-            <div class="field">
-              <label for="perfilRefMaxPrice">Cuantía hasta (COP)</label>
-              <input type="number" id="perfilRefMaxPrice" min="0" step="1000000" placeholder="Según el perfil">
-            </div>
-          </div>
           <div class="drawer-actions">
-            <button type="button" class="btn" id="btnPerfilLimpiarRef">Limpiar refinamientos</button>
-            <button type="button" class="btn btn-primary" id="btnPerfilAplicarRef">Aplicar</button>
+            <button type="button" class="btn" id="btnLimpiarFiltros">Limpiar filtros</button>
+            <button type="button" class="btn btn-primary" id="btnAplicarFiltros">Aplicar filtros</button>
           </div>
         </div>
 
-        <div class="active-filters-bar" id="perfilActiveFiltersBar" hidden aria-label="Refinamientos activos del perfil"></div>
+        <!-- Estado inicial limpio antes de buscar -->
+        <div id="todosInitialState" class="empty-state">
+          <h3>Busca <span>licitaciones</span> en SECOP I y SECOP II</h3>
+          <p>Escribe una palabra clave, entidad o código arriba, aplica filtros avanzados o consulta los 50 procesos más recientes.</p>
+          <div class="btn-row">
+            <button type="button" class="btn btn-primary" id="btnExplorarRecientes">Consultar últimos 50 procesos</button>
+            <button type="button" class="btn btn-outline-green" id="btnIrAPerfilesDesdeInicio">Ir a mis perfiles</button>
+          </div>
+        </div>
 
-        <!-- Tabla de resultados dentro de Perfiles -->
-        <div class="table-wrapper" id="perfilTableContainer" tabindex="0" role="region" aria-label="Tabla de contratos del perfil">
+        <!-- TABLA (Escritorio) -->
+        <div class="table-wrapper" id="tableContainer" tabindex="0" role="region" aria-label="Tabla de procesos" hidden>
           <table class="data-table">
-            <caption class="sr-only">Contratos encontrados para el perfil activo (50 por página)</caption>
+            <caption class="sr-only">Listado de 50 procesos SECOP I y SECOP II por página</caption>
             <thead>
               <tr class="header-titles">
-                <th scope="col" class="col-w-portal">Portal</th>
+                <th scope="col" class="col-w-chk">
+                  <input type="checkbox" id="chkSelectAll" aria-label="Seleccionar todos los procesos visibles">
+                </th>
+                <th scope="col" class="col-w-portal">Fuente</th>
                 <th scope="col" class="col-w-entity">
-                  <button type="button" class="th-sort-btn" data-scope="perfiles" data-sort="entidad">Entidad <span class="sort-indicator" id="sort-perfiles-entidad">↕</span></button>
+                  <button type="button" class="th-sort-btn" data-scope="todos" data-sort="entidad">Entidad <span class="sort-indicator" id="sort-todos-entidad">↕</span></button>
                 </th>
                 <th scope="col" class="col-w-object">Objeto</th>
                 <th scope="col" class="col-w-budget">
-                  <button type="button" class="th-sort-btn" data-scope="perfiles" data-sort="precio_base">Cuantía <span class="sort-indicator" id="sort-perfiles-precio_base">↕</span></button>
+                  <button type="button" class="th-sort-btn" data-scope="todos" data-sort="precio_base">Cuantía <span class="sort-indicator" id="sort-todos-precio_base">↕</span></button>
                 </th>
                 <th scope="col" class="col-w-mod">Modalidad</th>
                 <th scope="col" class="col-w-code">Número</th>
                 <th scope="col" class="col-w-status">
-                  <button type="button" class="th-sort-btn" data-scope="perfiles" data-sort="fase">Estado <span class="sort-indicator" id="sort-perfiles-fase">↕</span></button>
+                  <button type="button" class="th-sort-btn" data-scope="todos" data-sort="fase">Estado <span class="sort-indicator" id="sort-todos-fase">↕</span></button>
                 </th>
                 <th scope="col" class="col-w-date">
-                  <button type="button" class="th-sort-btn" data-scope="perfiles" data-sort="fecha_de_publicacion_del">F. publicación <span class="sort-indicator" id="sort-perfiles-fecha_de_publicacion_del">↓</span></button>
+                  <button type="button" class="th-sort-btn" data-scope="todos" data-sort="fecha_de_publicacion_del">F. publicación <span class="sort-indicator" id="sort-todos-fecha_de_publicacion_del">↓</span></button>
                 </th>
                 <th scope="col" class="col-w-loc">Ubicación</th>
                 <th scope="col" class="col-w-contractor">Contratista(s)</th>
                 <th scope="col" class="col-w-unspsc">UNSPSC</th>
               </tr>
               <tr class="header-filters">
-                <th><button type="button" class="btn-clear-col" id="btnClearColPerfil" title="Borrar filtros de columna" aria-label="Borrar filtros de columna del perfil">✕</button></th>
-                <th><input type="text" id="pColEntidad" class="col-filter" data-scope="perfiles" aria-label="Filtrar entidad en perfil" placeholder="Filtrar"></th>
-                <th><input type="text" id="pColObjeto" class="col-filter" data-scope="perfiles" aria-label="Filtrar objeto en perfil" placeholder="Filtrar"></th>
-                <th><input type="text" id="pColPresupuesto" class="col-filter" data-scope="perfiles" aria-label="Filtrar cuantía en perfil" placeholder="Filtrar"></th>
-                <th><input type="text" id="pColModalidad" class="col-filter" data-scope="perfiles" aria-label="Filtrar modalidad en perfil" placeholder="Filtrar"></th>
-                <th><input type="text" id="pColCodigo" class="col-filter" data-scope="perfiles" aria-label="Filtrar número en perfil" placeholder="Filtrar"></th>
-                <th><input type="text" id="pColEstado" class="col-filter" data-scope="perfiles" aria-label="Filtrar estado en perfil" placeholder="Filtrar"></th>
-                <th><input type="text" id="pColFecha" class="col-filter" data-scope="perfiles" aria-label="Filtrar fecha en perfil" placeholder="Filtrar"></th>
-                <th><input type="text" id="pColUbicacion" class="col-filter" data-scope="perfiles" aria-label="Filtrar ubicación en perfil" placeholder="Filtrar"></th>
-                <th><input type="text" id="pColContratista" class="col-filter" data-scope="perfiles" aria-label="Filtrar contratista en perfil" placeholder="Filtrar"></th>
-                <th><input type="text" id="pColUnspsc" class="col-filter" data-scope="perfiles" aria-label="Filtrar UNSPSC en perfil" placeholder="Código"></th>
+                <th><button type="button" class="btn-clear-col" id="btnClearColTodos" title="Borrar filtros de columna" aria-label="Borrar filtros de columna">✕</button></th>
+                <th><span class="col-filter-badge">S1+S2</span></th>
+                <th><input type="text" id="colEntidad" class="col-filter" data-scope="todos" aria-label="Filtrar entidad" placeholder="Filtrar"></th>
+                <th><input type="text" id="colObjeto" class="col-filter" data-scope="todos" aria-label="Filtrar objeto" placeholder="Filtrar"></th>
+                <th><input type="text" id="colPresupuesto" class="col-filter" data-scope="todos" aria-label="Filtrar cuantía" placeholder="Filtrar"></th>
+                <th><input type="text" id="colModalidad" class="col-filter" data-scope="todos" aria-label="Filtrar modalidad" placeholder="Filtrar"></th>
+                <th><input type="text" id="colCodigo" class="col-filter" data-scope="todos" aria-label="Filtrar número" placeholder="Filtrar"></th>
+                <th><input type="text" id="colEstado" class="col-filter" data-scope="todos" aria-label="Filtrar estado" placeholder="Filtrar"></th>
+                <th><input type="text" id="colFecha" class="col-filter" data-scope="todos" aria-label="Filtrar fecha" placeholder="Filtrar"></th>
+                <th><input type="text" id="colUbicacion" class="col-filter" data-scope="todos" aria-label="Filtrar ubicación" placeholder="Filtrar"></th>
+                <th><input type="text" id="colContratista" class="col-filter" data-scope="todos" aria-label="Filtrar contratista" placeholder="Filtrar"></th>
+                <th><input type="text" id="colUnspsc" class="col-filter" data-scope="todos" aria-label="Filtrar UNSPSC" placeholder="Código"></th>
               </tr>
             </thead>
-            <tbody id="perfilTableBody"></tbody>
+            <tbody id="tableBody"></tbody>
           </table>
         </div>
 
-        <div class="cards-list" id="perfilCardsContainer" hidden></div>
+        <div class="cards-list" id="cardsContainer" hidden></div>
 
-        <div class="pagination-footer" id="perfilPaginationFooter">
-          <span class="page-meta" id="lblPerfilPaginaFooter">Mostrando hasta 50 contratos por página</span>
-          <div class="pagination" aria-label="Paginación inferior de perfil">
-            <button type="button" class="page-btn" id="btnPerfilPrevPageBottom" aria-label="Página anterior del perfil">‹ Anterior</button>
-            <span class="page-range" id="lblPerfilPaginaBottom">Pág. 1</span>
-            <button type="button" class="page-btn" id="btnPerfilNextPageBottom" aria-label="Página siguiente del perfil">Siguiente ›</button>
+        <div class="pagination-footer" id="todosPaginationFooter" hidden>
+          <span class="page-meta" id="lblPaginaFooter">Mostrando hasta 50 contratos por página</span>
+          <div class="pagination" aria-label="Paginación inferior">
+            <button type="button" class="page-btn" id="btnPrevPageBottom" aria-label="Página anterior" disabled>‹ Anterior</button>
+            <span class="page-range" id="lblPaginaBottom">Pág. 1</span>
+            <button type="button" class="page-btn" id="btnNextPageBottom" aria-label="Página siguiente" disabled>Siguiente ›</button>
           </div>
         </div>
-      </div>
-    </section>
+      </section>
 
-    <!-- ================================================================ -->
-    <!-- VISTA 3: MIS SEGUIMIENTOS                                         -->
-    <!-- ================================================================ -->
-    <section id="view-seguimientos" class="view-section" aria-labelledby="heading-seguimientos">
-      <div class="page-header">
-        <h2 id="heading-seguimientos">Mis seguimientos</h2>
-        <div class="btn-row">
-          <button type="button" class="btn btn-primary" id="btnVerificarCambios">
-            <span id="txtVerificarCambios">↻ Actualizar estados</span>
-          </button>
-          <button type="button" class="btn" id="btnExportSeguimientos">⬇ CSV</button>
-        </div>
-      </div>
-
-      <div class="toolbar">
-        <div class="toolbar-left">
-          <div class="ctrl-group">
-            <label for="filtroSegCarpeta">Carpeta:</label>
-            <select id="filtroSegCarpeta" class="ctrl-select"></select>
-          </div>
-          <div class="ctrl-group">
-            <label for="filtroSegEstado">Etapa:</label>
-            <select id="filtroSegEstado" class="ctrl-select">
-              <option value="">Todas</option>
-              <option value="Por revisar">Por revisar</option>
-              <option value="Estudiando pliegos">Estudiando pliegos</option>
-              <option value="Preparando oferta">Preparando oferta</option>
-              <option value="Presentada">Oferta presentada</option>
-              <option value="Adjudicada">Adjudicada</option>
-              <option value="Descartada">Descartada</option>
-            </select>
-          </div>
-          <div class="ctrl-group">
-            <label for="filtroSegPortal">Portal:</label>
-            <select id="filtroSegPortal" class="ctrl-select">
-              <option value="">Todos</option>
-              <option value="S2">SECOP II</option>
-              <option value="S1">SECOP I</option>
-            </select>
-          </div>
-          <div class="ctrl-group">
-            <label for="segLayoutMode">Vista:</label>
-            <select id="segLayoutMode" class="ctrl-select">
-              <option value="cards" selected>Tarjetas</option>
-              <option value="kanban">Kanban</option>
-            </select>
+      <!-- VISTA 2: PERFILES (100% AUTÓNOMA) -->
+      <section id="view-perfiles" class="view-section" aria-labelledby="heading-perfiles">
+        <div class="page-header">
+          <h2 id="heading-perfiles">Mis perfiles</h2>
+          <div class="btn-row">
+            <button type="button" class="btn" id="btnRestaurarPerfiles">Restaurar ejemplos</button>
+            <button type="button" class="btn btn-primary" id="btnNuevoPerfil">+ Nuevo perfil</button>
           </div>
         </div>
-        <div class="kpi-strip">
-          <span class="kpi-pill">Procesos: <strong id="segCount">0</strong></span>
-          <span class="kpi-pill">Total: <strong id="segTotal">$ 0</strong></span>
-        </div>
-      </div>
 
-      <div id="contenedorSeguimientos"></div>
-    </section>
+        <div class="wizard-card" id="perfilWizardCard" hidden>
+          <h3 class="wizard-title" id="wizardTitle">Crear perfil</h3>
 
-    <!-- ================================================================ -->
-    <!-- VISTA 4: CARPETAS                                                 -->
-    <!-- ================================================================ -->
-    <section id="view-carpetas" class="view-section" aria-labelledby="heading-carpetas">
-      <div class="page-header">
-        <h2 id="heading-carpetas">Carpetas</h2>
-        <button type="button" class="btn btn-primary" id="btnNuevaCarpeta">+ Nueva carpeta</button>
-      </div>
-      <div id="gridCarpetas"></div>
-    </section>
-
-    <!-- ================================================================ -->
-    <!-- VISTA 5: PAPELERA                                                 -->
-    <!-- ================================================================ -->
-    <section id="view-papelera" class="view-section" aria-labelledby="heading-papelera">
-      <div class="page-header">
-        <h2 id="heading-papelera">Papelera</h2>
-        <button type="button" class="btn btn-danger" id="btnVaciarPapelera">Vaciar papelera</button>
-      </div>
-      <div id="contenedorPapelera"></div>
-    </section>
-
-    <!-- ================================================================ -->
-    <!-- VISTA 6: CUENTA Y RESPALDO                                        -->
-    <!-- ================================================================ -->
-    <section id="view-ajustes" class="view-section" aria-labelledby="heading-ajustes">
-      <div class="page-header">
-        <h2 id="heading-ajustes">Mi cuenta</h2>
-      </div>
-
-      <div class="cards-grid">
-        <div class="box-card" id="accountCardSignedOut">
-          <div>
-            <h3 class="box-card-title">Iniciar sesión</h3>
-            <p class="box-card-desc">
-              Ingresa con tu cuenta de Google para guardar tus seguimientos, carpetas y perfiles de forma privada.
-            </p>
-          </div>
-          <div>
-            <button type="button" class="btn btn-primary" id="btnGoogleSignIn">
-              <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M21.35 11.1h-9.18v2.92h5.27c-.23 1.38-1.45 4.05-5.27 4.05-3.17 0-5.76-2.63-5.76-5.87s2.59-5.87 5.76-5.87c1.81 0 3.02.77 3.71 1.43l2.53-2.44C16.79 3.81 14.7 2.9 12.17 2.9 7.12 2.9 3.03 7 3.03 12.2s4.09 9.3 9.14 9.3c5.28 0 8.78-3.71 8.78-8.94 0-.6-.07-1.06-.15-1.46z"/></svg>
-              <span>Continuar con Google</span>
+          <div class="wizard-stepper" role="tablist" aria-label="Pasos del perfil">
+            <button type="button" class="step-node active" id="stepNode-1" data-step="1">
+              <span class="step-circle">1/5</span> <span>Actividad</span>
+            </button>
+            <span class="step-divider" aria-hidden="true"></span>
+            <button type="button" class="step-node" id="stepNode-2" data-step="2">
+              <span class="step-circle">2/5</span> <span>Modalidad</span>
+            </button>
+            <span class="step-divider" aria-hidden="true"></span>
+            <button type="button" class="step-node" id="stepNode-3" data-step="3">
+              <span class="step-circle">3/5</span> <span>Ubicación</span>
+            </button>
+            <span class="step-divider" aria-hidden="true"></span>
+            <button type="button" class="step-node" id="stepNode-4" data-step="4">
+              <span class="step-circle">4/5</span> <span>Cuantía</span>
+            </button>
+            <span class="step-divider" aria-hidden="true"></span>
+            <button type="button" class="step-node" id="stepNode-5" data-step="5">
+              <span class="step-circle">5/5</span> <span>Nombre</span>
             </button>
           </div>
-        </div>
 
-        <div class="box-card" id="accountCardSignedIn" hidden>
-          <div>
-            <h3 class="box-card-title">Sesión activa</h3>
-            <div class="account-profile-row">
-              <span class="user-avatar user-avatar-lg" id="accountAvatarInitials" aria-hidden="true">U</span>
-              <div>
-                <div class="account-display-name" id="accountDisplayName">Usuario</div>
-                <div class="account-provider-label">Cuenta de Google</div>
+          <div class="wizard-step-pane active" id="wizardStep-1">
+            <div class="wizard-search-bar">
+              <div class="quick-search quick-search-full">
+                <input type="search" id="wizSearchAct" aria-label="Buscar actividad económica" placeholder="Buscar actividad económica o UNSPSC...">
+              </div>
+            </div>
+            <div class="activity-grid" id="wizardActivityGrid"></div>
+            <div class="grid-filters wizard-extra-row">
+              <div class="field">
+                <label for="cfgUnspsc">Códigos UNSPSC adicionales</label>
+                <input type="text" id="cfgUnspsc" placeholder="Ej: 8110, 7710, 7017">
+              </div>
+              <div class="field">
+                <label for="cfgQuery">Palabras clave</label>
+                <input type="text" id="cfgQuery" placeholder="Ej: consultoría, interventoría">
               </div>
             </div>
           </div>
-          <div>
-            <button type="button" class="btn btn-danger" id="btnGoogleSignOut">Cerrar sesión</button>
+
+          <div class="wizard-step-pane" id="wizardStep-2">
+            <div class="grid-filters wizard-narrow-sm">
+              <div class="field">
+                <label for="cfgModalidad">Modalidad</label>
+                <select id="cfgModalidad">
+                  <option value="TODAS">Todas</option>
+                  <option value="SOLO_OFERTABLES">Solo Ofertables</option>
+                  <option value="Mínima cuantía">Mínima Cuantía</option>
+                  <option value="Licitación pública">Licitación Pública</option>
+                  <option value="Selección abreviada menor cuantía">Selección Abreviada Menor Cuantía</option>
+                  <option value="Selección abreviada subasta inversa">Selección Abreviada Subasta Inversa</option>
+                  <option value="Concurso de méritos">Concurso de Méritos</option>
+                  <option value="Regimen Especial">Régimen Especial</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="cfgTipo">Tipo de contrato</label>
+                <select id="cfgTipo">
+                  <option value="">Todos</option>
+                  <option value="Obra">Obra</option>
+                  <option value="Consultoría">Consultoría</option>
+                  <option value="Suministro">Suministro</option>
+                  <option value="Prestación de servicios">Prestación de Servicios</option>
+                  <option value="Compraventa">Compraventa</option>
+                  <option value="Interventoría">Interventoría</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
+          <div class="wizard-step-pane" id="wizardStep-3">
+            <div class="grid-filters wizard-narrow-sm">
+              <div class="field">
+                <label for="cfgDepto">Departamento</label>
+                <select id="cfgDepto">
+                  <option value="">Toda Colombia</option>
+                  <option value="Amazonas">Amazonas</option>
+                  <option value="Antioquia">Antioquia</option>
+                  <option value="Arauca">Arauca</option>
+                  <option value="Atlántico">Atlántico</option>
+                  <option value="Bogotá D.C.">Bogotá D.C.</option>
+                  <option value="Bolívar">Bolívar</option>
+                  <option value="Boyacá">Boyacá</option>
+                  <option value="Caldas">Caldas</option>
+                  <option value="Caquetá">Caquetá</option>
+                  <option value="Casanare">Casanare</option>
+                  <option value="Cauca">Cauca</option>
+                  <option value="Cesar">Cesar</option>
+                  <option value="Chocó">Chocó</option>
+                  <option value="Córdoba">Córdoba</option>
+                  <option value="Cundinamarca">Cundinamarca</option>
+                  <option value="Guainía">Guainía</option>
+                  <option value="Guaviare">Guaviare</option>
+                  <option value="Huila">Huila</option>
+                  <option value="La Guajira">La Guajira</option>
+                  <option value="Magdalena">Magdalena</option>
+                  <option value="Meta">Meta</option>
+                  <option value="Nariño">Nariño</option>
+                  <option value="Norte de Santander">Norte de Santander</option>
+                  <option value="Putumayo">Putumayo</option>
+                  <option value="Quindío">Quindío</option>
+                  <option value="Risaralda">Risaralda</option>
+                  <option value="San Andrés y Providencia">San Andrés y Providencia</option>
+                  <option value="Santander">Santander</option>
+                  <option value="Sucre">Sucre</option>
+                  <option value="Tolima">Tolima</option>
+                  <option value="Valle del Cauca">Valle del Cauca</option>
+                  <option value="Vaupés">Vaupés</option>
+                  <option value="Vichada">Vichada</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="cfgCiudad">Municipio (opcional)</label>
+                <input type="text" id="cfgCiudad" list="dlCiudadesPrincipales" placeholder="Ej: Neiva, Bogotá...">
+              </div>
+            </div>
+          </div>
+
+          <div class="wizard-step-pane" id="wizardStep-4">
+            <div class="grid-filters wizard-narrow-sm">
+              <div class="field">
+                <label for="cfgMinPrice">Cuantía desde (COP)</label>
+                <input type="number" id="cfgMinPrice" min="0" step="1000000" placeholder="0">
+              </div>
+              <div class="field">
+                <label for="cfgMaxPrice">Cuantía hasta (COP)</label>
+                <input type="number" id="cfgMaxPrice" min="0" step="1000000" placeholder="Sin límite">
+              </div>
+            </div>
+            <div class="wizard-quick-ranges" id="wizardQuickRanges">
+              <button type="button" class="preset-chip" data-min="" data-max="">Cualquier cuantía</button>
+              <button type="button" class="preset-chip" data-min="10000000" data-max="100000000">$10M – $100M</button>
+              <button type="button" class="preset-chip" data-min="50000000" data-max="500000000">$50M – $500M</button>
+              <button type="button" class="preset-chip" data-min="500000000" data-max="">Más de $500M</button>
+            </div>
+          </div>
+
+          <div class="wizard-step-pane" id="wizardStep-5">
+            <div class="grid-filters wizard-narrow">
+              <div class="field">
+                <label for="cfgNombre">Nombre del perfil *</label>
+                <input type="text" id="cfgNombre" placeholder="Ej: Huila Ambiental e Ingeniería">
+              </div>
+              <div class="field">
+                <label for="cfgFecha">Histórico</label>
+                <select id="cfgFecha">
+                  <option value="7">Últimos 7 días</option>
+                  <option value="15">Últimos 15 días</option>
+                  <option value="30" selected>Últimos 30 días</option>
+                  <option value="90">Últimos 3 meses</option>
+                  <option value="365">Último año</option>
+                </select>
+              </div>
+              <div class="field field-span-all">
+                <label for="cfgDescripcion">Descripción (opcional)</label>
+                <textarea id="cfgDescripcion" rows="2" placeholder="Resumen breve..."></textarea>
+              </div>
+            </div>
+
+            <div class="wizard-narrow wizard-summary-wrap">
+              <label class="wizard-pin-check">
+                <input type="checkbox" id="cfgFija">
+                Fijar como perfil predeterminado al abrir Perfiles
+              </label>
+              <div id="wizardSummaryPreview" class="wizard-summary-box"></div>
+            </div>
+          </div>
+
+          <div class="wizard-nav">
+            <button type="button" class="btn" id="btnWizCancel">Cancelar</button>
+            <button type="button" class="btn" id="btnWizPrev">Atrás</button>
+            <button type="button" class="btn btn-primary" id="btnWizNext">Siguiente</button>
+            <button type="button" class="btn btn-primary" id="btnWizSave" hidden>Guardar perfil</button>
           </div>
         </div>
 
-        <div class="box-card">
-          <div>
-            <h3 class="box-card-title">Respaldo</h3>
-            <p class="box-card-desc">
-              Exporta o restaura tus seguimientos, carpetas y perfiles en archivo JSON.
-            </p>
+        <div class="cards-grid" id="gridPerfiles"></div>
+
+        <!-- Resultados integrados dentro de Perfiles -->
+        <div class="perfil-workspace" id="perfilWorkspace" hidden>
+          <div class="perfil-active-banner">
+            <div class="perfil-active-info">
+              <span class="strip-label">Perfil activo</span>
+              <h3 id="perfilActivoTitulo">Selecciona un perfil</h3>
+              <div class="tag-list" id="perfilActivoTags"></div>
+            </div>
+            <div class="btn-row">
+              <button type="button" class="btn btn-sm" id="btnEditarPerfilActivo">✎ Editar perfil</button>
+              <button type="button" class="btn btn-sm" id="btnRefreshPerfil" title="Actualizar resultados del perfil">↻ Actualizar</button>
+            </div>
           </div>
-          <div class="btn-row">
-            <button type="button" class="btn btn-primary" id="btnExportarJSON">⬇ Exportar</button>
-            <input type="file" id="inputImportarJSON" accept=".json" hidden>
-            <button type="button" class="btn btn-outline-green" id="btnImportarJSON">⬆ Importar</button>
+
+          <div class="toolbar">
+            <div class="toolbar-left">
+              <div class="quick-search">
+                <input type="search" id="perfilSearchInput" aria-label="Buscar dentro del perfil activo" placeholder="Buscar dentro de este perfil...">
+                <button type="button" class="quick-search-btn" id="btnPerfilQuickSearch" aria-label="Buscar en perfil">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                </button>
+              </div>
+
+              <div class="ctrl-group">
+                <label for="perfilViewFilterMode">Ver:</label>
+                <select id="perfilViewFilterMode" class="ctrl-select">
+                  <option value="all">Todos</option>
+                  <option value="tracked">En seguimiento</option>
+                  <option value="starred">Favoritos</option>
+                  <option value="open">Abiertos</option>
+                  <option value="with_notes">Con notas</option>
+                </select>
+              </div>
+
+              <button type="button" class="btn" id="btnPerfilToggleDrawer" aria-expanded="false" aria-controls="perfilRefineDrawer">
+                ⚙ Refinar
+              </button>
+            </div>
+
+            <div class="toolbar-right">
+              <div class="ctrl-group">
+                <label for="perfilLayoutMode">Vista:</label>
+                <select id="perfilLayoutMode" class="ctrl-select">
+                  <option value="auto" selected>Automática</option>
+                  <option value="table">Tabla</option>
+                  <option value="cards">Tarjetas</option>
+                </select>
+              </div>
+
+              <button type="button" class="btn" id="btnExportPerfil" title="Exportar CSV de este perfil">⬇ CSV</button>
+
+              <div class="pagination" aria-label="Paginación de perfil">
+                <button type="button" class="page-btn" id="btnPerfilPrevPage" aria-label="Página anterior del perfil" disabled>‹ Anterior</button>
+                <span class="page-range" id="lblPerfilPagina">Pág. 1</span>
+                <button type="button" class="page-btn" id="btnPerfilNextPage" aria-label="Página siguiente del perfil" disabled>Siguiente ›</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="api-drawer" id="perfilRefineDrawer">
+            <div class="drawer-title-row">
+              <h2>Refinar búsqueda sobre este perfil</h2>
+              <span class="drawer-hint">No modifica la configuración guardada del perfil</span>
+            </div>
+            <div class="grid-filters">
+              <div class="field">
+                <label for="perfilRefEntidad">Entidad</label>
+                <input type="text" id="perfilRefEntidad" placeholder="Filtrar por entidad...">
+              </div>
+              <div class="field">
+                <label for="perfilRefCiudad">Municipio</label>
+                <input type="text" id="perfilRefCiudad" list="dlCiudadesPrincipales" placeholder="Sobrescribir municipio...">
+              </div>
+              <div class="field">
+                <label for="perfilRefModalidad">Modalidad</label>
+                <select id="perfilRefModalidad">
+                  <option value="">Según el perfil</option>
+                  <option value="TODAS">Todas</option>
+                  <option value="SOLO_OFERTABLES">Solo Ofertables</option>
+                  <option value="Mínima cuantía">Mínima Cuantía</option>
+                  <option value="Licitación pública">Licitación Pública</option>
+                  <option value="Selección abreviada menor cuantía">Selección Abreviada Menor Cuantía</option>
+                  <option value="Concurso de méritos">Concurso de Méritos</option>
+                  <option value="Regimen Especial">Régimen Especial</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="perfilRefFecha">Publicación</label>
+                <select id="perfilRefFecha">
+                  <option value="">Según el perfil</option>
+                  <option value="7">Últimos 7 días</option>
+                  <option value="15">Últimos 15 días</option>
+                  <option value="30">Últimos 30 días</option>
+                  <option value="90">Últimos 3 meses</option>
+                  <option value="365">Último año</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="perfilRefMinPrice">Cuantía desde (COP)</label>
+                <input type="number" id="perfilRefMinPrice" min="0" step="1000000" placeholder="Según el perfil">
+              </div>
+              <div class="field">
+                <label for="perfilRefMaxPrice">Cuantía hasta (COP)</label>
+                <input type="number" id="perfilRefMaxPrice" min="0" step="1000000" placeholder="Según el perfil">
+              </div>
+            </div>
+            <div class="drawer-actions">
+              <button type="button" class="btn" id="btnPerfilLimpiarRef">Limpiar refinamientos</button>
+              <button type="button" class="btn btn-primary" id="btnPerfilAplicarRef">Aplicar</button>
+            </div>
+          </div>
+
+          <div class="active-filters-bar" id="perfilActiveFiltersBar" hidden aria-label="Refinamientos activos del perfil"></div>
+
+          <div class="table-wrapper" id="perfilTableContainer" tabindex="0" role="region" aria-label="Tabla de contratos del perfil">
+            <table class="data-table">
+              <caption class="sr-only">Contratos encontrados para el perfil activo (50 por página)</caption>
+              <thead>
+                <tr class="header-titles">
+                  <th scope="col" class="col-w-portal">Fuente</th>
+                  <th scope="col" class="col-w-entity">
+                    <button type="button" class="th-sort-btn" data-scope="perfiles" data-sort="entidad">Entidad <span class="sort-indicator" id="sort-perfiles-entidad">↕</span></button>
+                  </th>
+                  <th scope="col" class="col-w-object">Objeto</th>
+                  <th scope="col" class="col-w-budget">
+                    <button type="button" class="th-sort-btn" data-scope="perfiles" data-sort="precio_base">Cuantía <span class="sort-indicator" id="sort-perfiles-precio_base">↕</span></button>
+                  </th>
+                  <th scope="col" class="col-w-mod">Modalidad</th>
+                  <th scope="col" class="col-w-code">Número</th>
+                  <th scope="col" class="col-w-status">
+                    <button type="button" class="th-sort-btn" data-scope="perfiles" data-sort="fase">Estado <span class="sort-indicator" id="sort-perfiles-fase">↕</span></button>
+                  </th>
+                  <th scope="col" class="col-w-date">
+                    <button type="button" class="th-sort-btn" data-scope="perfiles" data-sort="fecha_de_publicacion_del">F. publicación <span class="sort-indicator" id="sort-perfiles-fecha_de_publicacion_del">↓</span></button>
+                  </th>
+                  <th scope="col" class="col-w-loc">Ubicación</th>
+                  <th scope="col" class="col-w-contractor">Contratista(s)</th>
+                  <th scope="col" class="col-w-unspsc">UNSPSC</th>
+                </tr>
+                <tr class="header-filters">
+                  <th><button type="button" class="btn-clear-col" id="btnClearColPerfil" title="Borrar filtros de columna" aria-label="Borrar filtros de columna del perfil">✕</button></th>
+                  <th><input type="text" id="pColEntidad" class="col-filter" data-scope="perfiles" aria-label="Filtrar entidad en perfil" placeholder="Filtrar"></th>
+                  <th><input type="text" id="pColObjeto" class="col-filter" data-scope="perfiles" aria-label="Filtrar objeto en perfil" placeholder="Filtrar"></th>
+                  <th><input type="text" id="pColPresupuesto" class="col-filter" data-scope="perfiles" aria-label="Filtrar cuantía en perfil" placeholder="Filtrar"></th>
+                  <th><input type="text" id="pColModalidad" class="col-filter" data-scope="perfiles" aria-label="Filtrar modalidad en perfil" placeholder="Filtrar"></th>
+                  <th><input type="text" id="pColCodigo" class="col-filter" data-scope="perfiles" aria-label="Filtrar número en perfil" placeholder="Filtrar"></th>
+                  <th><input type="text" id="pColEstado" class="col-filter" data-scope="perfiles" aria-label="Filtrar estado en perfil" placeholder="Filtrar"></th>
+                  <th><input type="text" id="pColFecha" class="col-filter" data-scope="perfiles" aria-label="Filtrar fecha en perfil" placeholder="Filtrar"></th>
+                  <th><input type="text" id="pColUbicacion" class="col-filter" data-scope="perfiles" aria-label="Filtrar ubicación en perfil" placeholder="Filtrar"></th>
+                  <th><input type="text" id="pColContratista" class="col-filter" data-scope="perfiles" aria-label="Filtrar contratista en perfil" placeholder="Filtrar"></th>
+                  <th><input type="text" id="pColUnspsc" class="col-filter" data-scope="perfiles" aria-label="Filtrar UNSPSC en perfil" placeholder="Código"></th>
+                </tr>
+              </thead>
+              <tbody id="perfilTableBody"></tbody>
+            </table>
+          </div>
+
+          <div class="cards-list" id="perfilCardsContainer" hidden></div>
+
+          <div class="pagination-footer" id="perfilPaginationFooter">
+            <span class="page-meta" id="lblPerfilPaginaFooter">Mostrando hasta 50 contratos por página</span>
+            <div class="pagination" aria-label="Paginación inferior de perfil">
+              <button type="button" class="page-btn" id="btnPerfilPrevPageBottom" aria-label="Página anterior del perfil" disabled>‹ Anterior</button>
+              <span class="page-range" id="lblPerfilPaginaBottom">Pág. 1</span>
+              <button type="button" class="page-btn" id="btnPerfilNextPageBottom" aria-label="Página siguiente del perfil" disabled>Siguiente ›</button>
+            </div>
           </div>
         </div>
-      </div>
-    </section>
-  </main>
+      </section>
+
+      <!-- VISTA 3: MIS SEGUIMIENTOS -->
+      <section id="view-seguimientos" class="view-section" aria-labelledby="heading-seguimientos">
+        <div class="page-header">
+          <h2 id="heading-seguimientos">Mis seguimientos</h2>
+          <div class="btn-row">
+            <button type="button" class="btn btn-primary" id="btnVerificarCambios">
+              <span id="txtVerificarCambios">↻ Actualizar estados</span>
+            </button>
+            <button type="button" class="btn" id="btnExportSeguimientos">⬇ CSV</button>
+          </div>
+        </div>
+
+        <div class="toolbar">
+          <div class="toolbar-left">
+            <div class="ctrl-group">
+              <label for="filtroSegCarpeta">Carpeta:</label>
+              <select id="filtroSegCarpeta" class="ctrl-select"></select>
+            </div>
+            <div class="ctrl-group">
+              <label for="filtroSegEstado">Etapa:</label>
+              <select id="filtroSegEstado" class="ctrl-select">
+                <option value="">Todas</option>
+                <option value="Por revisar">Por revisar</option>
+                <option value="Estudiando pliegos">Estudiando pliegos</option>
+                <option value="Preparando oferta">Preparando oferta</option>
+                <option value="Presentada">Oferta presentada</option>
+                <option value="Adjudicada">Adjudicada</option>
+                <option value="Descartada">Descartada</option>
+              </select>
+            </div>
+            <div class="ctrl-group">
+              <label for="segLayoutMode">Vista:</label>
+              <select id="segLayoutMode" class="ctrl-select">
+                <option value="cards" selected>Tarjetas</option>
+                <option value="kanban">Kanban</option>
+              </select>
+            </div>
+          </div>
+          <div class="kpi-strip">
+            <span class="kpi-pill">Procesos: <strong id="segCount">0</strong></span>
+            <span class="kpi-pill">Total: <strong id="segTotal">$ 0</strong></span>
+          </div>
+        </div>
+
+        <div id="contenedorSeguimientos"></div>
+      </section>
+
+      <!-- VISTA 4: CARPETAS -->
+      <section id="view-carpetas" class="view-section" aria-labelledby="heading-carpetas">
+        <div class="page-header">
+          <h2 id="heading-carpetas">Carpetas</h2>
+          <button type="button" class="btn btn-primary" id="btnNuevaCarpeta">+ Nueva carpeta</button>
+        </div>
+        <div id="gridCarpetas"></div>
+      </section>
+
+      <!-- VISTA 5: PAPELERA -->
+      <section id="view-papelera" class="view-section" aria-labelledby="heading-papelera">
+        <div class="page-header">
+          <h2 id="heading-papelera">Papelera</h2>
+          <button type="button" class="btn btn-danger" id="btnVaciarPapelera">Vaciar papelera</button>
+        </div>
+        <div id="contenedorPapelera"></div>
+      </section>
+
+      <!-- VISTA 6: CUENTA, RESPALDO Y ACCESO ADMINISTRADOR (SOLO ADMINS) -->
+      <section id="view-ajustes" class="view-section" aria-labelledby="heading-ajustes">
+        <div class="page-header">
+          <h2 id="heading-ajustes">Mi cuenta</h2>
+        </div>
+
+        <div class="cards-grid">
+          <div class="box-card" id="accountCardSignedIn">
+            <div>
+              <h3 class="box-card-title">Sesión activa</h3>
+              <div class="account-profile-row">
+                <span class="user-avatar user-avatar-lg" id="accountAvatarInitials" aria-hidden="true">U</span>
+                <div>
+                  <div class="account-display-name" id="accountDisplayName">Usuario</div>
+                  <div class="account-provider-label">Cuenta de Google</div>
+                </div>
+              </div>
+            </div>
+            <div class="btn-row">
+              <button type="button" class="btn btn-danger" id="btnGoogleSignOut">Cerrar sesión</button>
+            </div>
+          </div>
+
+          <div class="box-card">
+            <div>
+              <h3 class="box-card-title">Respaldo</h3>
+              <p class="box-card-desc">
+                Exporta o restaura tus seguimientos, carpetas y perfiles en archivo JSON.
+              </p>
+            </div>
+            <div class="btn-row">
+              <button type="button" class="btn btn-primary" id="btnExportarJSON">⬇ Exportar</button>
+              <input type="file" id="inputImportarJSON" accept=".json" hidden>
+              <button type="button" class="btn btn-outline-green" id="btnImportarJSON">⬆ Importar</button>
+            </div>
+          </div>
+
+          <div class="box-card" id="adminAccountCard" hidden>
+            <div>
+              <h3 class="box-card-title">Administración de la plataforma</h3>
+              <p class="box-card-desc">
+                Edita tarifas mensuales y anuales, indicadores de portada, correo de contacto, textos y documentos legales sin modificar código.
+              </p>
+            </div>
+            <div class="btn-row">
+              <button type="button" class="btn btn-primary" id="btnOpenAdminFromAccount">Abrir panel administrador</button>
+            </div>
+          </div>
+
+          <div class="box-card">
+            <div>
+              <h3 class="box-card-title">Información legal</h3>
+              <p class="box-card-desc">Consulta las políticas vigentes de la plataforma.</p>
+            </div>
+            <div class="btn-row">
+              <button type="button" class="btn btn-sm" data-legal="privacy">Privacidad</button>
+              <button type="button" class="btn btn-sm" data-legal="terms">Términos</button>
+              <button type="button" class="btn btn-sm" data-legal="cookies">Cookies</button>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
 
   <!-- ==================================================================== -->
   <!-- MODALES NATIVOS <dialog>                                             -->
   <!-- ==================================================================== -->
 
-  <!-- Modal 1: Detalle completo bajo demanda (SECOP I y SECOP II) -->
+  <!-- Modal 1: Detalle completo bajo demanda -->
   <dialog id="contractDetailDialog" class="dialog-detail" closedby="any" aria-labelledby="contractDetailTitle">
     <div class="dialog-head dialog-detail-head">
       <div class="dialog-detail-title-wrap">
@@ -1053,7 +1269,151 @@
     </div>
   </dialog>
 
-  <!-- Modal 6: Respaldo de acceso en navegador externo -->
+  <!-- Modal 6: Lectura de Documentos Legales -->
+  <dialog id="legalModal" class="dialog-wide" closedby="any" aria-labelledby="legalModalTitle">
+    <div class="dialog-head">
+      <h1 id="legalModalTitle">Documento legal</h1>
+      <button type="button" class="dialog-close-btn" id="btnCloseLegalModal" aria-label="Cerrar">✕</button>
+    </div>
+    <div class="dialog-body legal-body" id="legalModalBody"></div>
+    <div class="dialog-foot">
+      <button type="button" class="btn btn-primary" id="btnCloseLegalFoot">Entendido</button>
+    </div>
+  </dialog>
+
+  <!-- Modal 7: Panel de Administración (protegido por Firestore Rules + Google Auth) -->
+  <dialog id="adminModal" class="dialog-detail" closedby="any" aria-labelledby="adminModalTitle">
+    <div class="dialog-head">
+      <div>
+        <h1 id="adminModalTitle">Panel de administración</h1>
+        <p class="dialog-detail-sub">Actualiza precios, textos y políticas legales en tiempo real sin tocar código</p>
+      </div>
+      <button type="button" class="dialog-close-btn" id="btnCloseAdminModal" aria-label="Cerrar administración">✕</button>
+    </div>
+    <div class="dialog-body dialog-detail-body">
+      <div class="detail-section-card">
+        <header class="detail-section-head">
+          <span class="detail-section-num">1</span>
+          <h2>Suscripción y tarifas</h2>
+        </header>
+        <div class="grid-filters">
+          <div class="field">
+            <label for="admMonthlyPrice">Precio mensual (COP)</label>
+            <input type="number" id="admMonthlyPrice" min="0" max="10000000" step="100" value="9900">
+          </div>
+          <div class="field">
+            <label for="admAnnualMonths">Meses cobrados en plan anual (1–12)</label>
+            <input type="number" id="admAnnualMonths" min="1" max="12" step="1" value="10">
+          </div>
+          <div class="field">
+            <label for="admContactEmail">Correo de contacto</label>
+            <input type="email" id="admContactEmail" value="lakendew@gmail.com">
+          </div>
+        </div>
+        <p id="admAnnualPreview" class="admin-calc-preview"></p>
+      </div>
+
+      <div class="detail-section-card">
+        <header class="detail-section-head">
+          <span class="detail-section-num">2</span>
+          <h2>Portada, indicadores y Nosotros</h2>
+        </header>
+        <div class="grid-filters">
+          <div class="field">
+            <label for="admBrandName">Nombre de la plataforma</label>
+            <input type="text" id="admBrandName" maxlength="80">
+          </div>
+          <div class="field field-span-all">
+            <label for="admHeroTitle">Título principal de portada</label>
+            <input type="text" id="admHeroTitle" maxlength="180">
+          </div>
+          <div class="field field-span-all">
+            <label for="admHeroSubtitle">Subtítulo de portada</label>
+            <textarea id="admHeroSubtitle" rows="2" maxlength="500"></textarea>
+          </div>
+          <div class="field">
+            <label for="admStat1Val">Indicador 1 (valor)</label>
+            <input type="text" id="admStat1Val" maxlength="40">
+          </div>
+          <div class="field">
+            <label for="admStat1Lbl">Indicador 1 (etiqueta)</label>
+            <input type="text" id="admStat1Lbl" maxlength="80">
+          </div>
+          <div class="field">
+            <label for="admStat2Val">Indicador 2 (valor)</label>
+            <input type="text" id="admStat2Val" maxlength="40">
+          </div>
+          <div class="field">
+            <label for="admStat2Lbl">Indicador 2 (etiqueta)</label>
+            <input type="text" id="admStat2Lbl" maxlength="80">
+          </div>
+          <div class="field">
+            <label for="admStat3Val">Indicador 3 (valor)</label>
+            <input type="text" id="admStat3Val" maxlength="40">
+          </div>
+          <div class="field">
+            <label for="admStat3Lbl">Indicador 3 (etiqueta)</label>
+            <input type="text" id="admStat3Lbl" maxlength="80">
+          </div>
+          <div class="field">
+            <label for="admStat4Val">Indicador 4 (valor)</label>
+            <input type="text" id="admStat4Val" maxlength="40">
+          </div>
+          <div class="field">
+            <label for="admStat4Lbl">Indicador 4 (etiqueta)</label>
+            <input type="text" id="admStat4Lbl" maxlength="80">
+          </div>
+          <div class="field">
+            <label for="admAboutTitle">Título sección Nosotros</label>
+            <input type="text" id="admAboutTitle" maxlength="120">
+          </div>
+          <div class="field field-span-all">
+            <label for="admAboutText">Texto sección Nosotros</label>
+            <textarea id="admAboutText" rows="3" maxlength="3000"></textarea>
+          </div>
+        </div>
+      </div>
+
+      <div class="detail-section-card">
+        <header class="detail-section-head">
+          <span class="detail-section-num">3</span>
+          <h2>Políticas y documentos legales</h2>
+        </header>
+        <div class="field field-gap">
+          <label for="admTermsConditions">Términos y condiciones</label>
+          <textarea id="admTermsConditions" rows="6" maxlength="20000"></textarea>
+        </div>
+        <div class="field field-gap">
+          <label for="admPrivacyPolicy">Política de privacidad</label>
+          <textarea id="admPrivacyPolicy" rows="6" maxlength="20000"></textarea>
+        </div>
+        <div class="field">
+          <label for="admCookiesPolicy">Política de cookies</label>
+          <textarea id="admCookiesPolicy" rows="5" maxlength="20000"></textarea>
+        </div>
+      </div>
+
+      <div class="detail-section-card">
+        <header class="detail-section-head">
+          <span class="detail-section-num">4</span>
+          <h2>Administradores autorizados (Google)</h2>
+        </header>
+        <div class="field">
+          <label for="admExtraEmails">Correos Google administradores adicionales (separados por coma)</label>
+          <input type="text" id="admExtraEmails" placeholder="Ej: lakendew@gmail.com">
+        </div>
+        <p class="box-card-desc">
+          Por seguridad en GitHub Pages no se usan contraseñas fijas en el código. Tu cuenta propietaria siempre conserva acceso y aquí puedes añadir o retirar otros correos de Google autorizados.
+        </p>
+      </div>
+    </div>
+    <div class="dialog-foot">
+      <button type="button" class="btn" id="btnCancelAdminModal">Cancelar</button>
+      <button type="button" class="btn btn-primary" id="btnSaveAdminConfig">Guardar cambios en vivo</button>
+    </div>
+  </dialog>
+
+  <!-- Modal 8: Respaldo de acceso en navegador externo -->
   <dialog id="authFallbackModal" closedby="any" aria-labelledby="authFallbackTitle">
     <div class="dialog-head">
       <h1 id="authFallbackTitle">Iniciar sesión con Google</h1>
@@ -1071,7 +1431,7 @@
 
   <div class="toast-stack" id="toastStack" aria-live="polite" aria-atomic="true"></div>
 
-  <script type="module" src="firebase-client.js"></script>
-  <script type="module" src="app.js"></script>
+  <script type="module" src="firebase-client.js?v=6"></script>
+  <script type="module" src="app.js?v=6"></script>
 </body>
 </html>

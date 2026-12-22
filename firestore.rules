@@ -4,8 +4,8 @@ rules_version = '2';
 // Assumed Data Model
 // ===============================================================
 //
-// This security rules file assumes the following strictly private,
-// per-user data structures (aligned with firebase-blueprint.json):
+// This security rules file assumes the following data structures
+// (aligned 100% with firebase-blueprint.json):
 //
 // 1. Collection: /users/{userId}  (UserProfile)
 //    Document ID: Firebase Auth UID ({userId})
@@ -84,21 +84,62 @@ rules_version = '2';
 //    Document ID: Singleton 'state' only (metaId == 'state')
 //    Fields:
 //      - ownerId: string (required, immutable, 1..128 chars, == userId)
-//      - folders: list (required, 0..100 items)
-//      - starredKeys: list (required, 0..500 items)
+//      - folders: list (required, 0..100 items, leading/trailing strings 1..100 chars)
+//      - starredKeys: list (required, 0..500 items, leading/trailing strings 1..200 chars)
 //      - updatedAt: timestamp (required)
+//
+// 6. Collection: /siteConfig/{configId}
+//    6a. Document ID: 'public'  (SiteConfig)
+//        Public landing page content, subscription pricing, contact info, and legal policies.
+//        Fields:
+//          - brandName: string (required, 1..80 chars)
+//          - heroTitle: string (required, 1..180 chars)
+//          - heroSubtitle: string (required, 1..500 chars)
+//          - monthlyPrice: number (required, 0..10000000)
+//          - annualMonthsCharged: int (required, 1..12)
+//          - contactEmail: string (required, valid email format, 3..120 chars)
+//          - aboutTitle: string (required, 1..120 chars)
+//          - aboutText: string (required, 1..3000 chars)
+//          - stat1Value: string (optional, 0..40 chars)
+//          - stat1Label: string (optional, 0..80 chars)
+//          - stat2Value: string (optional, 0..40 chars)
+//          - stat2Label: string (optional, 0..80 chars)
+//          - stat3Value: string (optional, 0..40 chars)
+//          - stat3Label: string (optional, 0..80 chars)
+//          - stat4Value: string (optional, 0..40 chars)
+//          - stat4Label: string (optional, 0..80 chars)
+//          - privacyPolicy: string (required, 1..20000 chars)
+//          - termsConditions: string (required, 1..20000 chars)
+//          - cookiesPolicy: string (required, 1..20000 chars)
+//          - updatedAt: timestamp (required)
+//          - updatedBy: string (required, 1..128 chars, == request.auth.uid)
+//
+//    6b. Document ID: 'admins'  (AdminAccess)
+//        Secondary authorized Google admin emails managed strictly by existing verified admins
+//        (single bootstrap admin: jfarfanlaguna@gmail.com; all secondary admins managed here).
+//        Fields:
+//          - adminEmails: list (required, 0..10 items, every element valid canonical lowercase email 3..120 chars)
+//          - updatedAt: timestamp (required)
+//          - updatedBy: string (required, 1..128 chars, == request.auth.uid)
 //
 // ===============================================================
 // Principal Access Matrix
 // ===============================================================
 //
-// Principal              | /users/{uid}      | /users/{uid}/tracked|profiles|trash | /users/{uid}/meta/state | Other paths
-// -----------------------+-------------------+-------------------------------------+-------------------------+------------
-// Unauthenticated        | DENY all          | DENY all                            | DENY all                | DENY all
-// Other signed-in user   | DENY all          | DENY all                            | DENY all                | DENY all
-// Owner (auth.uid==uid)  | get/create/update | get/list/create/update/delete       | get/create/update/del   | DENY all
-//                        | /delete; DENY list| (strict schema validation)          | (metaId=='state');      |
-//                        |                   |                                     | DENY list               |
+// Principal              | /users/{uid} & subcollections       | /siteConfig/public     | /siteConfig/admins     | Other paths
+// -----------------------+-------------------------------------+------------------------+------------------------+------------
+// Unauthenticated        | DENY all                            | get only; DENY list,   | DENY all               | DENY all
+//                        |                                     | create, update, delete |                        |
+// Signed-in Google user  | Own uid only:                       | get only; DENY list,   | DENY all               | DENY all
+// (non-admin)            |  /users/{uid}: get/create/upd/del   | create, update, delete |                        |
+//                        |  (DENY list);                       |                        |                        |
+//                        |  tracked/profiles/trash: full CRUD; |                        |                        |
+//                        |  meta/state: get/create/upd/del     |                        |                        |
+//                        |  (DENY list). Other uids: DENY all. |                        |                        |
+// Verified Google Admin  | Own uid only (same as above;        | get, create, update    | get, create, update    | DENY all
+// (single bootstrap      | DENY other users' private data)     | (strict schema);       | (strict schema);       |
+//  jfarfanlaguna@gmail   |                                     | DENY list, delete      | DENY list, delete      |
+//  or listed in admins)  |                                     |                        |                        |
 //
 // ===============================================================
 
@@ -110,11 +151,37 @@ service cloud.firestore {
     // ===============================================================
 
     function isAuthenticated() {
-      return request.auth != null;
+      return request.auth != null &&
+        'firebase' in request.auth.token &&
+        request.auth.token.firebase is map &&
+        'sign_in_provider' in request.auth.token.firebase &&
+        request.auth.token.firebase.sign_in_provider == 'google.com';
     }
 
     function isOwner(userId) {
       return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function isListedAdminEmail() {
+      let adminData = get(/databases/$(database)/documents/siteConfig/admins).data;
+      return 'adminEmails' in adminData &&
+        adminData.adminEmails is list &&
+        request.auth.token.email.lower() in adminData.adminEmails;
+    }
+
+    function isAdmin() {
+      return isAuthenticated() &&
+        'email_verified' in request.auth.token &&
+        request.auth.token.email_verified == true &&
+        'email' in request.auth.token &&
+        request.auth.token.email is string &&
+        (
+          request.auth.token.email.lower() == 'jfarfanlaguna@gmail.com' ||
+          (
+            exists(/databases/$(database)/documents/siteConfig/admins) &&
+            isListedAdminEmail()
+          )
+        );
     }
 
     function uidUnchanged(data, userId) {
@@ -149,6 +216,32 @@ service cloud.firestore {
 
     function isValidOptionalString(data, field, minLen, maxLen) {
       return !(field in data) || isValidString(data[field], minLen, maxLen);
+    }
+
+    function isValidEmail(email) {
+      return email is string &&
+        email.size() >= 3 &&
+        email.size() <= 120 &&
+        email.matches('^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$');
+    }
+
+    function isValidLowercaseEmail(email) {
+      return isValidEmail(email) && email == email.lower();
+    }
+
+    function isValidAdminEmailList(emails) {
+      return emails is list &&
+        emails.size() <= 10 &&
+        (emails.size() < 1 || isValidLowercaseEmail(emails[0])) &&
+        (emails.size() < 2 || isValidLowercaseEmail(emails[1])) &&
+        (emails.size() < 3 || isValidLowercaseEmail(emails[2])) &&
+        (emails.size() < 4 || isValidLowercaseEmail(emails[3])) &&
+        (emails.size() < 5 || isValidLowercaseEmail(emails[4])) &&
+        (emails.size() < 6 || isValidLowercaseEmail(emails[5])) &&
+        (emails.size() < 7 || isValidLowercaseEmail(emails[6])) &&
+        (emails.size() < 8 || isValidLowercaseEmail(emails[7])) &&
+        (emails.size() < 9 || isValidLowercaseEmail(emails[8])) &&
+        (emails.size() < 10 || isValidLowercaseEmail(emails[9]));
     }
 
     function isValidUrl(url) {
@@ -363,7 +456,7 @@ service cloud.firestore {
 
     function isValidUserMetaState(data, userId) {
       // Note: CEL does not support arbitrary-length list loops; list bounds plus
-      // leading-element checks and Firestore's 1 MiB document cap bound list growth.
+      // leading/trailing-element checks and Firestore's 1 MiB document cap bound list growth.
       return data.keys().hasAll([
           'ownerId',
           'folders',
@@ -379,11 +472,101 @@ service cloud.firestore {
         ownerIdMatches(data, userId) &&
         data.folders is list &&
         data.folders.size() <= 100 &&
-        (data.folders.size() == 0 || isValidString(data.folders[0], 1, 100)) &&
+        (data.folders.size() == 0 || (
+          isValidString(data.folders[0], 1, 100) &&
+          isValidString(data.folders[data.folders.size() - 1], 1, 100)
+        )) &&
         data.starredKeys is list &&
         data.starredKeys.size() <= 500 &&
-        (data.starredKeys.size() == 0 || isValidString(data.starredKeys[0], 1, 200)) &&
+        (data.starredKeys.size() == 0 || (
+          isValidString(data.starredKeys[0], 1, 200) &&
+          isValidString(data.starredKeys[data.starredKeys.size() - 1], 1, 200)
+        )) &&
         data.updatedAt is timestamp;
+    }
+
+    function isValidSiteConfig(data) {
+      return data.keys().hasAll([
+          'brandName',
+          'heroTitle',
+          'heroSubtitle',
+          'monthlyPrice',
+          'annualMonthsCharged',
+          'contactEmail',
+          'aboutTitle',
+          'aboutText',
+          'privacyPolicy',
+          'termsConditions',
+          'cookiesPolicy',
+          'updatedAt',
+          'updatedBy'
+        ]) &&
+        data.keys().hasOnly([
+          'brandName',
+          'heroTitle',
+          'heroSubtitle',
+          'monthlyPrice',
+          'annualMonthsCharged',
+          'contactEmail',
+          'aboutTitle',
+          'aboutText',
+          'stat1Value',
+          'stat1Label',
+          'stat2Value',
+          'stat2Label',
+          'stat3Value',
+          'stat3Label',
+          'stat4Value',
+          'stat4Label',
+          'privacyPolicy',
+          'termsConditions',
+          'cookiesPolicy',
+          'updatedAt',
+          'updatedBy'
+        ]) &&
+        isValidString(data.brandName, 1, 80) &&
+        isValidString(data.heroTitle, 1, 180) &&
+        isValidString(data.heroSubtitle, 1, 500) &&
+        data.monthlyPrice is number &&
+        data.monthlyPrice >= 0 &&
+        data.monthlyPrice <= 10000000 &&
+        data.annualMonthsCharged is int &&
+        data.annualMonthsCharged >= 1 &&
+        data.annualMonthsCharged <= 12 &&
+        isValidEmail(data.contactEmail) &&
+        isValidString(data.aboutTitle, 1, 120) &&
+        isValidString(data.aboutText, 1, 3000) &&
+        isValidOptionalString(data, 'stat1Value', 0, 40) &&
+        isValidOptionalString(data, 'stat1Label', 0, 80) &&
+        isValidOptionalString(data, 'stat2Value', 0, 40) &&
+        isValidOptionalString(data, 'stat2Label', 0, 80) &&
+        isValidOptionalString(data, 'stat3Value', 0, 40) &&
+        isValidOptionalString(data, 'stat3Label', 0, 80) &&
+        isValidOptionalString(data, 'stat4Value', 0, 40) &&
+        isValidOptionalString(data, 'stat4Label', 0, 80) &&
+        isValidString(data.privacyPolicy, 1, 20000) &&
+        isValidString(data.termsConditions, 1, 20000) &&
+        isValidString(data.cookiesPolicy, 1, 20000) &&
+        data.updatedAt is timestamp &&
+        isValidString(data.updatedBy, 1, 128) &&
+        data.updatedBy == request.auth.uid;
+    }
+
+    function isValidAdminAccess(data) {
+      return data.keys().hasAll([
+          'adminEmails',
+          'updatedAt',
+          'updatedBy'
+        ]) &&
+        data.keys().hasOnly([
+          'adminEmails',
+          'updatedAt',
+          'updatedBy'
+        ]) &&
+        isValidAdminEmailList(data.adminEmails) &&
+        data.updatedAt is timestamp &&
+        isValidString(data.updatedBy, 1, 128) &&
+        data.updatedBy == request.auth.uid;
     }
 
     // ===============================================================
@@ -447,6 +630,17 @@ service cloud.firestore {
           ownerIdNotModified();
         allow delete: if isOwner(userId) && metaId == 'state';
       }
+    }
+
+    match /siteConfig/{configId} {
+      allow get: if configId == 'public' ||
+        (configId == 'admins' && isAdmin());
+      allow list: if false;
+      allow create, update: if isAdmin() && (
+        (configId == 'public' && isValidSiteConfig(request.resource.data)) ||
+        (configId == 'admins' && isValidAdminAccess(request.resource.data))
+      );
+      allow delete: if false;
     }
 
     // Default deny for all other paths
