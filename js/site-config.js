@@ -1,11 +1,12 @@
 /* ==========================================================================
    js/site-config.js — Configuración comercial, legales y Panel de Administración
-   - Defaults seguros + sincronización en tiempo real desde Firestore /siteConfig/public
+   - Defaults seguros + sincronización desde Firestore /siteConfig/public con caché TTL
+   - Validación explícita con errores visibles (sin clamping ni descartes silenciosos)
    - Modal lector de Política de Privacidad, Términos y Condiciones y Política de Cookies
-   - Panel de Administración discreto (solo cuentas Google verificadas autorizadas)
+   - Efecto interactivo 3D con throttle via requestAnimationFrame
    ========================================================================== */
 
-import { el, formatCop } from './security.js?v=6';
+import { el, formatCop, EMAIL_REGEX } from './security.js?v=7';
 
 export const DEFAULT_SITE_CONFIG = Object.freeze({
   brandName: 'SECOP Licitaciones',
@@ -77,18 +78,30 @@ Para información comercial, soporte o solicitudes legales, escribe a lakendew@g
 1. ¿Qué tecnologías de almacenamiento utilizamos?
 SECOP Licitaciones utiliza únicamente almacenamiento técnico esencial del navegador para:
 - Mantener tu sesión segura autenticada con Google (cookies y almacenamiento técnico de Firebase Authentication).
-- Guardar temporalmente en caché de sesión (sessionStorage, con expiración automática corta) los resultados públicos de consultas a Datos Abiertos para acelerar tu navegación.
+- Guardar en caché local del navegador (IndexedDB con expiración automática y revalidación en segundo plano) los resultados públicos de consultas a Datos Abiertos y la caché offline de tus datos sincronizados de Firestore para acelerar la carga.
+- Almacenar en localStorage únicamente preferencias técnicas no sensibles (indicador de sesión activa para evitar parpadeos al recargar y caché breve de textos/tarifas de portada).
 
 2. Cookies de terceros y publicidad
 No utilizamos cookies de rastreo publicitario ni vendemos perfiles de navegación a redes de anuncios.
 
 3. Control del usuario
-Puedes cerrar tu sesión en cualquier momento desde la sección "Mi cuenta" o borrar las cookies y caché de sesión desde la configuración de tu navegador. Ten en cuenta que bloquear las cookies técnicas de autenticación impedirá iniciar sesión con Google.`
+Puedes cerrar tu sesión en cualquier momento desde la sección "Mi cuenta" o borrar las cookies, IndexedDB y almacenamiento local desde la configuración de tu navegador. Ten en cuenta que bloquear el almacenamiento técnico de autenticación impedirá iniciar sesión con Google.`
 });
+
+const ADMIN_FIELD_IDS = [
+  'admBrandName', 'admHeroTitle', 'admHeroSubtitle',
+  'admMonthlyPrice', 'admAnnualMonths', 'admContactEmail',
+  'admAboutTitle', 'admAboutText',
+  'admStat1Val', 'admStat1Lbl', 'admStat2Val', 'admStat2Lbl',
+  'admStat3Val', 'admStat3Lbl', 'admStat4Val', 'admStat4Lbl',
+  'admPrivacyPolicy', 'admTermsConditions', 'admCookiesPolicy',
+  'admExtraEmails'
+];
 
 let currentConfig = { ...DEFAULT_SITE_CONFIG };
 let currentAdminEmails = [];
 let onConfigUpdatedCallbacks = [];
+let initialAdminSnapshot = '';
 
 export function getSiteConfig() {
   return currentConfig;
@@ -146,15 +159,19 @@ export function applySiteConfigToDOM(cfg = currentConfig) {
   setText('landingAboutTitle', cfg.aboutTitle);
   setText('landingAboutText', cfg.aboutText);
 
-  const email = (cfg.contactEmail || DEFAULT_SITE_CONFIG.contactEmail).trim();
+  // Fix FASE 1.4: validar correo con regex y NO codificar `@` en mailto: (solo codificar subject)
+  const candidateEmail = String(cfg.contactEmail || '').trim();
+  const safeEmail = EMAIL_REGEX.test(candidateEmail) ? candidateEmail : DEFAULT_SITE_CONFIG.contactEmail;
+  const mailHref = `mailto:${safeEmail}?subject=${encodeURIComponent(`Información sobre suscripción — ${cfg.brandName}`)}`;
+
   const mailLinks = [
     document.getElementById('landingContactEmailLink'),
     document.getElementById('landingPricingContactLink')
   ];
   mailLinks.forEach(a => {
     if (!a) return;
-    a.href = `mailto:${encodeURIComponent(email)}?subject=${encodeURIComponent(`Información sobre suscripción — ${cfg.brandName}`)}`;
-    if (a.id === 'landingContactEmailLink') a.textContent = email;
+    a.setAttribute('href', mailHref);
+    if (a.id === 'landingContactEmailLink') a.textContent = safeEmail;
   });
 
   renderPricingDisplay(cfg);
@@ -178,8 +195,14 @@ export function setBillingPeriod(period) {
 }
 
 function renderPricingDisplay(cfg) {
-  const monthly = Math.max(0, Number(cfg.monthlyPrice) || 9900);
-  const chargedMonths = Math.max(1, Math.min(12, Number(cfg.annualMonthsCharged) || 10));
+  // Fix FASE 1.4: respetar monthlyPrice === 0 usando Number.isFinite
+  const rawMonthly = Number(cfg.monthlyPrice);
+  const monthly = Number.isFinite(rawMonthly) && rawMonthly >= 0 ? Math.round(rawMonthly) : DEFAULT_SITE_CONFIG.monthlyPrice;
+  const rawMonths = Number(cfg.annualMonthsCharged);
+  const chargedMonths = Number.isFinite(rawMonths) && rawMonths >= 1 && rawMonths <= 12
+    ? Math.round(rawMonths)
+    : DEFAULT_SITE_CONFIG.annualMonthsCharged;
+
   const freeMonths = 12 - chargedMonths;
   const annualTotal = monthly * chargedMonths;
   const annualRegular = monthly * 12;
@@ -246,9 +269,44 @@ export function openLegalModal(type) {
 }
 
 /* ==========================================================================
-   PANEL DE ADMINISTRACIÓN DISCRETO (SIN CÓDIGO, AUTENTICADO CON GOOGLE)
+   PANEL DE ADMINISTRACIÓN (VALIDACIÓN EXPLÍCITA + DETECCIÓN DE CAMBIOS)
    ========================================================================== */
+function captureAdminFormSnapshot() {
+  return JSON.stringify(ADMIN_FIELD_IDS.map(id => document.getElementById(id)?.value || ''));
+}
+
+export function isAdminFormDirty() {
+  return initialAdminSnapshot !== '' && captureAdminFormSnapshot() !== initialAdminSnapshot;
+}
+
+export function resetAdminDirtyState() {
+  initialAdminSnapshot = captureAdminFormSnapshot();
+}
+
+export function clearAdminFormErrors() {
+  const box = document.getElementById('adminFormErrors');
+  if (!box) return;
+  box.textContent = '';
+  box.hidden = true;
+}
+
+export function renderAdminFormErrors(errors) {
+  const box = document.getElementById('adminFormErrors');
+  if (!box) return;
+  box.textContent = '';
+  if (!Array.isArray(errors) || errors.length === 0) {
+    box.hidden = true;
+    return;
+  }
+  box.appendChild(el('strong', { text: 'Revisa los siguientes campos antes de guardar:' }));
+  const ul = el('ul', null, ...errors.map(msg => el('li', { text: msg })));
+  box.appendChild(ul);
+  box.hidden = false;
+  box.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
+
 export function populateAdminForm(cfg = currentConfig) {
+  clearAdminFormErrors();
   const setVal = (id, val) => {
     const node = document.getElementById(id);
     if (node) node.value = val == null ? '' : String(val);
@@ -274,57 +332,127 @@ export function populateAdminForm(cfg = currentConfig) {
   setVal('admCookiesPolicy', cfg.cookiesPolicy);
   setVal('admExtraEmails', currentAdminEmails.join(', '));
   updateAdminAnnualPreview();
+  resetAdminDirtyState();
 }
 
 export function updateAdminAnnualPreview() {
   const preview = document.getElementById('admAnnualPreview');
   if (!preview) return;
-  const m = Math.max(0, Number(document.getElementById('admMonthlyPrice')?.value) || 0);
-  const months = Math.max(1, Math.min(12, Number(document.getElementById('admAnnualMonths')?.value) || 10));
-  const total = m * months;
-  const save = m * (12 - months);
+  const rawM = (document.getElementById('admMonthlyPrice')?.value || '').trim();
+  const rawMonths = (document.getElementById('admAnnualMonths')?.value || '').trim();
+  const m = Number(rawM);
+  const months = Number(rawMonths);
+
+  if (rawM === '' || !Number.isFinite(m) || m < 0 || m > 10000000) {
+    preview.textContent = 'Ingresa un precio mensual válido entre 0 y 10.000.000 COP.';
+    return;
+  }
+  if (rawMonths === '' || !Number.isInteger(months) || months < 1 || months > 12) {
+    preview.textContent = 'Ingresa un número entero de meses anuales entre 1 y 12.';
+    return;
+  }
+  const total = Math.round(m) * months;
+  const save = Math.round(m) * (12 - months);
   preview.textContent = `Plan anual calculado: ${formatCop(total)} / año (ahorro de ${formatCop(save)} · ${12 - months} meses gratis).`;
 }
 
+/**
+ * Lee y valida explícitamente todos los campos del panel de administración.
+ * No convierte vacíos a 0 ni aplica clamping o truncamiento silencioso.
+ */
 export function readAdminFormPayload() {
   const val = id => (document.getElementById(id)?.value || '').trim();
-  const monthlyPrice = Math.max(0, Math.min(10000000, Math.round(Number(val('admMonthlyPrice')) || 0)));
-  const annualMonthsCharged = Math.max(1, Math.min(12, Math.round(Number(val('admAnnualMonths')) || 10)));
+  const errors = [];
 
-  const extraEmails = val('admExtraEmails')
-    .split(',')
-    .map(e => e.trim().toLowerCase())
-    .filter(e => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e))
-    .slice(0, 10);
+  const monthlyRaw = val('admMonthlyPrice');
+  const monthlyNum = Number(monthlyRaw);
+  if (monthlyRaw === '' || !Number.isFinite(monthlyNum) || !Number.isInteger(monthlyNum) || monthlyNum < 0 || monthlyNum > 10000000) {
+    errors.push('El precio mensual debe ser un número entero entre 0 y 10.000.000 COP (no puede quedar vacío).');
+  }
+
+  const monthsRaw = val('admAnnualMonths');
+  const monthsNum = Number(monthsRaw);
+  if (monthsRaw === '' || !Number.isInteger(monthsNum) || monthsNum < 1 || monthsNum > 12) {
+    errors.push('Los meses cobrados en el plan anual deben ser un entero entre 1 y 12.');
+  }
+
+  const contactEmail = val('admContactEmail');
+  if (!contactEmail || contactEmail.length > 120 || !EMAIL_REGEX.test(contactEmail)) {
+    errors.push('Ingresa un correo de contacto válido (máximo 120 caracteres).');
+  }
+
+  const checkRequiredText = (id, label, maxLen) => {
+    const v = val(id);
+    if (!v) errors.push(`El campo "${label}" es obligatorio.`);
+    else if (v.length > maxLen) errors.push(`"${label}" supera el máximo permitido (${v.length}/${maxLen} caracteres).`);
+    return v;
+  };
+
+  const checkOptionalText = (id, label, maxLen) => {
+    const v = val(id);
+    if (v.length > maxLen) errors.push(`"${label}" supera el máximo permitido (${v.length}/${maxLen} caracteres).`);
+    return v;
+  };
+
+  const brandName = checkRequiredText('admBrandName', 'Nombre de la plataforma', 80);
+  const heroTitle = checkRequiredText('admHeroTitle', 'Título principal de portada', 180);
+  const heroSubtitle = checkRequiredText('admHeroSubtitle', 'Subtítulo de portada', 500);
+  const aboutTitle = checkRequiredText('admAboutTitle', 'Título sección Nosotros', 120);
+  const aboutText = checkRequiredText('admAboutText', 'Texto sección Nosotros', 3000);
+  const privacyPolicy = checkRequiredText('admPrivacyPolicy', 'Política de privacidad', 20000);
+  const termsConditions = checkRequiredText('admTermsConditions', 'Términos y condiciones', 20000);
+  const cookiesPolicy = checkRequiredText('admCookiesPolicy', 'Política de cookies', 20000);
+
+  const stat1Value = checkOptionalText('admStat1Val', 'Indicador 1 (valor)', 40);
+  const stat1Label = checkOptionalText('admStat1Lbl', 'Indicador 1 (etiqueta)', 80);
+  const stat2Value = checkOptionalText('admStat2Val', 'Indicador 2 (valor)', 40);
+  const stat2Label = checkOptionalText('admStat2Lbl', 'Indicador 2 (etiqueta)', 80);
+  const stat3Value = checkOptionalText('admStat3Val', 'Indicador 3 (valor)', 40);
+  const stat3Label = checkOptionalText('admStat3Lbl', 'Indicador 3 (etiqueta)', 80);
+  const stat4Value = checkOptionalText('admStat4Val', 'Indicador 4 (valor)', 40);
+  const stat4Label = checkOptionalText('admStat4Lbl', 'Indicador 4 (etiqueta)', 80);
+
+  const rawExtra = val('admExtraEmails');
+  const rawEmailTokens = rawExtra ? rawExtra.split(',').map(s => s.trim()).filter(Boolean) : [];
+  const invalidEmails = rawEmailTokens.filter(e => e.length > 120 || !EMAIL_REGEX.test(e));
+  if (invalidEmails.length > 0) {
+    errors.push(`Correos administradores con formato inválido: ${invalidEmails.join(', ')}.`);
+  }
+  const uniqueEmails = Array.from(new Set(rawEmailTokens.map(e => e.toLowerCase())));
+  if (uniqueEmails.length > 10) {
+    errors.push(`Máximo 10 correos administradores adicionales (ingresaste ${uniqueEmails.length}).`);
+  }
 
   return {
+    ok: errors.length === 0,
+    errors,
     siteConfig: {
-      brandName: val('admBrandName') || DEFAULT_SITE_CONFIG.brandName,
-      heroTitle: val('admHeroTitle') || DEFAULT_SITE_CONFIG.heroTitle,
-      heroSubtitle: val('admHeroSubtitle') || DEFAULT_SITE_CONFIG.heroSubtitle,
-      monthlyPrice,
-      annualMonthsCharged,
-      contactEmail: val('admContactEmail') || DEFAULT_SITE_CONFIG.contactEmail,
-      aboutTitle: val('admAboutTitle') || DEFAULT_SITE_CONFIG.aboutTitle,
-      aboutText: val('admAboutText') || DEFAULT_SITE_CONFIG.aboutText,
-      stat1Value: val('admStat1Val') || DEFAULT_SITE_CONFIG.stat1Value,
-      stat1Label: val('admStat1Lbl') || DEFAULT_SITE_CONFIG.stat1Label,
-      stat2Value: val('admStat2Val') || DEFAULT_SITE_CONFIG.stat2Value,
-      stat2Label: val('admStat2Lbl') || DEFAULT_SITE_CONFIG.stat2Label,
-      stat3Value: val('admStat3Val') || DEFAULT_SITE_CONFIG.stat3Value,
-      stat3Label: val('admStat3Lbl') || DEFAULT_SITE_CONFIG.stat3Label,
-      stat4Value: val('admStat4Val') || DEFAULT_SITE_CONFIG.stat4Value,
-      stat4Label: val('admStat4Lbl') || DEFAULT_SITE_CONFIG.stat4Label,
-      privacyPolicy: val('admPrivacyPolicy') || DEFAULT_SITE_CONFIG.privacyPolicy,
-      termsConditions: val('admTermsConditions') || DEFAULT_SITE_CONFIG.termsConditions,
-      cookiesPolicy: val('admCookiesPolicy') || DEFAULT_SITE_CONFIG.cookiesPolicy
+      brandName,
+      heroTitle,
+      heroSubtitle,
+      monthlyPrice: monthlyNum,
+      annualMonthsCharged: monthsNum,
+      contactEmail,
+      aboutTitle,
+      aboutText,
+      stat1Value,
+      stat1Label,
+      stat2Value,
+      stat2Label,
+      stat3Value,
+      stat3Label,
+      stat4Value,
+      stat4Label,
+      privacyPolicy,
+      termsConditions,
+      cookiesPolicy
     },
-    adminEmails: extraEmails
+    adminEmails: uniqueEmails
   };
 }
 
 /* ==========================================================================
-   EFECTO INTERACTIVO CON CURSOR EN LA TARJETA HERO Y PROTECCIÓN LANDING
+   EFECTO INTERACTIVO CON CURSOR EN LA TARJETA HERO (rAF THROTTLED)
    ========================================================================== */
 export function initLandingInteractions() {
   const stage = document.getElementById('heroInteractiveStage');
@@ -332,33 +460,37 @@ export function initLandingInteractions() {
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   if (stage && card && !reducedMotion) {
-    stage.addEventListener('pointermove', e => {
+    let rafId = 0;
+    let lastClientX = 0;
+    let lastClientY = 0;
+
+    const applyTilt = () => {
+      rafId = 0;
       const rect = stage.getBoundingClientRect();
-      const px = (e.clientX - rect.left) / rect.width;
-      const py = (e.clientY - rect.top) / rect.height;
+      if (!rect.width || !rect.height) return;
+      const px = Math.max(0, Math.min(1, (lastClientX - rect.left) / rect.width));
+      const py = Math.max(0, Math.min(1, (lastClientY - rect.top) / rect.height));
       const rotY = (px - 0.5) * 14;
       const rotX = (0.5 - py) * 12;
       card.style.transform = `perspective(1000px) rotateX(${rotX.toFixed(2)}deg) rotateY(${rotY.toFixed(2)}deg) translateY(-2px)`;
       card.style.setProperty('--mx', `${(px * 100).toFixed(1)}%`);
       card.style.setProperty('--my', `${(py * 100).toFixed(1)}%`);
+    };
+
+    stage.addEventListener('pointermove', e => {
+      lastClientX = e.clientX;
+      lastClientY = e.clientY;
+      if (!rafId) rafId = requestAnimationFrame(applyTilt);
     });
 
     stage.addEventListener('pointerleave', () => {
+      if (rafId) {
+        cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
       card.style.transform = 'perspective(1000px) rotateX(0deg) rotateY(0deg)';
       card.style.setProperty('--mx', '50%');
       card.style.setProperty('--my', '50%');
     });
-  }
-
-  // Disuasión básica contra copia en la portada pública (sin bloquear inputs/formularios)
-  const landing = document.getElementById('landingView');
-  if (landing) {
-    landing.addEventListener('contextmenu', e => {
-      if (!e.target.closest('a[href^="mailto:"]')) e.preventDefault();
-    });
-    landing.addEventListener('copy', e => {
-      if (!e.target.closest('a[href^="mailto:"]')) e.preventDefault();
-    });
-    landing.addEventListener('dragstart', e => e.preventDefault());
   }
 }

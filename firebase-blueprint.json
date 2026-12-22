@@ -2,7 +2,7 @@
   "entities": {
     "UserProfile": {
       "title": "User Profile",
-      "description": "Minimal private user profile storing only the display name extracted from Google Sign-In.",
+      "description": "Minimal private user profile storing only the display name extracted from Google Sign-In. Account deletion must be handled by backend Admin SDK recursiveDelete to prevent orphaned subcollections.",
       "type": "object",
       "properties": {
         "uid": {
@@ -18,7 +18,7 @@
         "updatedAt": {
           "type": "string",
           "format": "date-time",
-          "description": "Last update timestamp."
+          "description": "Server timestamp enforced via updatedAt == request.time."
         }
       },
       "required": ["uid", "displayName", "updatedAt"]
@@ -46,7 +46,10 @@
         "precio_base": { "type": "number" },
         "duracion_texto": { "type": "string", "maxLength": 100 },
         "fecha_de_publicacion_del": { "type": "string", "maxLength": 40 },
+        "fecha_de_ultima_publicaci": { "type": "string", "maxLength": 40 },
         "fecha_de_recepcion_de": { "type": "string", "maxLength": 40 },
+        "adjudicado": { "type": "string", "maxLength": 40 },
+        "valor_adjudicado": { "type": "number" },
         "contratista": { "type": "string", "maxLength": 300 },
         "url_oficial": { "type": "string", "maxLength": 1000 },
         "estadoSeguimiento": {
@@ -103,17 +106,41 @@
       },
       "required": ["ownerId", "processKey", "portal", "entidad", "updatedAt"]
     },
-    "UserMetaState": {
-      "title": "User Meta State",
-      "description": "User folders and favorite process keys.",
+    "UserFolder": {
+      "title": "User Folder",
+      "description": "A private folder document owned by a user (replaces legacy meta/state folders array).",
       "type": "object",
       "properties": {
         "ownerId": { "type": "string", "maxLength": 128 },
-        "folders": { "type": "array", "maxItems": 100 },
-        "starredKeys": { "type": "array", "maxItems": 500 },
+        "id": { "type": "string", "maxLength": 80 },
+        "name": { "type": "string", "maxLength": 100 },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
-      "required": ["ownerId", "folders", "starredKeys", "updatedAt"]
+      "required": ["ownerId", "id", "name", "updatedAt"]
+    },
+    "StarredProcess": {
+      "title": "Starred Process",
+      "description": "A favorite tender reference document owned by a user (replaces legacy meta/state starredKeys array).",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "processKey": { "type": "string", "maxLength": 200 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "processKey", "updatedAt"]
+    },
+    "UserSubscription": {
+      "title": "User Subscription",
+      "description": "Read-only subscription status for a user, written exclusively by backend payment webhooks (Wompi/Mercado Pago) via Firebase Admin SDK.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128 },
+        "status": { "type": "string", "enum": ["active", "past_due", "canceled", "trialing"] },
+        "plan": { "type": "string", "enum": ["monthly", "annual"] },
+        "currentPeriodEnd": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "status", "updatedAt"]
     },
     "SiteConfig": {
       "title": "Site Configuration",
@@ -160,7 +187,7 @@
     },
     "AdminAccess": {
       "title": "Admin Access List",
-      "description": "Authorized Google admin emails managed strictly by existing verified admins.",
+      "description": "Secondary authorized Google admin emails managed strictly by Custom Claim admins.",
       "type": "object",
       "properties": {
         "adminEmails": { "type": "array", "maxItems": 10 },
@@ -173,7 +200,7 @@
   "firestore": {
     "/users/{userId}": {
       "schema": "UserProfile",
-      "description": "Private user profile with only displayName."
+      "description": "Private user profile with only displayName (delete disabled client-side to avoid orphaned subcollections)."
     },
     "/users/{userId}/tracked/{docId}": {
       "schema": "TrackedProcess",
@@ -187,9 +214,20 @@
       "schema": "TrashedProcess",
       "description": "Private hidden/trashed tenders per user."
     },
+    "/users/{userId}/folders/{folderId}": {
+      "schema": "UserFolder",
+      "description": "Private folder documents per user."
+    },
+    "/users/{userId}/starred/{docId}": {
+      "schema": "StarredProcess",
+      "description": "Private favorite process references per user."
+    },
     "/users/{userId}/meta/{metaId}": {
-      "schema": "UserMetaState",
-      "description": "Private folders list and favorite tender keys (docId: state)."
+      "description": "Legacy singleton 'state' readable/deletable by owner solely for automatic one-time migration to /folders and /starred."
+    },
+    "/subscriptions/{userId}": {
+      "schema": "UserSubscription",
+      "description": "User subscription state: owner read-only, written exclusively by payment backend/Admin SDK."
     },
     "/siteConfig/{configId}": {
       "schema": "SiteConfig",

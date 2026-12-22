@@ -1,17 +1,18 @@
 /* ==========================================================================
    js/detail-modal.js — Vista de detalle completo bajo demanda (SECOP I y II)
    - Modal amplio accesible (<dialog>) + apertura en nueva pestaña (#/contrato/{fuente}/{id})
-   - Consulta sin $select restrictivo para obtener el 100% de campos de Datos Abiertos
-   - 8 secciones estructuradas + tabla técnica clave-valor colapsable con buscador
-   - Construcción 100% DOM segura (sin innerHTML no sanitizado)
+   - Control de carreras por token de solicitud, restauración de document.title
+   - Sincronización en vivo del badge de seguimiento + precalculo y debounce en Sección 8
+   - Construcción 100% DOM segura (sin innerHTML no sanitizado) con sprite SVG
    ========================================================================== */
 
 import {
   el,
+  svgUse,
   validateExternalUrl,
   formatDateBogota,
   formatCop
-} from './security.js?v=6';
+} from './security.js?v=7';
 import {
   fetchContractDetail,
   extraerEnlace,
@@ -19,7 +20,7 @@ import {
   obtenerClaveUnica,
   obtenerIdDetalle,
   abortScope
-} from './secop-api.js?v=6';
+} from './secop-api.js?v=7';
 
 const EMPTY_VALUE = 'No registrado en SECOP';
 
@@ -146,8 +147,11 @@ const FIELD_LABELS = {
 
 let savedScrollY = 0;
 let previousFocusEl = null;
+let previousDocumentTitle = '';
 let currentStandaloneMode = false;
 let currentContext = null;
+let activeRequestSeq = 0;
+let openDetailTrackingSync = null;
 
 function isMeaningful(val) {
   if (val == null) return false;
@@ -204,9 +208,13 @@ function formatRawValueForTable(key, val) {
   return { type: 'text', text: str };
 }
 
+function buildRelativeHashHref(portal, id) {
+  return `#/contrato/${encodeURIComponent(portal)}/${encodeURIComponent(id)}`;
+}
+
 function buildDirectHashUrl(portal, id) {
   const base = window.location.href.split('#')[0];
-  return `${base}#/contrato/${encodeURIComponent(portal)}/${encodeURIComponent(id)}`;
+  return `${base}${buildRelativeHashHref(portal, id)}`;
 }
 
 function buildSkeletonView() {
@@ -269,6 +277,12 @@ function pickFirst(raw, keys) {
   return null;
 }
 
+function setBtnIconLabel(btn, iconName, labelText) {
+  btn.textContent = '';
+  btn.appendChild(svgUse(iconName, { width: 15, height: 15 }));
+  btn.appendChild(document.createTextNode(` ${labelText}`));
+}
+
 function renderFullDetailContent(container, detail, actions) {
   container.textContent = '';
   const { portal, raw, normalized, fromCache } = detail;
@@ -276,13 +290,13 @@ function renderFullDetailContent(container, detail, actions) {
   const estadoInfo = clasificarEstado(normalized);
   const officialUrl = extraerEnlace({ ...normalized, ...raw });
   const detailId = obtenerIdDetalle(normalized);
+  const relativeHashHref = buildRelativeHashHref(portal, detailId);
   const directHashUrl = buildDirectHashUrl(portal, detailId);
   const clave = obtenerClaveUnica(normalized);
   const trackedReg = actions.getTracked(clave);
   const isTracked = Boolean(trackedReg);
   const isStarred = Boolean(actions.isStarred(clave));
 
-  // Keys ya cubiertas en secciones 1..7 para distinguir los campos técnicos restantes
   const shownKeys = new Set();
   const useVal = (...keys) => {
     keys.forEach(k => shownKeys.add(k));
@@ -316,11 +330,18 @@ function renderFullDetailContent(container, detail, actions) {
   });
   container.appendChild(navTabs);
 
-  // Encabezado resumen superior (KPIs clave del proceso)
   const precioOficialRaw = useVal('precio_base', 'cuantia_proceso');
   const valorAdjRaw = useVal('valor_total_adjudicacion', 'cuantia_contrato');
   const fechaPubRaw = useVal('fecha_de_publicacion_del', 'fecha_de_cargue_en_el_secop');
   const fechaCierreRaw = useVal('fecha_de_recepcion_de');
+
+  const trackedBadge = el('span', {
+    className: 'fresh-pill is-stage',
+    hidden: !isTracked,
+    text: isTracked
+      ? `En seguimiento · ${trackedReg._estadoSeguimiento || 'Por revisar'}${trackedReg._carpeta ? ` · ${trackedReg._carpeta}` : ''}`
+      : ''
+  });
 
   const topBar = el(
     'div',
@@ -335,9 +356,7 @@ function renderFullDetailContent(container, detail, actions) {
       }),
       el('span', { className: 'tag tag-green', text: isS1 ? 'SECOP I' : 'SECOP II' }),
       el('span', { className: `status-badge ${estadoInfo.cls}`, text: `${estadoInfo.icon} ${estadoInfo.label}` }),
-      isTracked
-        ? el('span', { className: 'fresh-pill', text: `En seguimiento · ${trackedReg._estadoSeguimiento || 'Por revisar'}` })
-        : null,
+      trackedBadge,
       fromCache
         ? el('span', { className: 'tag', text: 'Caché reciente' })
         : null
@@ -535,26 +554,64 @@ function renderFullDetailContent(container, detail, actions) {
   // SECCIÓN 7: Enlaces oficiales y acciones
   const trackBtn = el('button', {
     type: 'button',
-    className: `btn ${isTracked ? 'btn-outline-green' : 'btn-primary'}`,
-    text: isTracked ? '📡 En seguimiento (quitar)' : '📡 Guardar en seguimientos',
-    onClick: async () => {
-      await actions.onToggleTrack(normalized);
-      const nowTracked = Boolean(actions.getTracked(clave));
-      trackBtn.textContent = nowTracked ? '📡 En seguimiento (quitar)' : '📡 Guardar en seguimientos';
-      trackBtn.className = `btn ${nowTracked ? 'btn-outline-green' : 'btn-primary'}`;
+    className: `btn ${isTracked ? 'btn-outline-green' : 'btn-primary'}`
+  });
+  setBtnIconLabel(trackBtn, 'track', isTracked ? 'En seguimiento (quitar)' : 'Guardar en seguimientos');
+
+  const syncTrackedUI = reg => {
+    const nowTracked = Boolean(reg);
+    setBtnIconLabel(trackBtn, 'track', nowTracked ? 'En seguimiento (quitar)' : 'Guardar en seguimientos');
+    trackBtn.className = `btn ${nowTracked ? 'btn-outline-green' : 'btn-primary'}`;
+    trackedBadge.hidden = !nowTracked;
+    if (nowTracked) {
+      trackedBadge.textContent = `En seguimiento · ${reg._estadoSeguimiento || 'Por revisar'}${reg._carpeta ? ` · ${reg._carpeta}` : ''}`;
     }
+  };
+
+  openDetailTrackingSync = (targetKey, reg) => {
+    if (targetKey === clave) syncTrackedUI(reg);
+  };
+
+  trackBtn.addEventListener('click', async () => {
+    await actions.onToggleTrack(normalized);
+    syncTrackedUI(actions.getTracked(clave));
   });
 
   const starBtn = el('button', {
     type: 'button',
-    className: 'btn',
-    text: isStarred ? '★ Quitar favorito' : '☆ Marcar favorito',
-    onClick: async () => {
-      await actions.onToggleStar(normalized);
-      const nowStarred = Boolean(actions.isStarred(clave));
-      starBtn.textContent = nowStarred ? '★ Quitar favorito' : '☆ Marcar favorito';
-    }
+    className: 'btn'
   });
+  setBtnIconLabel(starBtn, 'star', isStarred ? 'Quitar favorito' : 'Marcar favorito');
+  starBtn.addEventListener('click', async () => {
+    await actions.onToggleStar(normalized);
+    const nowStarred = Boolean(actions.isStarred(clave));
+    setBtnIconLabel(starBtn, 'star', nowStarred ? 'Quitar favorito' : 'Marcar favorito');
+  });
+
+  const folderBtn = el('button', {
+    type: 'button',
+    className: 'btn',
+    onClick: () => actions.onOpenFolder(normalized)
+  });
+  setBtnIconLabel(folderBtn, 'folder', 'Asignar carpeta y nota');
+
+  const copyLinkBtn = el('button', {
+    type: 'button',
+    className: 'btn',
+    onClick: () => copyText(directHashUrl, 'Enlace directo al detalle copiado.', actions.onToast)
+  });
+  setBtnIconLabel(copyLinkBtn, 'copy', 'Copiar enlace directo');
+
+  const copyNumBtn = el('button', {
+    type: 'button',
+    className: 'btn',
+    onClick: () => copyText(
+      referencia !== EMPTY_VALUE ? referencia : idUnico,
+      'Número de proceso copiado.',
+      actions.onToast
+    )
+  });
+  setBtnIconLabel(copyNumBtn, 'doc', 'Copiar número de proceso');
 
   const sec7Body = el(
     'div',
@@ -566,50 +623,42 @@ function renderFullDetailContent(container, detail, actions) {
         href: officialUrl,
         target: '_blank',
         rel: 'noopener noreferrer',
-        className: 'btn btn-primary',
-        text: `Abrir proceso oficial en ${isS1 ? 'SECOP I' : 'SECOP II'} ↗`
-      }),
+        className: 'btn btn-primary'
+      }, svgUse('external', { width: 14, height: 14 }), ` Abrir proceso oficial en ${isS1 ? 'SECOP I' : 'SECOP II'}`),
       el('a', {
-        href: directHashUrl,
+        href: relativeHashHref,
         target: '_blank',
         rel: 'noopener noreferrer',
-        className: 'btn btn-outline-green',
-        text: 'Abrir detalle en nueva pestaña ↗'
-      }),
+        className: 'btn btn-outline-green'
+      }, svgUse('external', { width: 14, height: 14 }), ' Abrir detalle en nueva pestaña'),
       trackBtn,
       starBtn,
-      el('button', {
-        type: 'button',
-        className: 'btn',
-        text: '📁 Asignar carpeta y nota',
-        onClick: () => actions.onOpenFolder(normalized)
-      }),
-      el('button', {
-        type: 'button',
-        className: 'btn',
-        text: '🔗 Copiar enlace directo',
-        onClick: () => copyText(directHashUrl, 'Enlace directo al detalle copiado.', actions.onToast)
-      }),
-      el('button', {
-        type: 'button',
-        className: 'btn',
-        text: '📋 Copiar número de proceso',
-        onClick: () => copyText(
-          referencia !== EMPTY_VALUE ? referencia : idUnico,
-          'Número de proceso copiado.',
-          actions.onToast
-        )
-      })
+      folderBtn,
+      copyLinkBtn,
+      copyNumBtn
     )
   );
   container.appendChild(buildSectionCard('sec-acciones', 7, 'Enlaces oficiales y acciones', sec7Body));
 
-  // SECCIÓN 8: Todos los campos técnicos restantes (Vista "Datos completos de SECOP")
-  const allEntries = Object.entries(raw).sort(([a], [b]) => a.localeCompare(b, 'es'));
-  const remainingEntries = allEntries.filter(([k]) => !shownKeys.has(k));
+  // SECCIÓN 8: Todos los campos técnicos restantes (precalculado + debounce 100 ms)
+  const precomputedAll = Object.entries(raw)
+    .sort(([a], [b]) => a.localeCompare(b, 'es'))
+    .map(([k, v]) => {
+      const label = humanizeKey(k);
+      const formatted = formatRawValueForTable(k, v);
+      return {
+        key: k,
+        label,
+        formatted,
+        searchText: `${k} ${label} ${formatted.text}`.toLowerCase(),
+        isRemaining: !shownKeys.has(k)
+      };
+    });
+  const precomputedRemaining = precomputedAll.filter(item => item.isRemaining);
 
   let showAllMode = false;
   let searchQuery = '';
+  let searchTimer = null;
 
   const techFilterInput = el('input', {
     type: 'search',
@@ -621,7 +670,7 @@ function renderFullDetailContent(container, detail, actions) {
   const toggleAllBtn = el('button', {
     type: 'button',
     className: 'btn btn-sm',
-    text: `Ver todos (${allEntries.length})`
+    text: `Ver todos (${precomputedAll.length})`
   });
 
   const techCountLabel = el('span', { className: 'detail-tech-count' });
@@ -629,15 +678,9 @@ function renderFullDetailContent(container, detail, actions) {
 
   const renderTechRows = () => {
     techTbody.textContent = '';
-    const source = showAllMode ? allEntries : remainingEntries;
+    const source = showAllMode ? precomputedAll : precomputedRemaining;
     const q = searchQuery.trim().toLowerCase();
-    const filtered = q
-      ? source.filter(([k, v]) => {
-          const label = humanizeKey(k).toLowerCase();
-          const formatted = formatRawValueForTable(k, v).text.toLowerCase();
-          return k.toLowerCase().includes(q) || label.includes(q) || formatted.includes(q);
-        })
-      : source;
+    const filtered = q ? source.filter(entry => entry.searchText.includes(q)) : source;
 
     techCountLabel.textContent = `Mostrando ${filtered.length} de ${source.length} campo(s)`;
     const frag = document.createDocumentFragment();
@@ -649,8 +692,8 @@ function renderFullDetailContent(container, detail, actions) {
         )
       );
     } else {
-      filtered.forEach(([k, v]) => {
-        const formatted = formatRawValueForTable(k, v);
+      filtered.forEach(entry => {
+        const { key, label, formatted } = entry;
         let valueCell;
         if (formatted.type === 'link') {
           valueCell = el('td', null,
@@ -672,8 +715,8 @@ function renderFullDetailContent(container, detail, actions) {
         frag.appendChild(
           el('tr', null,
             el('th', { scope: 'row' },
-              el('div', { className: 'detail-tech-key-label', text: humanizeKey(k) }),
-              el('code', { className: 'detail-tech-key-code', text: k })
+              el('div', { className: 'detail-tech-key-label', text: label }),
+              el('code', { className: 'detail-tech-key-code', text: key })
             ),
             valueCell
           )
@@ -685,14 +728,15 @@ function renderFullDetailContent(container, detail, actions) {
 
   techFilterInput.addEventListener('input', e => {
     searchQuery = e.target.value;
-    renderTechRows();
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(renderTechRows, 100);
   });
 
   toggleAllBtn.addEventListener('click', () => {
     showAllMode = !showAllMode;
     toggleAllBtn.textContent = showAllMode
-      ? `Solo restantes (${remainingEntries.length})`
-      : `Ver todos (${allEntries.length})`;
+      ? `Solo restantes (${precomputedRemaining.length})`
+      : `Ver todos (${precomputedAll.length})`;
     renderTechRows();
   });
 
@@ -703,7 +747,7 @@ function renderFullDetailContent(container, detail, actions) {
     { className: 'detail-tech-details' },
     el('summary', {
       className: 'detail-tech-summary',
-      text: `Datos completos de SECOP · ${remainingEntries.length} campos técnicos adicionales (${allEntries.length} en total)`
+      text: `Datos completos de SECOP · ${precomputedRemaining.length} campos técnicos adicionales (${precomputedAll.length} en total)`
     }),
     el('div', { className: 'detail-tech-controls' }, techFilterInput, toggleAllBtn, techCountLabel),
     el('div', { className: 'detail-tech-table-wrap' },
@@ -743,7 +787,7 @@ function renderErrorView(container, message, onRetry) {
       el('button', {
         type: 'button',
         className: 'btn btn-primary',
-        text: '↻ Reintentar',
+        text: 'Reintentar',
         onClick: onRetry
       })
     )
@@ -751,7 +795,15 @@ function renderErrorView(container, message, onRetry) {
 }
 
 function restoreAfterClose() {
+  activeRequestSeq++;
   abortScope('detail');
+  openDetailTrackingSync = null;
+
+  if (previousDocumentTitle) {
+    document.title = previousDocumentTitle;
+    previousDocumentTitle = '';
+  }
+
   if (currentStandaloneMode) {
     currentStandaloneMode = false;
     if (window.location.hash.startsWith('#/contrato/')) {
@@ -778,6 +830,12 @@ function ensureDialogListeners(dialog) {
   });
 }
 
+export function syncOpenDetailTrackedState(clave, trackedReg) {
+  if (typeof openDetailTrackingSync === 'function') {
+    openDetailTrackingSync(clave, trackedReg);
+  }
+}
+
 export async function openContractDetail({
   portal,
   id,
@@ -797,15 +855,21 @@ export async function openContractDetail({
   if (!dialog || !bodyEl) return;
   ensureDialogListeners(dialog);
 
-  savedScrollY = window.scrollY;
-  previousFocusEl = document.activeElement;
+  const reqToken = ++activeRequestSeq;
+  if (!dialog.open) {
+    savedScrollY = window.scrollY;
+    previousFocusEl = document.activeElement;
+    previousDocumentTitle = document.title;
+  }
+
   currentStandaloneMode = Boolean(standalone);
   currentContext = { portal, id, previewItem, actions };
+  openDetailTrackingSync = null;
 
   dialog.classList.toggle('is-standalone', currentStandaloneMode);
 
   const safePortal = portal === 'S1' ? 'S1' : 'S2';
-  const directHashUrl = buildDirectHashUrl(safePortal, id);
+  const relativeHashHref = buildRelativeHashHref(safePortal, id);
 
   if (titleEl) {
     titleEl.textContent = previewItem
@@ -818,7 +882,7 @@ export async function openContractDetail({
       : `${safePortal === 'S1' ? 'SECOP I' : 'SECOP II'} · Consultando Datos Abiertos...`;
   }
   if (newTabLink) {
-    newTabLink.setAttribute('href', directHashUrl);
+    newTabLink.setAttribute('href', relativeHashHref);
     newTabLink.style.display = currentStandaloneMode ? 'none' : 'inline-flex';
   }
   if (closeFootBtn) {
@@ -831,30 +895,39 @@ export async function openContractDetail({
     closeFootBtn.onclick = () => dialog.close();
   }
 
+  const applyDetailResult = (detail, token) => {
+    if (token !== activeRequestSeq || !dialog.open) return;
+    if (titleEl) {
+      titleEl.textContent = `Detalle · ${detail.normalized.referencia_del_proceso || id}`;
+    }
+    if (subEl) {
+      subEl.textContent = `${safePortal === 'S1' ? 'SECOP I' : 'SECOP II'} · ${detail.normalized.entidad}`;
+    }
+    renderFullDetailContent(bodyEl, detail, actions);
+    document.title = `${detail.normalized.referencia_del_proceso || id} | SECOP Licitaciones`;
+  };
+
   const loadData = async (forceRefresh = false) => {
+    const localToken = forceRefresh ? ++activeRequestSeq : reqToken;
     bodyEl.textContent = '';
     bodyEl.appendChild(buildSkeletonView());
     if (refreshBtn) refreshBtn.disabled = true;
 
     try {
-      const detail = await fetchContractDetail(safePortal, id, { forceRefresh });
-      if (titleEl) {
-        titleEl.textContent = `Detalle · ${detail.normalized.referencia_del_proceso || id}`;
-      }
-      if (subEl) {
-        subEl.textContent = `${safePortal === 'S1' ? 'SECOP I' : 'SECOP II'} · ${detail.normalized.entidad}`;
-      }
-      renderFullDetailContent(bodyEl, detail, actions);
-      document.title = `${detail.normalized.referencia_del_proceso || id} | SECOP Licitaciones`;
+      const detail = await fetchContractDetail(safePortal, id, {
+        forceRefresh,
+        onRevalidated: fresh => applyDetailResult(fresh, localToken)
+      });
+      applyDetailResult(detail, localToken);
     } catch (err) {
-      if (err && err.isUserAbort) return;
+      if (localToken !== activeRequestSeq || (err && err.isUserAbort)) return;
       renderErrorView(
         bodyEl,
         err && err.message ? err.message : 'Error de red al consultar Datos Abiertos.',
         () => loadData(true)
       );
     } finally {
-      if (refreshBtn) refreshBtn.disabled = false;
+      if (localToken === activeRequestSeq && refreshBtn) refreshBtn.disabled = false;
     }
   };
 

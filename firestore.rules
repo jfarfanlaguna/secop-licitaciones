@@ -5,17 +5,26 @@ rules_version = '2';
 // ===============================================================
 //
 // This security rules file assumes the following data structures
-// (aligned 100% with firebase-blueprint.json):
+// (aligned 100% with firebase-blueprint.json and firebase-client.js).
+//
+// Admin bootstrap note:
+//   No admin email is hardcoded in this file. Initial admin access is
+//   granted via Firebase Admin SDK Custom Claim (`admin == true`) using
+//   `scripts/set-admin-claim.mjs`. Once an admin with the Custom Claim
+//   creates `/siteConfig/admins`, secondary verified Google admin emails
+//   listed in `adminEmails` are also recognized by `isAdmin()`.
 //
 // 1. Collection: /users/{userId}  (UserProfile)
 //    Document ID: Firebase Auth UID ({userId})
+//    Client-side delete is disabled to prevent orphaned subcollections;
+//    account deletion must be executed via Cloud Function / Admin SDK recursiveDelete.
 //    Fields:
 //      - uid: string (required, immutable, 1..128 chars, == userId == request.auth.uid)
 //      - displayName: string (required, 1..100 chars)
-//      - updatedAt: timestamp (required, written via serverTimestamp())
+//      - updatedAt: timestamp (required, == request.time via serverTimestamp())
 //
 // 2. Subcollection: /users/{userId}/tracked/{docId}  (TrackedProcess)
-//    Document ID: Stable tender key per user
+//    Document ID: Stable deterministic tender key per user (safeDocId)
 //    Fields:
 //      - ownerId: string (required, immutable, 1..128 chars, == userId)
 //      - processKey: string (required, immutable, 1..200 chars)
@@ -35,9 +44,12 @@ rules_version = '2';
 //      - precio_base: number (optional, 0..1000000000000000)
 //      - duracion_texto: string (optional, 0..100 chars)
 //      - fecha_de_publicacion_del: string (optional, 0..40 chars)
+//      - fecha_de_ultima_publicaci: string (optional, 0..40 chars)
 //      - fecha_de_recepcion_de: string (optional, 0..40 chars)
+//      - adjudicado: string (optional, 0..40 chars)
+//      - valor_adjudicado: number (optional, 0..1000000000000000)
 //      - contratista: string (optional, 0..300 chars)
-//      - url_oficial: string (optional, empty or valid http(s) URL <= 1000 chars)
+//      - url_oficial: string (optional, empty or official HTTPS procurement URL <= 1000 chars)
 //      - estadoSeguimiento: string (required, enum: ['Por revisar', 'Estudiando pliegos',
 //          'Preparando oferta', 'Presentada', 'Adjudicada', 'Descartada'])
 //      - notaSeguimiento: string (optional, 0..2000 chars)
@@ -46,7 +58,7 @@ rules_version = '2';
 //      - checklist: map (optional, <= 10 keys, allowed checklist keys with bool values)
 //      - novedad: string (optional, 0..500 chars)
 //      - fechaGuardado: string (optional, 0..20 chars)
-//      - updatedAt: timestamp (required)
+//      - updatedAt: timestamp (required, == request.time)
 //
 // 3. Subcollection: /users/{userId}/profiles/{profileId}  (SearchProfile)
 //    Document ID: Profile ID ({profileId})
@@ -66,10 +78,10 @@ rules_version = '2';
 //      - maxPrice: string (optional, 0..30 chars)
 //      - fecha: string (optional, 0..10 chars)
 //      - fija: bool (required)
-//      - updatedAt: timestamp (required)
+//      - updatedAt: timestamp (required, == request.time)
 //
 // 4. Subcollection: /users/{userId}/trash/{docId}  (TrashedProcess)
-//    Document ID: Stable tender key per user
+//    Document ID: Stable deterministic tender key per user (safeDocId)
 //    Fields:
 //      - ownerId: string (required, immutable, 1..128 chars, == userId)
 //      - processKey: string (required, immutable, 1..200 chars)
@@ -78,18 +90,41 @@ rules_version = '2';
 //      - referencia_del_proceso: string (optional, 0..200 chars)
 //      - nombre_del_procedimiento: string (optional, 0..500 chars)
 //      - fechaPapelera: string (optional, 0..20 chars)
-//      - updatedAt: timestamp (required)
+//      - updatedAt: timestamp (required, == request.time)
 //
-// 5. Subcollection: /users/{userId}/meta/{metaId}  (UserMetaState)
-//    Document ID: Singleton 'state' only (metaId == 'state')
+// 5. Subcollection: /users/{userId}/folders/{folderId}  (UserFolder)
+//    Document ID: Deterministic folder ID ({folderId})
 //    Fields:
 //      - ownerId: string (required, immutable, 1..128 chars, == userId)
-//      - folders: list (required, 0..100 items, leading/trailing strings 1..100 chars)
-//      - starredKeys: list (required, 0..500 items, leading/trailing strings 1..200 chars)
-//      - updatedAt: timestamp (required)
+//      - id: string (required, immutable, 1..80 chars, == folderId)
+//      - name: string (required, 1..100 chars)
+//      - updatedAt: timestamp (required, == request.time)
 //
-// 6. Collection: /siteConfig/{configId}
-//    6a. Document ID: 'public'  (SiteConfig)
+// 6. Subcollection: /users/{userId}/starred/{docId}  (StarredProcess)
+//    Document ID: Deterministic tender key ({docId})
+//    Fields:
+//      - ownerId: string (required, immutable, 1..128 chars, == userId)
+//      - processKey: string (required, immutable, 1..200 chars)
+//      - updatedAt: timestamp (required, == request.time)
+//
+// 7. Subcollection: /users/{userId}/meta/{metaId}  (Legacy migration-only)
+//    Document ID: Singleton 'state' only (metaId == 'state')
+//    Owner may only `get` and `delete` to perform one-time automatic migration
+//    into /folders and /starred. All creates/updates/lists are denied.
+//
+// 8. Collection: /subscriptions/{userId}  (UserSubscription)
+//    Document ID: Firebase Auth UID ({userId})
+//    Written exclusively by payment backend/webhooks (Wompi/Mercado Pago) via Admin SDK.
+//    Owner has read-only `get` access; all client writes and `list` are denied.
+//    Fields (server-managed):
+//      - uid: string (1..128 chars)
+//      - status: string (enum: ['active', 'past_due', 'canceled', 'trialing'])
+//      - plan: string (optional, enum: ['monthly', 'annual'])
+//      - currentPeriodEnd: timestamp (optional)
+//      - updatedAt: timestamp
+//
+// 9. Collection: /siteConfig/{configId}
+//    9a. Document ID: 'public'  (SiteConfig)
 //        Public landing page content, subscription pricing, contact info, and legal policies.
 //        Fields:
 //          - brandName: string (required, 1..80 chars)
@@ -111,35 +146,40 @@ rules_version = '2';
 //          - privacyPolicy: string (required, 1..20000 chars)
 //          - termsConditions: string (required, 1..20000 chars)
 //          - cookiesPolicy: string (required, 1..20000 chars)
-//          - updatedAt: timestamp (required)
+//          - updatedAt: timestamp (required, == request.time)
 //          - updatedBy: string (required, 1..128 chars, == request.auth.uid)
 //
-//    6b. Document ID: 'admins'  (AdminAccess)
-//        Secondary authorized Google admin emails managed strictly by existing verified admins
-//        (single bootstrap admin: jfarfanlaguna@gmail.com; all secondary admins managed here).
+//    9b. Document ID: 'admins'  (AdminAccess)
+//        Secondary authorized Google admin emails managed strictly by Primary Admins
+//        (Firebase Auth Custom Claim `admin == true` provisioned via `scripts/set-admin-claim.mjs`).
+//        Secondary admins can read `/siteConfig/admins` and edit `/siteConfig/public`,
+//        but cannot modify `/siteConfig/admins` (prevents transitive privilege escalation).
 //        Fields:
 //          - adminEmails: list (required, 0..10 items, every element valid canonical lowercase email 3..120 chars)
-//          - updatedAt: timestamp (required)
+//          - updatedAt: timestamp (required, == request.time)
 //          - updatedBy: string (required, 1..128 chars, == request.auth.uid)
 //
 // ===============================================================
 // Principal Access Matrix
 // ===============================================================
 //
-// Principal              | /users/{uid} & subcollections       | /siteConfig/public     | /siteConfig/admins     | Other paths
-// -----------------------+-------------------------------------+------------------------+------------------------+------------
-// Unauthenticated        | DENY all                            | get only; DENY list,   | DENY all               | DENY all
-//                        |                                     | create, update, delete |                        |
-// Signed-in Google user  | Own uid only:                       | get only; DENY list,   | DENY all               | DENY all
-// (non-admin)            |  /users/{uid}: get/create/upd/del   | create, update, delete |                        |
-//                        |  (DENY list);                       |                        |                        |
-//                        |  tracked/profiles/trash: full CRUD; |                        |                        |
-//                        |  meta/state: get/create/upd/del     |                        |                        |
-//                        |  (DENY list). Other uids: DENY all. |                        |                        |
-// Verified Google Admin  | Own uid only (same as above;        | get, create, update    | get, create, update    | DENY all
-// (single bootstrap      | DENY other users' private data)     | (strict schema);       | (strict schema);       |
-//  jfarfanlaguna@gmail   |                                     | DENY list, delete      | DENY list, delete      |
-//  or listed in admins)  |                                     |                        |                        |
+// Principal               | /users/{uid} & subcollections            | /subscriptions/{uid}  | /siteConfig/public     | /siteConfig/admins     | Other
+// ------------------------+------------------------------------------+-----------------------+------------------------+------------------------+------
+// Unauthenticated         | DENY all                                 | DENY all              | get only; DENY list,   | DENY all               | DENY
+//                         |                                          |                       | create, update, delete |                        |
+// Signed-in Google user   | Own uid only:                            | Own uid: get only;    | get only; DENY list,   | DENY all               | DENY
+// (non-admin)             |  /users/{uid}: get/create/update         | DENY list/write.      | create, update, delete |                        |
+//                         |  (DENY list, delete);                    | Other uids: DENY all. |                        |                        |
+//                         |  tracked/profiles/trash/folders/starred: |                       |                        |                        |
+//                         |  full CRUD with strict validation;       |                       |                        |                        |
+//                         |  meta/state: get/delete only (migration).|                       |                        |                        |
+//                         | Other uids: DENY all.                    |                       |                        |                        |
+// Secondary Google Admin  | Own uid only (same as above;             | Own uid: get only;    | get, create, update    | get only; DENY list,   | DENY
+// (listed in              | DENY other users' private data)          | DENY list/write.      | (strict schema);       | create, update, delete |
+//  /siteConfig/admins)    |                                          |                       | DENY list, delete      |                        |
+// Primary Google Admin    | Own uid only (same as above;             | Own uid: get only;    | get, create, update    | get, create, update    | DENY
+// (Custom Claim           | DENY other users' private data)          | DENY list/write.      | (strict schema);       | (strict schema);       |
+//  admin == true)         |                                          |                       | DENY list, delete      | DENY list, delete      |
 //
 // ===============================================================
 
@@ -169,19 +209,50 @@ service cloud.firestore {
         request.auth.token.email.lower() in adminData.adminEmails;
     }
 
-    function isAdmin() {
+    function isPrimaryAdmin() {
       return isAuthenticated() &&
+        'email_verified' in request.auth.token &&
+        request.auth.token.email_verified == true &&
+        'admin' in request.auth.token &&
+        request.auth.token.admin == true;
+    }
+
+    function isAdmin() {
+      return isPrimaryAdmin() || (
+        isAuthenticated() &&
         'email_verified' in request.auth.token &&
         request.auth.token.email_verified == true &&
         'email' in request.auth.token &&
         request.auth.token.email is string &&
+        exists(/databases/$(database)/documents/siteConfig/admins) &&
+        isListedAdminEmail()
+      );
+    }
+
+    // Subscription access helper (Wompi / Mercado Pago readiness):
+    // Currently inactive while REQUIRE_ACTIVE_SUB == false in firebase-client.js.
+    // Once payment webhooks are connected and REQUIRE_ACTIVE_SUB is switched to true,
+    // enforce paid access on private user subcollections (tracked, profiles, trash,
+    // folders, starred) by replacing `isOwner(userId)` with:
+    //   `isOwner(userId) && (hasActiveSubscription() || isAdmin())`
+    function hasActiveSubscriptionDoc() {
+      let subData = get(/databases/$(database)/documents/subscriptions/$(request.auth.uid)).data;
+      return 'status' in subData &&
+        subData.status == 'active' &&
         (
-          request.auth.token.email.lower() == 'jfarfanlaguna@gmail.com' ||
-          (
-            exists(/databases/$(database)/documents/siteConfig/admins) &&
-            isListedAdminEmail()
-          )
+          !('currentPeriodEnd' in subData) ||
+          (subData.currentPeriodEnd is timestamp && subData.currentPeriodEnd > request.time)
         );
+    }
+
+    function hasActiveSubscription() {
+      return isAuthenticated() && (
+        ('activeSub' in request.auth.token && request.auth.token.activeSub == true) ||
+        (
+          exists(/databases/$(database)/documents/subscriptions/$(request.auth.uid)) &&
+          hasActiveSubscriptionDoc()
+        )
+      );
     }
 
     function uidUnchanged(data, userId) {
@@ -192,8 +263,8 @@ service cloud.firestore {
         data.uid == request.auth.uid;
     }
 
-    function uidNotModified() {
-      return request.resource.data.uid == resource.data.uid;
+    function uidNotModified(userId) {
+      return resource.data.get('uid', userId) == request.resource.data.uid;
     }
 
     function ownerIdMatches(data, userId) {
@@ -204,8 +275,8 @@ service cloud.firestore {
         data.ownerId == request.auth.uid;
     }
 
-    function ownerIdNotModified() {
-      return request.resource.data.ownerId == resource.data.ownerId;
+    function ownerIdNotModified(userId) {
+      return resource.data.get('ownerId', userId) == request.resource.data.ownerId;
     }
 
     function isValidString(val, minLen, maxLen) {
@@ -244,10 +315,11 @@ service cloud.firestore {
         (emails.size() < 10 || isValidLowercaseEmail(emails[9]));
     }
 
+    // Strict HTTPS allowlist limited to official Colombian procurement domains
     function isValidUrl(url) {
       return url is string &&
         url.size() <= 1000 &&
-        url.matches('^https?://[a-zA-Z0-9][a-zA-Z0-9.-]*[.][a-zA-Z]{2,}(:[0-9]{1,5})?(/.*)?$');
+        url.matches('^https://([a-zA-Z0-9-]+\\.)*(secop\\.gov\\.co|contratos\\.gov\\.co|colombiacompra\\.gov\\.co|datos\\.gov\\.co)(:[0-9]{1,5})?(/.*)?$');
     }
 
     function isValidOptionalUrl(data, field) {
@@ -298,7 +370,7 @@ service cloud.firestore {
         data.keys().hasOnly(['uid', 'displayName', 'updatedAt']) &&
         uidUnchanged(data, userId) &&
         isValidString(data.displayName, 1, 100) &&
-        data.updatedAt is timestamp;
+        data.updatedAt == request.time;
     }
 
     function isValidTrackedProcess(data, userId) {
@@ -330,7 +402,10 @@ service cloud.firestore {
           'precio_base',
           'duracion_texto',
           'fecha_de_publicacion_del',
+          'fecha_de_ultima_publicaci',
           'fecha_de_recepcion_de',
+          'adjudicado',
+          'valor_adjudicado',
           'contratista',
           'url_oficial',
           'estadoSeguimiento',
@@ -364,7 +439,14 @@ service cloud.firestore {
         )) &&
         isValidOptionalString(data, 'duracion_texto', 0, 100) &&
         isValidOptionalString(data, 'fecha_de_publicacion_del', 0, 40) &&
+        isValidOptionalString(data, 'fecha_de_ultima_publicaci', 0, 40) &&
         isValidOptionalString(data, 'fecha_de_recepcion_de', 0, 40) &&
+        isValidOptionalString(data, 'adjudicado', 0, 40) &&
+        (!('valor_adjudicado' in data) || (
+          data.valor_adjudicado is number &&
+          data.valor_adjudicado >= 0 &&
+          data.valor_adjudicado <= 1000000000000000
+        )) &&
         isValidOptionalString(data, 'contratista', 0, 300) &&
         isValidOptionalUrl(data, 'url_oficial') &&
         isValidEstadoSeguimiento(data.estadoSeguimiento) &&
@@ -374,7 +456,7 @@ service cloud.firestore {
         (!('checklist' in data) || isValidChecklist(data.checklist)) &&
         isValidOptionalString(data, 'novedad', 0, 500) &&
         isValidOptionalString(data, 'fechaGuardado', 0, 20) &&
-        data.updatedAt is timestamp;
+        data.updatedAt == request.time;
     }
 
     function isValidSearchProfile(data, userId, profileId) {
@@ -423,7 +505,7 @@ service cloud.firestore {
         isValidOptionalString(data, 'maxPrice', 0, 30) &&
         isValidOptionalString(data, 'fecha', 0, 10) &&
         data.fija is bool &&
-        data.updatedAt is timestamp;
+        data.updatedAt == request.time;
     }
 
     function isValidTrashedProcess(data, userId) {
@@ -451,38 +533,43 @@ service cloud.firestore {
         isValidOptionalString(data, 'referencia_del_proceso', 0, 200) &&
         isValidOptionalString(data, 'nombre_del_procedimiento', 0, 500) &&
         isValidOptionalString(data, 'fechaPapelera', 0, 20) &&
-        data.updatedAt is timestamp;
+        data.updatedAt == request.time;
     }
 
-    function isValidUserMetaState(data, userId) {
-      // Note: CEL does not support arbitrary-length list loops; list bounds plus
-      // leading/trailing-element checks and Firestore's 1 MiB document cap bound list growth.
+    function isValidUserFolder(data, userId, folderId) {
       return data.keys().hasAll([
           'ownerId',
-          'folders',
-          'starredKeys',
+          'id',
+          'name',
           'updatedAt'
         ]) &&
         data.keys().hasOnly([
           'ownerId',
-          'folders',
-          'starredKeys',
+          'id',
+          'name',
           'updatedAt'
         ]) &&
         ownerIdMatches(data, userId) &&
-        data.folders is list &&
-        data.folders.size() <= 100 &&
-        (data.folders.size() == 0 || (
-          isValidString(data.folders[0], 1, 100) &&
-          isValidString(data.folders[data.folders.size() - 1], 1, 100)
-        )) &&
-        data.starredKeys is list &&
-        data.starredKeys.size() <= 500 &&
-        (data.starredKeys.size() == 0 || (
-          isValidString(data.starredKeys[0], 1, 200) &&
-          isValidString(data.starredKeys[data.starredKeys.size() - 1], 1, 200)
-        )) &&
-        data.updatedAt is timestamp;
+        isValidString(data.id, 1, 80) &&
+        data.id == folderId &&
+        isValidString(data.name, 1, 100) &&
+        data.updatedAt == request.time;
+    }
+
+    function isValidStarredProcess(data, userId) {
+      return data.keys().hasAll([
+          'ownerId',
+          'processKey',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId',
+          'processKey',
+          'updatedAt'
+        ]) &&
+        ownerIdMatches(data, userId) &&
+        isValidString(data.processKey, 1, 200) &&
+        data.updatedAt == request.time;
     }
 
     function isValidSiteConfig(data) {
@@ -547,7 +634,7 @@ service cloud.firestore {
         isValidString(data.privacyPolicy, 1, 20000) &&
         isValidString(data.termsConditions, 1, 20000) &&
         isValidString(data.cookiesPolicy, 1, 20000) &&
-        data.updatedAt is timestamp &&
+        data.updatedAt == request.time &&
         isValidString(data.updatedBy, 1, 128) &&
         data.updatedBy == request.auth.uid;
     }
@@ -564,7 +651,7 @@ service cloud.firestore {
           'updatedBy'
         ]) &&
         isValidAdminEmailList(data.adminEmails) &&
-        data.updatedAt is timestamp &&
+        data.updatedAt == request.time &&
         isValidString(data.updatedBy, 1, 128) &&
         data.updatedBy == request.auth.uid;
     }
@@ -580,8 +667,10 @@ service cloud.firestore {
         isValidUserProfile(request.resource.data, userId);
       allow update: if isOwner(userId) &&
         isValidUserProfile(request.resource.data, userId) &&
-        uidNotModified();
-      allow delete: if isOwner(userId);
+        uidNotModified(userId);
+      // Account deletion must be performed via Cloud Function / Admin SDK recursiveDelete
+      // to prevent leaving orphaned subcollections.
+      allow delete: if false;
 
       match /tracked/{docId} {
         allow get, list: if isOwner(userId);
@@ -589,7 +678,7 @@ service cloud.firestore {
           isValidTrackedProcess(request.resource.data, userId);
         allow update: if isOwner(userId) &&
           isValidTrackedProcess(request.resource.data, userId) &&
-          ownerIdNotModified() &&
+          ownerIdNotModified(userId) &&
           request.resource.data.processKey == resource.data.processKey &&
           request.resource.data.portal == resource.data.portal;
         allow delete: if isOwner(userId);
@@ -601,7 +690,7 @@ service cloud.firestore {
           isValidSearchProfile(request.resource.data, userId, profileId);
         allow update: if isOwner(userId) &&
           isValidSearchProfile(request.resource.data, userId, profileId) &&
-          ownerIdNotModified() &&
+          ownerIdNotModified(userId) &&
           request.resource.data.id == resource.data.id;
         allow delete: if isOwner(userId);
       }
@@ -612,34 +701,55 @@ service cloud.firestore {
           isValidTrashedProcess(request.resource.data, userId);
         allow update: if isOwner(userId) &&
           isValidTrashedProcess(request.resource.data, userId) &&
-          ownerIdNotModified() &&
+          ownerIdNotModified(userId) &&
           request.resource.data.processKey == resource.data.processKey &&
           request.resource.data.portal == resource.data.portal;
         allow delete: if isOwner(userId);
       }
 
-      match /meta/{metaId} {
-        allow get: if isOwner(userId) && metaId == 'state';
-        allow list: if false;
+      match /folders/{folderId} {
+        allow get, list: if isOwner(userId);
         allow create: if isOwner(userId) &&
-          metaId == 'state' &&
-          isValidUserMetaState(request.resource.data, userId);
+          isValidUserFolder(request.resource.data, userId, folderId);
         allow update: if isOwner(userId) &&
-          metaId == 'state' &&
-          isValidUserMetaState(request.resource.data, userId) &&
-          ownerIdNotModified();
-        allow delete: if isOwner(userId) && metaId == 'state';
+          isValidUserFolder(request.resource.data, userId, folderId) &&
+          ownerIdNotModified(userId) &&
+          request.resource.data.id == resource.data.id;
+        allow delete: if isOwner(userId);
       }
+
+      match /starred/{docId} {
+        allow get, list: if isOwner(userId);
+        allow create: if isOwner(userId) &&
+          isValidStarredProcess(request.resource.data, userId);
+        allow update: if isOwner(userId) &&
+          isValidStarredProcess(request.resource.data, userId) &&
+          ownerIdNotModified(userId) &&
+          request.resource.data.processKey == resource.data.processKey;
+        allow delete: if isOwner(userId);
+      }
+
+      match /meta/{metaId} {
+        // Migration-only: allows owner to read and delete legacy singleton 'state'
+        // once while migrating to /folders and /starred subcollections.
+        allow get, delete: if isOwner(userId) && metaId == 'state';
+        allow list, create, update: if false;
+      }
+    }
+
+    match /subscriptions/{userId} {
+      // Written exclusively by backend payment webhooks via Firebase Admin SDK.
+      allow get: if isOwner(userId);
+      allow list, create, update, delete: if false;
     }
 
     match /siteConfig/{configId} {
       allow get: if configId == 'public' ||
         (configId == 'admins' && isAdmin());
       allow list: if false;
-      allow create, update: if isAdmin() && (
-        (configId == 'public' && isValidSiteConfig(request.resource.data)) ||
-        (configId == 'admins' && isValidAdminAccess(request.resource.data))
-      );
+      allow create, update: if
+        (configId == 'public' && isAdmin() && isValidSiteConfig(request.resource.data)) ||
+        (configId == 'admins' && isPrimaryAdmin() && isValidAdminAccess(request.resource.data));
       allow delete: if false;
     }
 

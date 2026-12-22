@@ -1,24 +1,31 @@
 /* ==========================================================================
    js/secop-api.js — Motor optimizado SECOP II + SECOP I (Datos Abiertos)
    - Límite fijo de 50 registros por página
-   - $select mínimo en listados + carga completa bajo demanda en detalle
-   - Paginación exacta con cursores por fuente (cero pérdidas / cero duplicados)
-   - AbortController por ámbito, timeout, manejo HTTP 429 y caché TTL (7 min)
+   - $select mínimo en listados + carga completa bajo demanda + prefetch en hover
+   - Paginación exacta con cursores persistidos en IndexedDB (cero duplicados)
+   - Caché IndexedDB con Stale-While-Revalidate (SWR) y soporte $$app_token
+   - AbortController por ámbito, timeout, HTTP 429 y fechas en America/Bogota
    ========================================================================== */
 
 import {
   sanitizeSoqlValue,
   validateExternalUrl,
-  safeSessionCache,
-  parseSecopDate
-} from './security.js?v=6';
+  secopIdbCache,
+  parseSecopDate,
+  getBogotaDateISO,
+  normalizeDiacritics,
+  shortDeterministicHash
+} from './security.js?v=7';
 
 export const API_SECOP_II = 'https://www.datos.gov.co/resource/p6dx-8zbt.json';
 export const API_SECOP_I  = 'https://www.datos.gov.co/resource/f789-7hwg.json';
 export const PAGE_SIZE = 50;
-export const CACHE_TTL_MS = 7 * 60 * 1000; // 7 minutos
+export const CACHE_TTL_MS = 7 * 60 * 1000;        // 7 min fresco
+export const STALE_TTL_MS = 45 * 60 * 1000;       // 45 min stale-while-revalidate
 
 const FETCH_TIMEOUT_MS = 12000;
+const TRACKED_BATCH_SIZE = 40;
+const APP_TOKEN_STORAGE_KEY = 'secop_socrata_app_token';
 
 /* Columnas estrictamente necesarias para la tabla y tarjetas de 50 filas */
 const SELECT_SECOP_II_LIST = [
@@ -42,6 +49,17 @@ const SELECT_SECOP_II_LIST = [
   'urlproceso'
 ].join(',');
 
+/* Columnas ampliadas para actualización de seguimientos (preserva NIT, duración, adjudicación) */
+const SELECT_SECOP_II_TRACKED = [
+  SELECT_SECOP_II_LIST,
+  'nit_entidad',
+  'duracion',
+  'unidad_de_duracion',
+  'fecha_de_ultima_publicaci',
+  'adjudicado',
+  'valor_total_adjudicacion'
+].join(',');
+
 const SELECT_SECOP_I_LIST = [
   'uid',
   'numero_de_constancia',
@@ -63,36 +81,104 @@ const SELECT_SECOP_I_LIST = [
   'ruta_proceso_en_secop_i'
 ].join(',');
 
+const SELECT_SECOP_I_TRACKED = [
+  SELECT_SECOP_I_LIST,
+  'nit_de_la_entidad',
+  'plazo_de_ejec_del_contrato',
+  'rango_de_ejec_del_contrato',
+  'ultima_actualizacion'
+].join(',');
+
 const controllersByScope = new Map();
 const memoryCache = new Map();
 const dualCursorMap = new Map();
+const prefetchInFlight = new Set();
 
-function isMemoryValid(entry) {
-  return Boolean(entry && typeof entry.expiresAt === 'number' && entry.expiresAt > Date.now());
+/* ==========================================================================
+   SOPORTE OPCIONAL DE SOCRATA APP TOKEN (sin quemar tokens en el repositorio)
+   ========================================================================== */
+export function getSocrataAppToken() {
+  if (typeof window !== 'undefined' && typeof window.__SECOP_APP_TOKEN === 'string' && window.__SECOP_APP_TOKEN.trim()) {
+    return window.__SECOP_APP_TOKEN.trim();
+  }
+  try {
+    return (window.localStorage.getItem(APP_TOKEN_STORAGE_KEY) || '').trim();
+  } catch {
+    return '';
+  }
 }
 
-function getCache(key, validator) {
-  const mem = memoryCache.get(key);
-  if (isMemoryValid(mem)) return mem.data;
-  if (mem) memoryCache.delete(key);
+export function setSocrataAppToken(token) {
+  const clean = String(token || '').trim().slice(0, 120);
+  try {
+    if (clean) window.localStorage.setItem(APP_TOKEN_STORAGE_KEY, clean);
+    else window.localStorage.removeItem(APP_TOKEN_STORAGE_KEY);
+  } catch {
+    // noop
+  }
+}
 
-  const stored = safeSessionCache.get(key, validator);
-  if (stored != null) {
-    memoryCache.set(key, { data: stored, expiresAt: Date.now() + CACHE_TTL_MS });
+function appendAppToken(params) {
+  const token = getSocrataAppToken();
+  if (token) params.append('$$app_token', token);
+}
+
+/* ==========================================================================
+   CACHÉ L1 (MEMORIA) + L2 (INDEXEDDB) CON STALE-WHILE-REVALIDATE
+   ========================================================================== */
+async function getCacheEntry(key, validator) {
+  const now = Date.now();
+  const mem = memoryCache.get(key);
+  if (mem) {
+    if (mem.staleUntil > now) {
+      return { data: mem.data, isStale: mem.freshUntil <= now };
+    }
+    memoryCache.delete(key);
+  }
+
+  const stored = await secopIdbCache.get(key, validator);
+  if (stored && stored.data != null) {
+    memoryCache.set(key, {
+      data: stored.data,
+      freshUntil: stored.isStale ? now - 1 : now + CACHE_TTL_MS,
+      staleUntil: now + STALE_TTL_MS
+    });
     return stored;
   }
   return null;
 }
 
-function setCache(key, data) {
-  memoryCache.set(key, { data, expiresAt: Date.now() + CACHE_TTL_MS });
-  safeSessionCache.set(key, data, CACHE_TTL_MS);
+function setCacheEntry(key, data) {
+  const now = Date.now();
+  memoryCache.set(key, {
+    data,
+    freshUntil: now + CACHE_TTL_MS,
+    staleUntil: now + STALE_TTL_MS
+  });
+  secopIdbCache.set(key, data, CACHE_TTL_MS, STALE_TTL_MS);
+}
+
+async function getPersistedCursorMap(querySig) {
+  const inMem = dualCursorMap.get(querySig);
+  if (inMem) return inMem;
+
+  const stored = await secopIdbCache.get(`cursor:${querySig}`, d => Boolean(d && typeof d === 'object'));
+  if (stored && stored.data) {
+    dualCursorMap.set(querySig, stored.data);
+    return stored.data;
+  }
+  return null;
+}
+
+function savePersistedCursorMap(querySig, curMap) {
+  dualCursorMap.set(querySig, curMap);
+  secopIdbCache.set(`cursor:${querySig}`, curMap, STALE_TTL_MS, STALE_TTL_MS * 2);
 }
 
 export function clearApiCache() {
   memoryCache.clear();
   dualCursorMap.clear();
-  safeSessionCache.clearAll();
+  secopIdbCache.clearAll();
 }
 
 export function abortScope(scope) {
@@ -108,11 +194,15 @@ export function abortScope(scope) {
    ========================================================================== */
 export function obtenerClaveUnica(item) {
   const portal = item._portal || 'S2';
-  const base =
-    item.id_del_proceso ||
-    item.referencia_del_proceso ||
-    item.nombre_del_procedimiento ||
-    'sin-id';
+  const primaryId = item.id_del_proceso || item.referencia_del_proceso;
+  let base;
+  if (primaryId) {
+    base = String(primaryId).trim();
+  } else if (item.nombre_del_procedimiento) {
+    base = `h_${shortDeterministicHash(`${item.entidad || ''}|${item.nombre_del_procedimiento}`)}`;
+  } else {
+    base = 'sin-id';
+  }
   return portal === 'S1' ? `S1::${base}` : base;
 }
 
@@ -133,7 +223,6 @@ export function extraerEnlace(item) {
     (item.ruta_proceso_en_secop_i && item.ruta_proceso_en_secop_i.url) ||
     '';
 
-  // Evitar el enlace genérico de login que a veces retorna SECOP II cuando existe noticeUID
   const isGenericLogin = /\/STS\/Users\/Login\/Index/i.test(rawCandidate);
 
   if (rawCandidate && !isGenericLogin) {
@@ -191,14 +280,17 @@ export function clasificarEstado(item) {
   return { cls: 'closed', icon: '○', label: item.fase || item.estado_de_apertura_del_proceso || 'En curso' };
 }
 
+/**
+ * Calcula etiqueta de frescura usando exclusivamente fecha calendario America/Bogota (-05:00).
+ */
 export function calcularEtiquetaFrescura(fechaISO) {
   const pub = parseSecopDate(fechaISO);
   if (!pub) return '';
-  const hoy = new Date();
-  hoy.setHours(0, 0, 0, 0);
-  const pubDay = new Date(pub);
-  pubDay.setHours(0, 0, 0, 0);
-  const diffDias = Math.round((hoy - pubDay) / 86400000);
+  const hoyBogota = getBogotaDateISO(new Date());
+  const pubBogota = getBogotaDateISO(pub);
+  const tHoy = Date.parse(`${hoyBogota}T12:00:00-05:00`);
+  const tPub = Date.parse(`${pubBogota}T12:00:00-05:00`);
+  const diffDias = Math.round((tHoy - tPub) / 86400000);
   if (diffDias <= 0) return 'Hoy';
   if (diffDias === 1) return 'Ayer';
   if (diffDias <= 3) return `Hace ${diffDias}d`;
@@ -256,7 +348,7 @@ export function normalizarSecopII(r) {
     fecha_de_publicacion_del: r.fecha_de_publicacion_del || '',
     fecha_de_ultima_publicaci: r.fecha_de_ultima_publicaci || '',
     fecha_de_recepcion_de: r.fecha_de_recepcion_de || '',
-    adjudicado: r.adjudicado || 'No',
+    adjudicado: r.adjudicado || (prov ? 'Si' : ''),
     contratista: prov,
     valor_adjudicado: parseFloat(r.valor_total_adjudicacion) || 0,
     url_oficial: safeUrl
@@ -303,21 +395,70 @@ export function normalizarSecopI(r) {
     fecha_de_publicacion_del: r.fecha_de_cargue_en_el_secop || '',
     fecha_de_ultima_publicaci: r.ultima_actualizacion || '',
     fecha_de_recepcion_de: '',
-    adjudicado: prov ? 'Si' : 'No',
+    adjudicado: prov ? 'Si' : '',
     contratista: prov,
     valor_adjudicado: parseFloat(r.cuantia_contrato) || 0,
     url_oficial: safeUrl
   };
 }
 
+/**
+ * Mezcla segura de actualización SECOP sobre un seguimiento existente:
+ * solo sobrescribe con valores realmente recibidos y nunca borra campos poblados
+ * con strings vacíos, placeholders ("No especificada") o ceros espurios.
+ */
+export function mergeTrackedRecord(prev, fresh) {
+  const merged = { ...prev };
+  const isEmptyPlaceholder = (key, val) => {
+    if (val == null || val === '') return true;
+    if (key === 'duracion_texto' && val === 'No especificada') return true;
+    if (key === 'entidad' && val === 'Entidad no informada') return true;
+    if (key === 'nombre_del_procedimiento' && val === 'Sin objeto registrado') return true;
+    if ((key === 'precio_base' || key === 'valor_adjudicado') && Number(val) <= 0) return true;
+    return false;
+  };
+
+  Object.entries(fresh || {}).forEach(([k, v]) => {
+    if (k.startsWith('_')) return;
+    if (isEmptyPlaceholder(k, v) && !isEmptyPlaceholder(k, prev[k])) {
+      return;
+    }
+    merged[k] = v;
+  });
+
+  // Preservar campos CRM privados del usuario
+  merged._portal = prev._portal || fresh._portal || 'S2';
+  merged._estadoSeguimiento = prev._estadoSeguimiento;
+  merged._notaSeguimiento = prev._notaSeguimiento;
+  merged._carpeta = prev._carpeta;
+  merged._fechaRecordatorio = prev._fechaRecordatorio;
+  merged._checklist = prev._checklist;
+  merged._fechaGuardado = prev._fechaGuardado;
+  return merged;
+}
+
 /* ==========================================================================
-   CONSTRUCTORES DE CONSULTA SoQL
+   CONSTRUCTORES DE CONSULTA SoQL OPTIMIZADOS (America/Bogota + sin tildes)
    ========================================================================== */
 function buildDateCutoffISO(diasVentana) {
   const days = Math.max(1, Math.min(730, parseInt(diasVentana, 10) || 30));
-  const d = new Date();
-  d.setDate(d.getDate() - days);
-  return d.toISOString().split('T')[0] + 'T00:00:00.000';
+  const todayBogota = getBogotaDateISO(new Date());
+  const cutoffDate = new Date(Date.parse(`${todayBogota}T12:00:00-05:00`) - days * 86400000);
+  return `${getBogotaDateISO(cutoffDate)}T00:00:00.000`;
+}
+
+/**
+ * Genera condición SoQL tolerante a tildes (ej. "Bolívar" coincide con "BOLÍVAR" y "BOLIVAR").
+ */
+function buildAccentInsensitiveLike(column, rawValue, { prefixOnly = false } = {}) {
+  const clean = sanitizeSoqlValue(rawValue, 120);
+  if (!clean) return '';
+  const noAccents = sanitizeSoqlValue(normalizeDiacritics(rawValue), 120);
+  const pattern = val => (prefixOnly ? `${val}%` : `%${val}%`);
+  if (noAccents && noAccents.toUpperCase() !== clean.toUpperCase()) {
+    return `(upper(${column}) like upper('${pattern(clean)}') OR upper(${column}) like upper('${pattern(noAccents)}'))`;
+  }
+  return `upper(${column}) like upper('${pattern(clean)}')`;
 }
 
 export function buildSecopIIListUrl(filtros, limit, offset) {
@@ -326,6 +467,7 @@ export function buildSecopIIListUrl(filtros, limit, offset) {
   params.append('$order', 'fecha_de_publicacion_del DESC, id_del_proceso DESC');
   params.append('$limit', String(limit));
   params.append('$offset', String(offset));
+  appendAppToken(params);
   if (filtros.q) params.append('$q', filtros.q.slice(0, 140));
 
   const cond = [`fecha_de_publicacion_del >= '${buildDateCutoffISO(filtros.diasVentana)}'`];
@@ -340,26 +482,34 @@ export function buildSecopIIListUrl(filtros, limit, offset) {
   } else if (filtros.modalidad === 'Contratacion Directa') {
     cond.push("upper(modalidad_de_contratacion) like '%DIRECTA%'");
   } else if (filtros.modalidad && filtros.modalidad !== 'TODAS') {
-    cond.push(`upper(modalidad_de_contratacion) like upper('%${esc(filtros.modalidad)}%')`);
+    cond.push(buildAccentInsensitiveLike('modalidad_de_contratacion', filtros.modalidad));
   }
 
   if (filtros.depto) {
     if (filtros.depto === 'Bogotá D.C.') {
       cond.push("(upper(departamento_entidad) like '%BOGOT%' or upper(ciudad_entidad) like '%BOGOT%')");
     } else {
-      cond.push(`upper(departamento_entidad) like upper('%${esc(filtros.depto)}%')`);
+      cond.push(buildAccentInsensitiveLike('departamento_entidad', filtros.depto));
     }
   }
-  if (filtros.ciudad) cond.push(`upper(ciudad_entidad) like upper('%${esc(filtros.ciudad)}%')`);
-  if (filtros.entidad) cond.push(`upper(entidad) like upper('%${esc(filtros.entidad)}%')`);
-  if (filtros.tipoContrato) cond.push(`upper(tipo_de_contrato) like upper('%${esc(filtros.tipoContrato)}%')`);
+  if (filtros.ciudad) cond.push(buildAccentInsensitiveLike('ciudad_entidad', filtros.ciudad));
+  if (filtros.entidad) cond.push(buildAccentInsensitiveLike('entidad', filtros.entidad));
+  if (filtros.tipoContrato) cond.push(buildAccentInsensitiveLike('tipo_de_contrato', filtros.tipoContrato));
 
-  if (Array.isArray(filtros.unspscCodes) && filtros.unspscCodes.length === 1) {
-    cond.push(`upper(codigo_principal_de_categoria) like upper('%${esc(filtros.unspscCodes[0])}%')`);
-  } else if (Array.isArray(filtros.unspscCodes) && filtros.unspscCodes.length > 1) {
-    cond.push(
-      `(${filtros.unspscCodes.map(c => `upper(codigo_principal_de_categoria) like upper('%${esc(c)}%')`).join(' OR ')})`
-    );
+  // Optimización SoQL: evitar comodín `%` inicial en códigos UNSPSC numéricos
+  if (Array.isArray(filtros.unspscCodes) && filtros.unspscCodes.length > 0) {
+    const clauses = filtros.unspscCodes
+      .map(c => {
+        const digits = String(c).replace(/\D/g, '').slice(0, 10);
+        if (digits) {
+          return `(codigo_principal_de_categoria like 'V1.${digits}%' OR codigo_principal_de_categoria like '${digits}%')`;
+        }
+        const clean = esc(c, 30);
+        return clean ? `upper(codigo_principal_de_categoria) like upper('${clean}%')` : null;
+      })
+      .filter(Boolean);
+    if (clauses.length === 1) cond.push(clauses[0]);
+    else if (clauses.length > 1) cond.push(`(${clauses.join(' OR ')})`);
   }
 
   const minP = Number(filtros.minPrice);
@@ -367,7 +517,7 @@ export function buildSecopIIListUrl(filtros, limit, offset) {
   if (filtros.minPrice !== '' && Number.isFinite(minP) && minP >= 0) cond.push(`precio_base >= ${minP}`);
   if (filtros.maxPrice !== '' && Number.isFinite(maxP) && maxP > 0) cond.push(`precio_base <= ${maxP}`);
 
-  params.append('$where', cond.join(' AND '));
+  params.append('$where', cond.filter(Boolean).join(' AND '));
   return `${API_SECOP_II}?${params.toString()}`;
 }
 
@@ -377,10 +527,10 @@ export function buildSecopIListUrl(filtros, limit, offset) {
   params.append('$order', 'fecha_de_cargue_en_el_secop DESC, uid DESC');
   params.append('$limit', String(limit));
   params.append('$offset', String(offset));
+  appendAppToken(params);
   if (filtros.q) params.append('$q', filtros.q.slice(0, 140));
 
   const cond = [`fecha_de_cargue_en_el_secop >= '${buildDateCutoffISO(filtros.diasVentana)}'`];
-  const esc = sanitizeSoqlValue;
 
   if (filtros.modalidad === 'SOLO_OFERTABLES') {
     cond.push('modalidad_de_contratacion is not null');
@@ -392,26 +542,30 @@ export function buildSecopIListUrl(filtros, limit, offset) {
     cond.push("upper(modalidad_de_contratacion) like '%DIRECTA%'");
   } else if (filtros.modalidad && filtros.modalidad !== 'TODAS') {
     const modS1 = filtros.modalidad === 'Mínima cuantía' ? 'MÍNIMA CUANTÍA' : filtros.modalidad;
-    cond.push(`upper(modalidad_de_contratacion) like upper('%${esc(modS1)}%')`);
+    cond.push(buildAccentInsensitiveLike('modalidad_de_contratacion', modS1));
   }
 
   if (filtros.depto) {
     if (filtros.depto === 'Bogotá D.C.') {
       cond.push("(upper(departamento_entidad) like '%BOGOT%' or upper(municipio_entidad) like '%BOGOT%')");
     } else {
-      cond.push(`upper(departamento_entidad) like upper('%${esc(filtros.depto)}%')`);
+      cond.push(buildAccentInsensitiveLike('departamento_entidad', filtros.depto));
     }
   }
-  if (filtros.ciudad) cond.push(`upper(municipio_entidad) like upper('%${esc(filtros.ciudad)}%')`);
-  if (filtros.entidad) cond.push(`upper(nombre_entidad) like upper('%${esc(filtros.entidad)}%')`);
-  if (filtros.tipoContrato) cond.push(`upper(tipo_de_contrato) like upper('%${esc(filtros.tipoContrato)}%')`);
+  if (filtros.ciudad) cond.push(buildAccentInsensitiveLike('municipio_entidad', filtros.ciudad));
+  if (filtros.entidad) cond.push(buildAccentInsensitiveLike('nombre_entidad', filtros.entidad));
+  if (filtros.tipoContrato) cond.push(buildAccentInsensitiveLike('tipo_de_contrato', filtros.tipoContrato));
 
+  // Fix FASE 1.2: si UNSPSC tiene > 4 dígitos, filtrar estrictamente por id_clase (no abrir a toda la familia)
   if (Array.isArray(filtros.unspscCodes) && filtros.unspscCodes.length > 0) {
     const clauses = filtros.unspscCodes
       .map(c => {
-        const clean = esc(String(c).replace(/\D/g, ''));
+        const clean = String(c).replace(/\D/g, '').slice(0, 10);
         if (!clean) return null;
-        return `(id_familia like '${clean.slice(0, 4)}%' OR id_clase like '${clean}%')`;
+        if (clean.length > 4) {
+          return `id_clase like '${clean}%'`;
+        }
+        return `(id_familia like '${clean}%' OR id_clase like '${clean}%')`;
       })
       .filter(Boolean);
     if (clauses.length === 1) cond.push(clauses[0]);
@@ -423,7 +577,7 @@ export function buildSecopIListUrl(filtros, limit, offset) {
   if (filtros.minPrice !== '' && Number.isFinite(minP) && minP >= 0) cond.push(`cuantia_proceso >= ${minP}`);
   if (filtros.maxPrice !== '' && Number.isFinite(maxP) && maxP > 0) cond.push(`cuantia_proceso <= ${maxP}`);
 
-  params.append('$where', cond.join(' AND '));
+  params.append('$where', cond.filter(Boolean).join(' AND '));
   return `${API_SECOP_I}?${params.toString()}`;
 }
 
@@ -485,7 +639,7 @@ export async function fetchJsonWithAbort(url, externalSignal, timeoutMs = FETCH_
       abortErr.isUserAbort = true;
       throw abortErr;
     }
-    if (err.name === 'AbortError') {
+    if (err && err.name === 'AbortError') {
       const abortErr = new Error('Consulta cancelada.');
       abortErr.isUserAbort = true;
       throw abortErr;
@@ -500,7 +654,7 @@ export async function fetchJsonWithAbort(url, externalSignal, timeoutMs = FETCH_
 }
 
 /* ==========================================================================
-   PAGINACIÓN EXACTA DE 50 CONTRATOS (SIN PÉRDIDA NI DUPLICADOS)
+   PAGINACIÓN EXACTA DE 50 CONTRATOS (SIN PÉRDIDA NI DUPLICADOS + SWR)
    ========================================================================== */
 function makeQuerySignature(filtros, portals) {
   return JSON.stringify({
@@ -510,7 +664,7 @@ function makeQuerySignature(filtros, portals) {
     depto: filtros.depto || '',
     ciudad: (filtros.ciudad || '').trim().toLowerCase(),
     entidad: (filtros.entidad || '').trim().toLowerCase(),
-    modalidad: filtros.modalidad || 'SOLO_OFERTABLES',
+    modalidad: filtros.modalidad || 'TODAS',
     tipoContrato: filtros.tipoContrato || '',
     unspsc: Array.isArray(filtros.unspscCodes) ? [...filtros.unspscCodes].sort() : [],
     minPrice: String(filtros.minPrice || ''),
@@ -566,12 +720,137 @@ function isValidPageCache(data) {
   );
 }
 
+async function fetchContractsPageNetwork({
+  filtros,
+  portals,
+  safePage,
+  querySig,
+  cacheKey,
+  signal
+}) {
+  const fetchLimit = PAGE_SIZE + 1;
+
+  if (portals.s2 && !portals.s1) {
+    const offset = safePage * PAGE_SIZE;
+    const raw = await fetchJsonWithAbort(buildSecopIIListUrl(filtros, fetchLimit, offset), signal);
+    const hasNext = raw.length > PAGE_SIZE;
+    const items = raw.slice(0, PAGE_SIZE).map(normalizarSecopII);
+    const result = {
+      items,
+      page: safePage,
+      pageSize: PAGE_SIZE,
+      hasNext,
+      partialError: null,
+      cursorResetWarning: false,
+      fetchedAt: Date.now()
+    };
+    setCacheEntry(cacheKey, result);
+    return { ...result, fromCache: false };
+  }
+
+  if (portals.s1 && !portals.s2) {
+    const offset = safePage * PAGE_SIZE;
+    const raw = await fetchJsonWithAbort(buildSecopIListUrl(filtros, fetchLimit, offset), signal);
+    const hasNext = raw.length > PAGE_SIZE;
+    const items = raw.slice(0, PAGE_SIZE).map(normalizarSecopI);
+    const result = {
+      items,
+      page: safePage,
+      pageSize: PAGE_SIZE,
+      hasNext,
+      partialError: null,
+      cursorResetWarning: false,
+      fetchedAt: Date.now()
+    };
+    setCacheEntry(cacheKey, result);
+    return { ...result, fromCache: false };
+  }
+
+  // Ambas fuentes combinadas con cursor exacto persistido en IndexedDB
+  const curMap = (await getPersistedCursorMap(querySig)) || { 0: { s2Offset: 0, s1Offset: 0 } };
+  let effectivePage = safePage;
+  let cursor = curMap[safePage];
+  let cursorResetWarning = false;
+
+  // Fix FASE 1.2: si no existe cursor previo para page > 0, reiniciar a pág. 1 con aviso claro
+  if (!cursor && safePage > 0) {
+    effectivePage = 0;
+    cursor = { s2Offset: 0, s1Offset: 0 };
+    cursorResetWarning = true;
+  } else if (!cursor) {
+    cursor = { s2Offset: 0, s1Offset: 0 };
+  }
+
+  const [resS2, resS1] = await Promise.allSettled([
+    fetchJsonWithAbort(buildSecopIIListUrl(filtros, fetchLimit, cursor.s2Offset), signal)
+      .then(rows => rows.map(normalizarSecopII)),
+    fetchJsonWithAbort(buildSecopIListUrl(filtros, fetchLimit, cursor.s1Offset), signal)
+      .then(rows => rows.map(normalizarSecopI))
+  ]);
+
+  if (signal && signal.aborted) {
+    const abortErr = new Error('Consulta cancelada.');
+    abortErr.isUserAbort = true;
+    throw abortErr;
+  }
+
+  const s2Rows = resS2.status === 'fulfilled' ? resS2.value : [];
+  const s1Rows = resS1.status === 'fulfilled' ? resS1.value : [];
+  const errors = [];
+  if (resS2.status === 'rejected') {
+    if (resS2.reason && resS2.reason.isUserAbort) throw resS2.reason;
+    errors.push(`SECOP II: ${resS2.reason ? resS2.reason.message : 'Error de red'}`);
+  }
+  if (resS1.status === 'rejected') {
+    if (resS1.reason && resS1.reason.isUserAbort) throw resS1.reason;
+    errors.push(`SECOP I: ${resS1.reason ? resS1.reason.message : 'Error de red'}`);
+  }
+
+  if (s2Rows.length === 0 && s1Rows.length === 0 && errors.length > 0) {
+    const firstErr = resS2.status === 'rejected' ? resS2.reason : resS1.reason;
+    throw firstErr || new Error(errors.join(' | '));
+  }
+
+  const merged = mergeTwoSortedPages(s2Rows, s1Rows, PAGE_SIZE);
+  const partialError = errors.length > 0 ? errors.join(' · ') : null;
+  let nextCursor = null;
+
+  // Fix FASE 1.2: NO guardar nextCursor cuando partialError no sea null
+  if (partialError === null) {
+    nextCursor = {
+      s2Offset: cursor.s2Offset + merged.usedS2,
+      s1Offset: cursor.s1Offset + merged.usedS1
+    };
+    curMap[effectivePage] = cursor;
+    curMap[effectivePage + 1] = nextCursor;
+    savePersistedCursorMap(querySig, curMap);
+  }
+
+  const effectiveCacheKey = `page:${querySig}:p${effectivePage}`;
+  const result = {
+    items: merged.items,
+    page: effectivePage,
+    pageSize: PAGE_SIZE,
+    hasNext: merged.hasNext,
+    nextCursor,
+    partialError,
+    cursorResetWarning,
+    fetchedAt: Date.now()
+  };
+
+  if (partialError === null) {
+    setCacheEntry(effectiveCacheKey, result);
+  }
+  return { ...result, fromCache: false };
+}
+
 export async function fetchContractsPage({
   scope = 'todos',
   filtros,
   portals = { s2: true, s1: true },
   page = 0,
-  forceRefresh = false
+  forceRefresh = false,
+  onRevalidated = null
 }) {
   abortScope(scope);
   const controller = new AbortController();
@@ -581,121 +860,47 @@ export async function fetchContractsPage({
   const querySig = makeQuerySignature(filtros, portals);
   const cacheKey = `page:${querySig}:p${safePage}`;
 
-  if (!forceRefresh) {
-    const cached = getCache(cacheKey, isValidPageCache);
-    if (cached) {
-      if (cached.nextCursor) {
-        const curMap = dualCursorMap.get(querySig) || { 0: { s2Offset: 0, s1Offset: 0 } };
-        curMap[safePage + 1] = cached.nextCursor;
-        dualCursorMap.set(querySig, curMap);
-      }
-      return { ...cached, fromCache: true };
-    }
-  }
-
-  const fetchLimit = PAGE_SIZE + 1; // +1 para saber con certeza si hay página siguiente
-
   try {
-    if (portals.s2 && !portals.s1) {
-      const offset = safePage * PAGE_SIZE;
-      const raw = await fetchJsonWithAbort(
-        buildSecopIIListUrl(filtros, fetchLimit, offset),
-        controller.signal
-      );
-      const hasNext = raw.length > PAGE_SIZE;
-      const items = raw.slice(0, PAGE_SIZE).map(normalizarSecopII);
-      const result = {
-        items,
-        page: safePage,
-        pageSize: PAGE_SIZE,
-        hasNext,
-        partialError: null,
-        fetchedAt: Date.now()
-      };
-      setCache(cacheKey, result);
-      return { ...result, fromCache: false };
+    if (!forceRefresh) {
+      const cached = await getCacheEntry(cacheKey, isValidPageCache);
+      if (cached && cached.data) {
+        if (cached.data.nextCursor && !cached.data.partialError) {
+          const curMap = (await getPersistedCursorMap(querySig)) || { 0: { s2Offset: 0, s1Offset: 0 } };
+          curMap[safePage + 1] = cached.data.nextCursor;
+          savePersistedCursorMap(querySig, curMap);
+        }
+
+        // Stale-While-Revalidate: entregar caché vencido al instante y revalidar en segundo plano
+        if (cached.isStale) {
+          const bgSignal = controller.signal;
+          fetchContractsPageNetwork({
+            filtros,
+            portals,
+            safePage,
+            querySig,
+            cacheKey,
+            signal: bgSignal
+          })
+            .then(fresh => {
+              if (!bgSignal.aborted && typeof onRevalidated === 'function') {
+                onRevalidated(fresh);
+              }
+            })
+            .catch(() => { /* fallo silencioso en revalidación SWR */ });
+        }
+
+        return { ...cached.data, fromCache: true, isStale: cached.isStale };
+      }
     }
 
-    if (portals.s1 && !portals.s2) {
-      const offset = safePage * PAGE_SIZE;
-      const raw = await fetchJsonWithAbort(
-        buildSecopIListUrl(filtros, fetchLimit, offset),
-        controller.signal
-      );
-      const hasNext = raw.length > PAGE_SIZE;
-      const items = raw.slice(0, PAGE_SIZE).map(normalizarSecopI);
-      const result = {
-        items,
-        page: safePage,
-        pageSize: PAGE_SIZE,
-        hasNext,
-        partialError: null,
-        fetchedAt: Date.now()
-      };
-      setCache(cacheKey, result);
-      return { ...result, fromCache: false };
-    }
-
-    // Ambas fuentes combinadas con cursor exacto por página
-    const curMap = dualCursorMap.get(querySig) || { 0: { s2Offset: 0, s1Offset: 0 } };
-    const cursor = curMap[safePage] || {
-      s2Offset: safePage * Math.floor(PAGE_SIZE / 2),
-      s1Offset: safePage * Math.floor(PAGE_SIZE / 2)
-    };
-
-    const [resS2, resS1] = await Promise.allSettled([
-      fetchJsonWithAbort(buildSecopIIListUrl(filtros, fetchLimit, cursor.s2Offset), controller.signal)
-        .then(rows => rows.map(normalizarSecopII)),
-      fetchJsonWithAbort(buildSecopIListUrl(filtros, fetchLimit, cursor.s1Offset), controller.signal)
-        .then(rows => rows.map(normalizarSecopI))
-    ]);
-
-    if (controller.signal.aborted) {
-      const abortErr = new Error('Consulta cancelada.');
-      abortErr.isUserAbort = true;
-      throw abortErr;
-    }
-
-    const s2Rows = resS2.status === 'fulfilled' ? resS2.value : [];
-    const s1Rows = resS1.status === 'fulfilled' ? resS1.value : [];
-    const errors = [];
-    if (resS2.status === 'rejected') {
-      if (resS2.reason && resS2.reason.isUserAbort) throw resS2.reason;
-      errors.push(`SECOP II: ${resS2.reason ? resS2.reason.message : 'Error de red'}`);
-    }
-    if (resS1.status === 'rejected') {
-      if (resS1.reason && resS1.reason.isUserAbort) throw resS1.reason;
-      errors.push(`SECOP I: ${resS1.reason ? resS1.reason.message : 'Error de red'}`);
-    }
-
-    if (s2Rows.length === 0 && s1Rows.length === 0 && errors.length > 0) {
-      const firstErr =
-        resS2.status === 'rejected' ? resS2.reason : resS1.reason;
-      throw firstErr || new Error(errors.join(' | '));
-    }
-
-    const merged = mergeTwoSortedPages(s2Rows, s1Rows, PAGE_SIZE);
-    const nextCursor = {
-      s2Offset: cursor.s2Offset + merged.usedS2,
-      s1Offset: cursor.s1Offset + merged.usedS1
-    };
-    curMap[safePage] = cursor;
-    curMap[safePage + 1] = nextCursor;
-    dualCursorMap.set(querySig, curMap);
-
-    const result = {
-      items: merged.items,
-      page: safePage,
-      pageSize: PAGE_SIZE,
-      hasNext: merged.hasNext,
-      nextCursor,
-      partialError: errors.length > 0 ? errors.join(' · ') : null,
-      fetchedAt: Date.now()
-    };
-    if (errors.length === 0) {
-      setCache(cacheKey, result);
-    }
-    return { ...result, fromCache: false };
+    return await fetchContractsPageNetwork({
+      filtros,
+      portals,
+      safePage,
+      querySig,
+      cacheKey,
+      signal: controller.signal
+    });
   } finally {
     if (controllersByScope.get(scope) === controller) {
       controllersByScope.delete(scope);
@@ -704,23 +909,94 @@ export async function fetchContractsPage({
 }
 
 /* ==========================================================================
-   CARGA COMPLETA BAJO DEMANDA PARA DETALLE (SIN $select RESTRICTIVO)
+   CARGA COMPLETA BAJO DEMANDA PARA DETALLE (SIN $select RESTRICTIVO) + PREFETCH
    ========================================================================== */
 function isValidDetailCache(data) {
   return Boolean(data && typeof data === 'object' && data.raw && typeof data.raw === 'object');
 }
 
-export async function fetchContractDetail(portal, id, { forceRefresh = false } = {}) {
+async function fetchDetailFromNetwork(safePortal, cleanId, originalId, signal) {
+  let raw = null;
+  if (safePortal === 'S2') {
+    const p1 = new URLSearchParams({
+      $where: `id_del_proceso='${cleanId}'`,
+      $order: 'fecha_de_ultima_publicaci DESC, fecha_de_publicacion_del DESC',
+      $limit: '1'
+    });
+    appendAppToken(p1);
+    const rows = await fetchJsonWithAbort(`${API_SECOP_II}?${p1.toString()}`, signal, 14000);
+    raw = rows[0] || null;
+
+    if (!raw) {
+      const p2 = new URLSearchParams({
+        $where: `referencia_del_proceso='${cleanId}'`,
+        $order: 'fecha_de_ultima_publicaci DESC, fecha_de_publicacion_del DESC',
+        $limit: '1'
+      });
+      appendAppToken(p2);
+      const rows2 = await fetchJsonWithAbort(`${API_SECOP_II}?${p2.toString()}`, signal, 14000);
+      raw = rows2[0] || null;
+    }
+  } else {
+    const p1 = new URLSearchParams({
+      $where: `uid='${cleanId}' OR numero_de_constancia='${cleanId}'`,
+      $order: 'ultima_actualizacion DESC, fecha_de_cargue_en_el_secop DESC',
+      $limit: '1'
+    });
+    appendAppToken(p1);
+    const rows = await fetchJsonWithAbort(`${API_SECOP_I}?${p1.toString()}`, signal, 14000);
+    raw = rows[0] || null;
+
+    if (!raw) {
+      const p2 = new URLSearchParams({
+        $where: `numero_de_proceso='${cleanId}'`,
+        $order: 'ultima_actualizacion DESC, fecha_de_cargue_en_el_secop DESC',
+        $limit: '1'
+      });
+      appendAppToken(p2);
+      const rows2 = await fetchJsonWithAbort(`${API_SECOP_I}?${p2.toString()}`, signal, 14000);
+      raw = rows2[0] || null;
+    }
+  }
+
+  if (!raw) {
+    const notFound = new Error(
+      `No se encontró el proceso "${originalId}" en Datos Abiertos (${safePortal === 'S1' ? 'SECOP I' : 'SECOP II'}).`
+    );
+    notFound.status = 404;
+    throw notFound;
+  }
+
+  const normalized = safePortal === 'S1' ? normalizarSecopI(raw) : normalizarSecopII(raw);
+  return {
+    portal: safePortal,
+    raw,
+    normalized,
+    fetchedAt: Date.now()
+  };
+}
+
+export async function fetchContractDetail(portal, id, { forceRefresh = false, onRevalidated = null } = {}) {
   const safePortal = portal === 'S1' ? 'S1' : 'S2';
-  const cleanId = sanitizeSoqlValue(id, 180);
+  const cleanId = sanitizeSoqlValue(id, 180, { allowWildcards: true });
   if (!cleanId) {
     throw new Error('Identificador de proceso inválido.');
   }
 
   const cacheKey = `detail:${safePortal}:${cleanId}`;
   if (!forceRefresh) {
-    const cached = getCache(cacheKey, isValidDetailCache);
-    if (cached) return { ...cached, fromCache: true };
+    const cached = await getCacheEntry(cacheKey, isValidDetailCache);
+    if (cached && cached.data) {
+      if (cached.isStale) {
+        fetchDetailFromNetwork(safePortal, cleanId, id, null)
+          .then(fresh => {
+            setCacheEntry(cacheKey, fresh);
+            if (typeof onRevalidated === 'function') onRevalidated({ ...fresh, fromCache: false });
+          })
+          .catch(() => { /* noop */ });
+      }
+      return { ...cached.data, fromCache: true, isStale: cached.isStale };
+    }
   }
 
   abortScope('detail');
@@ -728,112 +1004,127 @@ export async function fetchContractDetail(portal, id, { forceRefresh = false } =
   controllersByScope.set('detail', controller);
 
   try {
-    let raw = null;
-    if (safePortal === 'S2') {
-      const p1 = new URLSearchParams({
-        $where: `id_del_proceso='${cleanId}'`,
-        $limit: '1'
-      });
-      const rows = await fetchJsonWithAbort(`${API_SECOP_II}?${p1.toString()}`, controller.signal, 14000);
-      raw = rows[0] || null;
-
-      if (!raw) {
-        const p2 = new URLSearchParams({
-          $where: `referencia_del_proceso='${cleanId}'`,
-          $limit: '1'
-        });
-        const rows2 = await fetchJsonWithAbort(`${API_SECOP_II}?${p2.toString()}`, controller.signal, 14000);
-        raw = rows2[0] || null;
-      }
-    } else {
-      const p1 = new URLSearchParams({
-        $where: `uid='${cleanId}' OR numero_de_constancia='${cleanId}'`,
-        $limit: '1'
-      });
-      const rows = await fetchJsonWithAbort(`${API_SECOP_I}?${p1.toString()}`, controller.signal, 14000);
-      raw = rows[0] || null;
-
-      if (!raw) {
-        const p2 = new URLSearchParams({
-          $where: `numero_de_proceso='${cleanId}'`,
-          $limit: '1'
-        });
-        const rows2 = await fetchJsonWithAbort(`${API_SECOP_I}?${p2.toString()}`, controller.signal, 14000);
-        raw = rows2[0] || null;
-      }
-    }
-
-    if (!raw) {
-      const notFound = new Error(
-        `No se encontró el proceso "${id}" en Datos Abiertos (${safePortal === 'S1' ? 'SECOP I' : 'SECOP II'}).`
-      );
-      notFound.status = 404;
-      throw notFound;
-    }
-
-    const normalized = safePortal === 'S1' ? normalizarSecopI(raw) : normalizarSecopII(raw);
-    const result = {
-      portal: safePortal,
-      raw,
-      normalized,
-      fetchedAt: Date.now()
-    };
-    setCache(cacheKey, result);
+    const result = await fetchDetailFromNetwork(safePortal, cleanId, id, controller.signal);
+    setCacheEntry(cacheKey, result);
     return { ...result, fromCache: false };
   } finally {
     if (controllersByScope.get('detail') === controller) {
-      controllersByScope.delete(scopeKeyOrDefault('detail'));
+      controllersByScope.delete('detail');
     }
   }
 }
 
-function scopeKeyOrDefault(k) {
-  return k;
+/**
+ * Prefetch ligero del detalle al pasar el cursor / enfocar una fila (sin abortar el modal).
+ */
+export function prefetchContractDetail(portal, id) {
+  const safePortal = portal === 'S1' ? 'S1' : 'S2';
+  const cleanId = sanitizeSoqlValue(id, 180, { allowWildcards: true });
+  if (!cleanId) return;
+
+  const cacheKey = `detail:${safePortal}:${cleanId}`;
+  if (memoryCache.has(cacheKey) || prefetchInFlight.has(cacheKey)) return;
+
+  prefetchInFlight.add(cacheKey);
+  secopIdbCache.get(cacheKey, isValidDetailCache)
+    .then(hit => {
+      if (hit && !hit.isStale) return null;
+      return fetchDetailFromNetwork(safePortal, cleanId, id, null)
+        .then(result => setCacheEntry(cacheKey, result));
+    })
+    .catch(() => { /* prefetch silencioso */ })
+    .finally(() => prefetchInFlight.delete(cacheKey));
 }
 
 /* ==========================================================================
-   VERIFICACIÓN DE CAMBIOS PARA PROCESOS EN SEGUIMIENTO
+   VERIFICACIÓN DE CAMBIOS PARA PROCESOS EN SEGUIMIENTO (LOTES DE 40 + ERRORES REALES)
    ========================================================================== */
+function chunkArray(arr, size) {
+  const out = [];
+  for (let i = 0; i < arr.length; i += size) {
+    out.push(arr.slice(i, i + size));
+  }
+  return out;
+}
+
 export async function fetchTrackedUpdates(entries) {
-  const s2Ids = entries
-    .filter(([, v]) => (v._portal || 'S2') === 'S2' && v.id_del_proceso)
-    .map(([, v]) => v.id_del_proceso);
-  const s1Ids = entries
-    .filter(([, v]) => v._portal === 'S1' && v.id_del_proceso)
-    .map(([, v]) => v.id_del_proceso);
+  const s2Ids = Array.from(new Set(
+    entries
+      .filter(([, v]) => (v._portal || 'S2') === 'S2' && v.id_del_proceso)
+      .map(([, v]) => String(v.id_del_proceso).trim())
+      .filter(Boolean)
+  ));
+  const s1Ids = Array.from(new Set(
+    entries
+      .filter(([, v]) => v._portal === 'S1' && v.id_del_proceso)
+      .map(([, v]) => String(v.id_del_proceso).trim())
+      .filter(Boolean)
+  ));
 
   const tasks = [];
-  if (s2Ids.length > 0) {
-    const inClause = s2Ids.slice(0, 40).map(id => `'${sanitizeSoqlValue(id)}'`).join(',');
+
+  for (const batch of chunkArray(s2Ids, TRACKED_BATCH_SIZE)) {
+    const inClause = batch.map(id => `'${sanitizeSoqlValue(id, 180, { allowWildcards: true })}'`).join(',');
     const params = new URLSearchParams({
-      $select: SELECT_SECOP_II_LIST,
+      $select: SELECT_SECOP_II_TRACKED,
       $where: `id_del_proceso in(${inClause})`,
-      $limit: '50'
+      $order: 'fecha_de_ultima_publicaci DESC',
+      $limit: String(batch.length * 2)
     });
-    tasks.push(
-      fetchJsonWithAbort(`${API_SECOP_II}?${params.toString()}`, null, 12000)
+    appendAppToken(params);
+    tasks.push({
+      portal: 'SECOP II',
+      promise: fetchJsonWithAbort(`${API_SECOP_II}?${params.toString()}`, null, 14000)
         .then(rows => rows.map(normalizarSecopII))
-    );
-  }
-  if (s1Ids.length > 0) {
-    const inClause = s1Ids.slice(0, 40).map(id => `'${sanitizeSoqlValue(id)}'`).join(',');
-    const params = new URLSearchParams({
-      $select: SELECT_SECOP_I_LIST,
-      $where: `uid in(${inClause})`,
-      $limit: '50'
     });
-    tasks.push(
-      fetchJsonWithAbort(`${API_SECOP_I}?${params.toString()}`, null, 12000)
-        .then(rows => rows.map(normalizarSecopI))
-    );
   }
 
-  const results = await Promise.allSettled(tasks);
-  const freshItems = [];
-  results.forEach(res => {
+  for (const batch of chunkArray(s1Ids, TRACKED_BATCH_SIZE)) {
+    const inClause = batch.map(id => `'${sanitizeSoqlValue(id, 180, { allowWildcards: true })}'`).join(',');
+    const params = new URLSearchParams({
+      $select: SELECT_SECOP_I_TRACKED,
+      $where: `uid in(${inClause})`,
+      $order: 'ultima_actualizacion DESC',
+      $limit: String(batch.length * 2)
+    });
+    appendAppToken(params);
+    tasks.push({
+      portal: 'SECOP I',
+      promise: fetchJsonWithAbort(`${API_SECOP_I}?${params.toString()}`, null, 14000)
+        .then(rows => rows.map(normalizarSecopI))
+    });
+  }
+
+  if (tasks.length === 0) {
+    return { items: [], errors: [] };
+  }
+
+  const settled = await Promise.allSettled(tasks.map(t => t.promise));
+  const dedupMap = new Map();
+  const errors = [];
+  let firstErrorObj = null;
+
+  settled.forEach((res, idx) => {
     if (res.status === 'fulfilled' && Array.isArray(res.value)) {
-      freshItems.push(...res.value);
+      res.value.forEach(item => {
+        const key = obtenerClaveUnica(item);
+        // Al venir ordenado DESC por última actualización, conservar el primero
+        if (!dedupMap.has(key)) dedupMap.set(key, item);
+      });
+    } else if (res.status === 'rejected') {
+      if (!firstErrorObj) firstErrorObj = res.reason;
+      const msg = res.reason && res.reason.message ? res.reason.message : 'Error de red';
+      errors.push(`${tasks[idx].portal}: ${msg}`);
     }
   });
-  return freshItems;
+
+  // Si todos los lotes fallaron, propagar el error real (ej. HTTP 429 o timeout)
+  if (dedupMap.size === 0 && errors.length === tasks.length) {
+    throw firstErrorObj || new Error(errors.join(' · '));
+  }
+
+  return {
+    items: Array.from(dedupMap.values()),
+    errors
+  };
 }

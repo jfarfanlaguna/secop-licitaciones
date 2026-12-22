@@ -9,14 +9,47 @@
   <title>SECOP Licitaciones — Monitor de Contratación Pública en Colombia</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='15' fill='%23dce6df' stroke='%234b6e5a' stroke-width='2'/%3E%3Ccircle cx='14' cy='14' r='6' fill='none' stroke='%231e2d25' stroke-width='2.6'/%3E%3Cline x1='18.5' y1='18.5' x2='24' y2='24' stroke='%231e2d25' stroke-width='2.6' stroke-linecap='round'/%3E%3C/svg%3E">
   <link rel="preconnect" href="https://www.datos.gov.co" crossorigin>
+  <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
+  <link rel="preconnect" href="https://firestore.googleapis.com" crossorigin>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=6">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css?v=7">
+  <script src="js/boot-hint.js?v=7"></script>
 </head>
 <body>
   <a href="#mainSkipTarget" class="skip-link">Saltar al contenido principal</a>
   <div id="srStatus" class="sr-only" aria-live="polite" aria-atomic="true"></div>
+
+  <!-- Sprite SVG ligero compartido para toda la interfaz (sin duplicar <path> por fila) -->
+  <svg class="svg-sprite" aria-hidden="true" focusable="false">
+    <symbol id="icon-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></symbol>
+    <symbol id="icon-filter" viewBox="0 0 24 24"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/></symbol>
+    <symbol id="icon-settings" viewBox="0 0 24 24"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></symbol>
+    <symbol id="icon-star" viewBox="0 0 24 24"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></symbol>
+    <symbol id="icon-track" viewBox="0 0 24 24"><path d="M4.9 19.1C1 15.2 1 8.8 4.9 4.9"/><path d="M7.8 16.2c-2.3-2.3-2.3-6.1 0-8.5"/><circle cx="12" cy="12" r="2"/><path d="M16.2 7.8c2.3 2.3 2.3 6.1 0 8.5"/><path d="M19.1 4.9C23 8.8 23 15.1 19.1 19"/></symbol>
+    <symbol id="icon-trash" viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/></symbol>
+    <symbol id="icon-note" viewBox="0 0 24 24"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></symbol>
+    <symbol id="icon-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></symbol>
+    <symbol id="icon-folder" viewBox="0 0 24 24"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></symbol>
+    <symbol id="icon-external" viewBox="0 0 24 24"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></symbol>
+    <symbol id="icon-doc" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></symbol>
+    <symbol id="icon-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></symbol>
+    <symbol id="icon-loc" viewBox="0 0 24 24"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></symbol>
+    <symbol id="icon-calendar" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></symbol>
+    <symbol id="icon-bell" viewBox="0 0 24 24"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></symbol>
+    <symbol id="icon-pin" viewBox="0 0 24 24"><path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/></symbol>
+    <symbol id="icon-refresh" viewBox="0 0 24 24"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></symbol>
+    <symbol id="icon-download" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></symbol>
+    <symbol id="icon-upload" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></symbol>
+    <symbol id="icon-edit" viewBox="0 0 24 24"><path d="M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z"/></symbol>
+    <symbol id="icon-check" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></symbol>
+  </svg>
+
+  <div id="authBootLoader" class="auth-boot-loader" aria-live="polite">
+    <span class="loader" aria-hidden="true"></span>
+    <span>Restaurando tu sesión...</span>
+  </div>
 
   <!-- ==================================================================== -->
   <!-- PORTADA COMERCIAL DE ACCESO (VISIBLE ANTES DE INICIAR SESIÓN)        -->
@@ -126,7 +159,8 @@
               </div>
 
               <div class="mock-floating-pill">
-                <span>📡 Seguimiento CRM + Perfiles UNSPSC + Detalle completo</span>
+                <svg class="ui-icon" width="15" height="15" aria-hidden="true"><use href="#icon-track"></use></svg>
+                <span>Seguimiento CRM + Perfiles UNSPSC + Detalle completo</span>
               </div>
             </div>
           </div>
@@ -164,17 +198,17 @@
           </div>
           <div class="features-grid">
             <article class="feature-card">
-              <div class="feature-icon" aria-hidden="true">⌕</div>
+              <div class="feature-icon" aria-hidden="true"><svg class="ui-icon" width="20" height="20"><use href="#icon-search"></use></svg></div>
               <h3>Búsqueda unificada y detalle completo</h3>
               <p>Consulta procesos de SECOP I y SECOP II sin cambiar de portal, con paginación ágil de 50 resultados y ficha técnica completa bajo demanda.</p>
             </article>
             <article class="feature-card">
-              <div class="feature-icon" aria-hidden="true">⛃</div>
+              <div class="feature-icon" aria-hidden="true"><svg class="ui-icon" width="20" height="20"><use href="#icon-filter"></use></svg></div>
               <h3>Perfiles de negocio a tu medida</h3>
               <p>Configura tus actividades UNSPSC, regiones y rangos de cuantía una sola vez y consulta tus oportunidades directamente dentro de cada perfil.</p>
             </article>
             <article class="feature-card">
-              <div class="feature-icon" aria-hidden="true">📡</div>
+              <div class="feature-icon" aria-hidden="true"><svg class="ui-icon" width="20" height="20"><use href="#icon-track"></use></svg></div>
               <h3>Seguimiento CRM, carpetas y exportación</h3>
               <p>Organiza tus procesos en etapas Kanban, carpetas privadas, notas, listas de chequeo y exporta reportes CSV listos para Excel.</p>
             </article>
@@ -268,7 +302,6 @@
           <button type="button" class="footer-link-btn" data-legal="privacy">Política de privacidad</button>
           <button type="button" class="footer-link-btn" data-legal="terms">Términos y condiciones</button>
           <button type="button" class="footer-link-btn" data-legal="cookies">Política de cookies</button>
-          <button type="button" class="footer-admin-trigger" id="btnDiscreetAdmin" title="Acceso administrativo">·</button>
         </div>
       </div>
     </footer>
@@ -301,10 +334,7 @@
         </a>
 
         <button type="button" class="notif-btn" id="btnNotificaciones" aria-label="Alertas y novedades" title="Alertas y novedades">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path>
-            <path d="M13.73 21a2 2 0 0 1-3.46 0"></path>
-          </svg>
+          <svg class="ui-icon" width="18" height="18" aria-hidden="true"><use href="#icon-bell"></use></svg>
           <span class="notif-dot" id="badgeNotif">0</span>
         </button>
 
@@ -346,7 +376,7 @@
         <button type="button" class="side-expand-btn" id="btnFlyoutCarpetas" title="Ver carpetas" aria-label="Desplegar carpetas">»</button>
       </div>
 
-      <div class="side-group">
+      <div class="side-group side-group-desktop-only">
         <button type="button" class="side-item" id="nav-papelera" data-view="papelera">
           <span class="side-badge muted" id="badgePapelera">0</span>
           <svg viewBox="0 0 24 24" aria-hidden="true"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>
@@ -374,7 +404,17 @@
     </aside>
 
     <main class="main" id="mainContent" tabindex="-1">
-      <!-- VISTA 1: CONTRATOS (Sin KPIs superiores, sin barra perfiles, sin filtro plataforma, sin carga forzada por defecto) -->
+      <!-- Bloqueo de suscripción (activo únicamente cuando REQUIRE_ACTIVE_SUB = true) -->
+      <div id="subGateBanner" class="sub-gate-banner" role="region" aria-label="Suscripción requerida" hidden>
+        <h2>Activa tu suscripción para acceder</h2>
+        <p>Tu cuenta de Google está autenticada, pero aún no registra una suscripción activa. Escríbenos para activar tu acceso mensual o anual.</p>
+        <div class="btn-row" style="justify-content:center; margin-top:14px;">
+          <a id="subGateContactLink" href="mailto:lakendew@gmail.com" class="btn btn-primary">Activar suscripción</a>
+          <button type="button" class="btn" id="btnSubGateSignOut">Cerrar sesión</button>
+        </div>
+      </div>
+
+      <!-- VISTA 1: CONTRATOS (Tabla compacta para 1280px, 50 contratos/pág., sin carga forzada inicial) -->
       <section id="view-todos" class="view-section active" aria-labelledby="heading-todos">
         <h1 id="heading-todos" class="sr-only">Monitor de licitaciones SECOP I y SECOP II</h1>
 
@@ -383,7 +423,7 @@
             <div class="quick-search">
               <input type="search" id="filtroUniversal" aria-label="Buscar por objeto, entidad o código" placeholder="Buscar por objeto, entidad o código...">
               <button type="button" class="quick-search-btn" id="btnQuickSearch" aria-label="Ejecutar búsqueda">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                <svg class="ui-icon" aria-hidden="true"><use href="#icon-search"></use></svg>
               </button>
             </div>
 
@@ -403,7 +443,8 @@
             </button>
 
             <button type="button" class="btn" id="btnToggleDrawer" aria-expanded="false" aria-controls="apiDrawer">
-              ⚙ Filtros
+              <svg class="ui-icon" aria-hidden="true"><use href="#icon-settings"></use></svg>
+              <span>Filtros</span>
             </button>
           </div>
 
@@ -417,8 +458,14 @@
               </select>
             </div>
 
-            <button type="button" class="btn" id="btnRefreshTodos" title="Actualizar datos desde Datos Abiertos">↻ Actualizar</button>
-            <button type="button" class="btn" id="btnExportTodos" title="Exportar CSV seguro">⬇ CSV</button>
+            <button type="button" class="btn" id="btnRefreshTodos" title="Actualizar datos desde Datos Abiertos">
+              <svg class="ui-icon" aria-hidden="true"><use href="#icon-refresh"></use></svg>
+              <span>Actualizar</span>
+            </button>
+            <button type="button" class="btn" id="btnExportTodos" title="Exportar CSV seguro">
+              <svg class="ui-icon" aria-hidden="true"><use href="#icon-download"></use></svg>
+              <span>CSV</span>
+            </button>
 
             <div class="pagination" aria-label="Paginación de contratos">
               <button type="button" class="page-btn" id="btnPrevPage" aria-label="Página anterior" disabled>‹ Anterior</button>
@@ -489,7 +536,7 @@
             </div>
 
             <div class="field">
-              <label for="txtCiudadLibre">Municipio</label>
+              <label id="lblMunicipio" for="txtCiudadLibre">Municipio</label>
               <div id="contenedorCiudad">
                 <input type="text" id="txtCiudadLibre" list="dlCiudadesPrincipales" placeholder="Cualquier municipio">
               </div>
@@ -602,7 +649,7 @@
           </div>
         </div>
 
-        <!-- TABLA (Escritorio) -->
+        <!-- TABLA COMPACTA (Escritorio 1280px+ sin scroll horizontal excesivo) -->
         <div class="table-wrapper" id="tableContainer" tabindex="0" role="region" aria-label="Tabla de procesos" hidden>
           <table class="data-table">
             <caption class="sr-only">Listado de 50 procesos SECOP I y SECOP II por página</caption>
@@ -613,37 +660,33 @@
                 </th>
                 <th scope="col" class="col-w-portal">Fuente</th>
                 <th scope="col" class="col-w-entity">
-                  <button type="button" class="th-sort-btn" data-scope="todos" data-sort="entidad">Entidad <span class="sort-indicator" id="sort-todos-entidad">↕</span></button>
+                  <button type="button" class="th-sort-btn" data-scope="todos" data-sort="entidad">Entidad / Ubicación <span class="sort-indicator" id="sort-todos-entidad">↕</span></button>
                 </th>
-                <th scope="col" class="col-w-object">Objeto</th>
+                <th scope="col" class="col-w-object">Objeto y acciones</th>
                 <th scope="col" class="col-w-budget">
                   <button type="button" class="th-sort-btn" data-scope="todos" data-sort="precio_base">Cuantía <span class="sort-indicator" id="sort-todos-precio_base">↕</span></button>
                 </th>
                 <th scope="col" class="col-w-mod">Modalidad</th>
-                <th scope="col" class="col-w-code">Número</th>
+                <th scope="col" class="col-w-code">Número / UNSPSC</th>
                 <th scope="col" class="col-w-status">
                   <button type="button" class="th-sort-btn" data-scope="todos" data-sort="fase">Estado <span class="sort-indicator" id="sort-todos-fase">↕</span></button>
                 </th>
                 <th scope="col" class="col-w-date">
-                  <button type="button" class="th-sort-btn" data-scope="todos" data-sort="fecha_de_publicacion_del">F. publicación <span class="sort-indicator" id="sort-todos-fecha_de_publicacion_del">↓</span></button>
+                  <button type="button" class="th-sort-btn" data-scope="todos" data-sort="fecha_de_publicacion_del">Publicación <span class="sort-indicator" id="sort-todos-fecha_de_publicacion_del">↓</span></button>
                 </th>
-                <th scope="col" class="col-w-loc">Ubicación</th>
-                <th scope="col" class="col-w-contractor">Contratista(s)</th>
-                <th scope="col" class="col-w-unspsc">UNSPSC</th>
+                <th scope="col" class="col-w-contractor">Contratista</th>
               </tr>
               <tr class="header-filters">
                 <th><button type="button" class="btn-clear-col" id="btnClearColTodos" title="Borrar filtros de columna" aria-label="Borrar filtros de columna">✕</button></th>
                 <th><span class="col-filter-badge">S1+S2</span></th>
-                <th><input type="text" id="colEntidad" class="col-filter" data-scope="todos" aria-label="Filtrar entidad" placeholder="Filtrar"></th>
-                <th><input type="text" id="colObjeto" class="col-filter" data-scope="todos" aria-label="Filtrar objeto" placeholder="Filtrar"></th>
-                <th><input type="text" id="colPresupuesto" class="col-filter" data-scope="todos" aria-label="Filtrar cuantía" placeholder="Filtrar"></th>
-                <th><input type="text" id="colModalidad" class="col-filter" data-scope="todos" aria-label="Filtrar modalidad" placeholder="Filtrar"></th>
-                <th><input type="text" id="colCodigo" class="col-filter" data-scope="todos" aria-label="Filtrar número" placeholder="Filtrar"></th>
-                <th><input type="text" id="colEstado" class="col-filter" data-scope="todos" aria-label="Filtrar estado" placeholder="Filtrar"></th>
-                <th><input type="text" id="colFecha" class="col-filter" data-scope="todos" aria-label="Filtrar fecha" placeholder="Filtrar"></th>
-                <th><input type="text" id="colUbicacion" class="col-filter" data-scope="todos" aria-label="Filtrar ubicación" placeholder="Filtrar"></th>
-                <th><input type="text" id="colContratista" class="col-filter" data-scope="todos" aria-label="Filtrar contratista" placeholder="Filtrar"></th>
-                <th><input type="text" id="colUnspsc" class="col-filter" data-scope="todos" aria-label="Filtrar UNSPSC" placeholder="Código"></th>
+                <th><input type="text" id="colEntidad" class="col-filter" data-scope="todos" aria-label="Filtrar entidad o ubicación" placeholder="Entidad / ciudad"></th>
+                <th><input type="text" id="colObjeto" class="col-filter" data-scope="todos" aria-label="Filtrar objeto" placeholder="Filtrar objeto"></th>
+                <th><input type="text" id="colPresupuesto" class="col-filter" data-scope="todos" aria-label="Filtrar cuantía" placeholder="Cuantía"></th>
+                <th><input type="text" id="colModalidad" class="col-filter" data-scope="todos" aria-label="Filtrar modalidad" placeholder="Modalidad"></th>
+                <th><input type="text" id="colCodigo" class="col-filter" data-scope="todos" aria-label="Filtrar número o UNSPSC" placeholder="Cód. / UNSPSC"></th>
+                <th><input type="text" id="colEstado" class="col-filter" data-scope="todos" aria-label="Filtrar estado" placeholder="Estado"></th>
+                <th><input type="text" id="colFecha" class="col-filter" data-scope="todos" aria-label="Filtrar fecha" placeholder="Fecha"></th>
+                <th><input type="text" id="colContratista" class="col-filter" data-scope="todos" aria-label="Filtrar contratista" placeholder="Contratista"></th>
               </tr>
             </thead>
             <tbody id="tableBody"></tbody>
@@ -863,8 +906,14 @@
               <div class="tag-list" id="perfilActivoTags"></div>
             </div>
             <div class="btn-row">
-              <button type="button" class="btn btn-sm" id="btnEditarPerfilActivo">✎ Editar perfil</button>
-              <button type="button" class="btn btn-sm" id="btnRefreshPerfil" title="Actualizar resultados del perfil">↻ Actualizar</button>
+              <button type="button" class="btn btn-sm" id="btnEditarPerfilActivo">
+                <svg class="ui-icon" aria-hidden="true"><use href="#icon-edit"></use></svg>
+                <span>Editar perfil</span>
+              </button>
+              <button type="button" class="btn btn-sm" id="btnRefreshPerfil" title="Actualizar resultados del perfil">
+                <svg class="ui-icon" aria-hidden="true"><use href="#icon-refresh"></use></svg>
+                <span>Actualizar</span>
+              </button>
             </div>
           </div>
 
@@ -873,7 +922,7 @@
               <div class="quick-search">
                 <input type="search" id="perfilSearchInput" aria-label="Buscar dentro del perfil activo" placeholder="Buscar dentro de este perfil...">
                 <button type="button" class="quick-search-btn" id="btnPerfilQuickSearch" aria-label="Buscar en perfil">
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                  <svg class="ui-icon" aria-hidden="true"><use href="#icon-search"></use></svg>
                 </button>
               </div>
 
@@ -889,7 +938,8 @@
               </div>
 
               <button type="button" class="btn" id="btnPerfilToggleDrawer" aria-expanded="false" aria-controls="perfilRefineDrawer">
-                ⚙ Refinar
+                <svg class="ui-icon" aria-hidden="true"><use href="#icon-settings"></use></svg>
+                <span>Refinar</span>
               </button>
             </div>
 
@@ -903,7 +953,10 @@
                 </select>
               </div>
 
-              <button type="button" class="btn" id="btnExportPerfil" title="Exportar CSV de este perfil">⬇ CSV</button>
+              <button type="button" class="btn" id="btnExportPerfil" title="Exportar CSV de este perfil">
+                <svg class="ui-icon" aria-hidden="true"><use href="#icon-download"></use></svg>
+                <span>CSV</span>
+              </button>
 
               <div class="pagination" aria-label="Paginación de perfil">
                 <button type="button" class="page-btn" id="btnPerfilPrevPage" aria-label="Página anterior del perfil" disabled>‹ Anterior</button>
@@ -975,36 +1028,32 @@
                 <tr class="header-titles">
                   <th scope="col" class="col-w-portal">Fuente</th>
                   <th scope="col" class="col-w-entity">
-                    <button type="button" class="th-sort-btn" data-scope="perfiles" data-sort="entidad">Entidad <span class="sort-indicator" id="sort-perfiles-entidad">↕</span></button>
+                    <button type="button" class="th-sort-btn" data-scope="perfiles" data-sort="entidad">Entidad / Ubicación <span class="sort-indicator" id="sort-perfiles-entidad">↕</span></button>
                   </th>
-                  <th scope="col" class="col-w-object">Objeto</th>
+                  <th scope="col" class="col-w-object">Objeto y acciones</th>
                   <th scope="col" class="col-w-budget">
                     <button type="button" class="th-sort-btn" data-scope="perfiles" data-sort="precio_base">Cuantía <span class="sort-indicator" id="sort-perfiles-precio_base">↕</span></button>
                   </th>
                   <th scope="col" class="col-w-mod">Modalidad</th>
-                  <th scope="col" class="col-w-code">Número</th>
+                  <th scope="col" class="col-w-code">Número / UNSPSC</th>
                   <th scope="col" class="col-w-status">
                     <button type="button" class="th-sort-btn" data-scope="perfiles" data-sort="fase">Estado <span class="sort-indicator" id="sort-perfiles-fase">↕</span></button>
                   </th>
                   <th scope="col" class="col-w-date">
-                    <button type="button" class="th-sort-btn" data-scope="perfiles" data-sort="fecha_de_publicacion_del">F. publicación <span class="sort-indicator" id="sort-perfiles-fecha_de_publicacion_del">↓</span></button>
+                    <button type="button" class="th-sort-btn" data-scope="perfiles" data-sort="fecha_de_publicacion_del">Publicación <span class="sort-indicator" id="sort-perfiles-fecha_de_publicacion_del">↓</span></button>
                   </th>
-                  <th scope="col" class="col-w-loc">Ubicación</th>
-                  <th scope="col" class="col-w-contractor">Contratista(s)</th>
-                  <th scope="col" class="col-w-unspsc">UNSPSC</th>
+                  <th scope="col" class="col-w-contractor">Contratista</th>
                 </tr>
                 <tr class="header-filters">
                   <th><button type="button" class="btn-clear-col" id="btnClearColPerfil" title="Borrar filtros de columna" aria-label="Borrar filtros de columna del perfil">✕</button></th>
-                  <th><input type="text" id="pColEntidad" class="col-filter" data-scope="perfiles" aria-label="Filtrar entidad en perfil" placeholder="Filtrar"></th>
-                  <th><input type="text" id="pColObjeto" class="col-filter" data-scope="perfiles" aria-label="Filtrar objeto en perfil" placeholder="Filtrar"></th>
-                  <th><input type="text" id="pColPresupuesto" class="col-filter" data-scope="perfiles" aria-label="Filtrar cuantía en perfil" placeholder="Filtrar"></th>
-                  <th><input type="text" id="pColModalidad" class="col-filter" data-scope="perfiles" aria-label="Filtrar modalidad en perfil" placeholder="Filtrar"></th>
-                  <th><input type="text" id="pColCodigo" class="col-filter" data-scope="perfiles" aria-label="Filtrar número en perfil" placeholder="Filtrar"></th>
-                  <th><input type="text" id="pColEstado" class="col-filter" data-scope="perfiles" aria-label="Filtrar estado en perfil" placeholder="Filtrar"></th>
-                  <th><input type="text" id="pColFecha" class="col-filter" data-scope="perfiles" aria-label="Filtrar fecha en perfil" placeholder="Filtrar"></th>
-                  <th><input type="text" id="pColUbicacion" class="col-filter" data-scope="perfiles" aria-label="Filtrar ubicación en perfil" placeholder="Filtrar"></th>
-                  <th><input type="text" id="pColContratista" class="col-filter" data-scope="perfiles" aria-label="Filtrar contratista en perfil" placeholder="Filtrar"></th>
-                  <th><input type="text" id="pColUnspsc" class="col-filter" data-scope="perfiles" aria-label="Filtrar UNSPSC en perfil" placeholder="Código"></th>
+                  <th><input type="text" id="pColEntidad" class="col-filter" data-scope="perfiles" aria-label="Filtrar entidad o ubicación en perfil" placeholder="Entidad / ciudad"></th>
+                  <th><input type="text" id="pColObjeto" class="col-filter" data-scope="perfiles" aria-label="Filtrar objeto en perfil" placeholder="Filtrar objeto"></th>
+                  <th><input type="text" id="pColPresupuesto" class="col-filter" data-scope="perfiles" aria-label="Filtrar cuantía en perfil" placeholder="Cuantía"></th>
+                  <th><input type="text" id="pColModalidad" class="col-filter" data-scope="perfiles" aria-label="Filtrar modalidad en perfil" placeholder="Modalidad"></th>
+                  <th><input type="text" id="pColCodigo" class="col-filter" data-scope="perfiles" aria-label="Filtrar número o UNSPSC en perfil" placeholder="Cód. / UNSPSC"></th>
+                  <th><input type="text" id="pColEstado" class="col-filter" data-scope="perfiles" aria-label="Filtrar estado en perfil" placeholder="Estado"></th>
+                  <th><input type="text" id="pColFecha" class="col-filter" data-scope="perfiles" aria-label="Filtrar fecha en perfil" placeholder="Fecha"></th>
+                  <th><input type="text" id="pColContratista" class="col-filter" data-scope="perfiles" aria-label="Filtrar contratista en perfil" placeholder="Contratista"></th>
                 </tr>
               </thead>
               <tbody id="perfilTableBody"></tbody>
@@ -1030,9 +1079,13 @@
           <h2 id="heading-seguimientos">Mis seguimientos</h2>
           <div class="btn-row">
             <button type="button" class="btn btn-primary" id="btnVerificarCambios">
-              <span id="txtVerificarCambios">↻ Actualizar estados</span>
+              <svg class="ui-icon" aria-hidden="true"><use href="#icon-refresh"></use></svg>
+              <span id="txtVerificarCambios">Actualizar estados</span>
             </button>
-            <button type="button" class="btn" id="btnExportSeguimientos">⬇ CSV</button>
+            <button type="button" class="btn" id="btnExportSeguimientos">
+              <svg class="ui-icon" aria-hidden="true"><use href="#icon-download"></use></svg>
+              <span>CSV</span>
+            </button>
           </div>
         </div>
 
@@ -1089,7 +1142,7 @@
         <div id="contenedorPapelera"></div>
       </section>
 
-      <!-- VISTA 6: CUENTA, RESPALDO Y ACCESO ADMINISTRADOR (SOLO ADMINS) -->
+      <!-- VISTA 6: CUENTA, PAPELERA MÓVIL, RESPALDO Y ACCESO ADMINISTRADOR -->
       <section id="view-ajustes" class="view-section" aria-labelledby="heading-ajustes">
         <div class="page-header">
           <h2 id="heading-ajustes">Mi cuenta</h2>
@@ -1114,15 +1167,36 @@
 
           <div class="box-card">
             <div>
+              <h3 class="box-card-title">Papelera de procesos</h3>
+              <p class="box-card-desc">
+                Tienes <strong id="accountTrashCount">0</strong> proceso(s) descartados. Puedes restaurarlos en cualquier momento.
+              </p>
+            </div>
+            <div class="btn-row">
+              <button type="button" class="btn" id="btnOpenTrashFromAccount">
+                <svg class="ui-icon" aria-hidden="true"><use href="#icon-trash"></use></svg>
+                <span>Abrir papelera</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="box-card">
+            <div>
               <h3 class="box-card-title">Respaldo</h3>
               <p class="box-card-desc">
                 Exporta o restaura tus seguimientos, carpetas y perfiles en archivo JSON.
               </p>
             </div>
             <div class="btn-row">
-              <button type="button" class="btn btn-primary" id="btnExportarJSON">⬇ Exportar</button>
+              <button type="button" class="btn btn-primary" id="btnExportarJSON">
+                <svg class="ui-icon" aria-hidden="true"><use href="#icon-download"></use></svg>
+                <span>Exportar</span>
+              </button>
               <input type="file" id="inputImportarJSON" accept=".json" hidden>
-              <button type="button" class="btn btn-outline-green" id="btnImportarJSON">⬆ Importar</button>
+              <button type="button" class="btn btn-outline-green" id="btnImportarJSON">
+                <svg class="ui-icon" aria-hidden="true"><use href="#icon-upload"></use></svg>
+                <span>Importar</span>
+              </button>
             </div>
           </div>
 
@@ -1167,9 +1241,13 @@
       </div>
       <div class="dialog-detail-head-actions">
         <a id="btnDetailNewTab" href="#" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline-green">
-          Nueva pestaña ↗
+          <svg class="ui-icon" aria-hidden="true"><use href="#icon-external"></use></svg>
+          <span>Nueva pestaña</span>
         </a>
-        <button type="button" class="btn btn-sm" id="btnDetailRefresh" title="Volver a consultar Datos Abiertos">↻ Actualizar</button>
+        <button type="button" class="btn btn-sm" id="btnDetailRefresh" title="Volver a consultar Datos Abiertos">
+          <svg class="ui-icon" aria-hidden="true"><use href="#icon-refresh"></use></svg>
+          <span>Actualizar</span>
+        </button>
         <button type="button" class="dialog-close-btn" id="btnDetailClose" aria-label="Cerrar detalle">✕</button>
       </div>
     </div>
@@ -1264,7 +1342,8 @@
     <div class="dialog-body" id="notifModalBody"></div>
     <div class="dialog-foot">
       <button type="button" class="btn btn-primary" id="btnNotifRefreshEstados">
-        ↻ Actualizar estados
+        <svg class="ui-icon" aria-hidden="true"><use href="#icon-refresh"></use></svg>
+        <span>Actualizar estados</span>
       </button>
     </div>
   </dialog>
@@ -1281,7 +1360,7 @@
     </div>
   </dialog>
 
-  <!-- Modal 7: Panel de Administración (protegido por Firestore Rules + Google Auth) -->
+  <!-- Modal 7: Panel de Administración (protegido por Firestore Rules + Custom Claim) -->
   <dialog id="adminModal" class="dialog-detail" closedby="any" aria-labelledby="adminModalTitle">
     <div class="dialog-head">
       <div>
@@ -1291,6 +1370,8 @@
       <button type="button" class="dialog-close-btn" id="btnCloseAdminModal" aria-label="Cerrar administración">✕</button>
     </div>
     <div class="dialog-body dialog-detail-body">
+      <div id="adminFormErrors" class="admin-errors-banner" role="alert" hidden></div>
+
       <div class="detail-section-card">
         <header class="detail-section-head">
           <span class="detail-section-num">1</span>
@@ -1393,7 +1474,7 @@
         </div>
       </div>
 
-      <div class="detail-section-card">
+      <div class="detail-section-card" id="admSecondaryAdminsCard">
         <header class="detail-section-head">
           <span class="detail-section-num">4</span>
           <h2>Administradores autorizados (Google)</h2>
@@ -1403,7 +1484,7 @@
           <input type="text" id="admExtraEmails" placeholder="Ej: lakendew@gmail.com">
         </div>
         <p class="box-card-desc">
-          Por seguridad en GitHub Pages no se usan contraseñas fijas en el código. Tu cuenta propietaria siempre conserva acceso y aquí puedes añadir o retirar otros correos de Google autorizados.
+          Solo los administradores principales con Custom Claim <code>admin: true</code> pueden modificar esta lista. Los administradores adicionales pueden actualizar precios, textos y políticas.
         </p>
       </div>
     </div>
@@ -1431,7 +1512,7 @@
 
   <div class="toast-stack" id="toastStack" aria-live="polite" aria-atomic="true"></div>
 
-  <script type="module" src="firebase-client.js?v=6"></script>
-  <script type="module" src="app.js?v=6"></script>
+  <script type="module" src="firebase-client.js?v=7"></script>
+  <script type="module" src="app.js?v=7"></script>
 </body>
 </html>

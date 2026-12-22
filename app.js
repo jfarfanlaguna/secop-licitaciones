@@ -9,17 +9,20 @@
 
 import {
   el,
-  svgIcon,
+  svgUse,
   formatDateShort,
   formatDateBogota,
   formatCop,
-  formatCopCompact
-} from './js/security.js?v=6';
+  formatCopCompact,
+  getBogotaDateISO
+} from './js/security.js?v=7';
 
 import {
   PAGE_SIZE,
   fetchContractsPage,
   fetchTrackedUpdates,
+  mergeTrackedRecord,
+  prefetchContractDetail,
   clearApiCache,
   obtenerClaveUnica,
   obtenerIdDetalle,
@@ -27,7 +30,7 @@ import {
   clasificarEstado,
   calcularEtiquetaFrescura,
   calcularDiasHastaCierre
-} from './js/secop-api.js?v=6';
+} from './js/secop-api.js?v=7';
 
 import {
   applySiteConfigToDOM,
@@ -38,9 +41,13 @@ import {
   populateAdminForm,
   updateAdminAnnualPreview,
   readAdminFormPayload,
+  renderAdminFormErrors,
+  clearAdminFormErrors,
+  isAdminFormDirty,
+  resetAdminDirtyState,
   initLandingInteractions,
   getSiteConfig
-} from './js/site-config.js?v=6';
+} from './js/site-config.js?v=7';
 
 /* ==========================================================================
    CATÁLOGOS ESTÁTICOS
@@ -196,43 +203,6 @@ const VIEW_TITLES = {
 };
 
 /* ==========================================================================
-   ICONOS SVG SEGUROS (SOLO DEFINICIONES INTERNAS)
-   ========================================================================== */
-const ICONS = {
-  star: [{ tag: 'polygon', points: '12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2' }],
-  track: [
-    { tag: 'path', d: 'M4.9 19.1C1 15.2 1 8.8 4.9 4.9' },
-    { tag: 'path', d: 'M7.8 16.2c-2.3-2.3-2.3-6.1 0-8.5' },
-    { tag: 'circle', cx: '12', cy: '12', r: '2' },
-    { tag: 'path', d: 'M16.2 7.8c2.3 2.3 2.3 6.1 0 8.5' },
-    { tag: 'path', d: 'M19.1 4.9C23 8.8 23 15.1 19.1 19' }
-  ],
-  trash: [
-    { tag: 'polyline', points: '3 6 5 6 21 6' },
-    { tag: 'path', d: 'M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6' },
-    { tag: 'path', d: 'M10 11v6' },
-    { tag: 'path', d: 'M14 11v6' }
-  ],
-  note: [
-    { tag: 'path', d: 'M12 20h9' },
-    { tag: 'path', d: 'M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z' }
-  ],
-  copy: [
-    { tag: 'circle', cx: '18', cy: '5', r: '3' },
-    { tag: 'circle', cx: '6', cy: '12', r: '3' },
-    { tag: 'circle', cx: '18', cy: '19', r: '3' },
-    { tag: 'line', x1: '8.59', y1: '13.51', x2: '15.42', y2: '17.49' },
-    { tag: 'line', x1: '15.41', y1: '6.51', x2: '8.59', y2: '10.49' }
-  ],
-  folder: [{ tag: 'path', d: 'M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z' }],
-  external: [
-    { tag: 'path', d: 'M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6' },
-    { tag: 'polyline', points: '15 3 21 3 21 9' },
-    { tag: 'line', x1: '10', y1: '14', x2: '21', y2: '3' }
-  ]
-};
-
-/* ==========================================================================
    ESTADO GLOBAL INDEPENDIENTE POR VISTA
    ========================================================================== */
 let guardadosMap = {};
@@ -240,14 +210,21 @@ let starredMap   = {};
 let trashMap     = {};
 let presetsList  = DEFAULT_PRESETS.map(p => ({ ...p }));
 let carpetasList = [];
-let authState    = { uid: null, displayName: '', isAdmin: false };
+let authState    = { uid: null, displayName: '', isAdmin: false, isPrimaryAdmin: false, hasActiveSub: true };
 let firebaseSubscribed = false;
 let pendingAdminOpen = false;
+let detailModuleRef = null;
 
 let vistaActual = 'todos';
 let itemPendienteCarpeta = null;
 let bulkCarpetaMode = false;
+let folderModalInitialSnapshot = '';
 const selectedKeys = new Set();
+
+const renderedItemsByScope = {
+  todos: new Map(),
+  perfiles: new Map()
+};
 
 const todosState = {
   items: [],
@@ -310,15 +287,38 @@ function showToast(msg, type = 'ok') {
 }
 
 /* ==========================================================================
-   CONTROL DE PORTADA COMERCIAL VS PLATAFORMA PRIVADA + ADMIN
+   CONTROL DE PORTADA COMERCIAL VS PLATAFORMA PRIVADA + SUSCRIPCIÓN + ADMIN
    ========================================================================== */
 function setAuthGateVisibility(isSignedIn) {
+  document.documentElement.removeAttribute('data-auth-pending');
   const landing = document.getElementById('landingView');
   const shell = document.getElementById('appShell');
   const skip = document.querySelector('.skip-link');
+  const subBanner = document.getElementById('subGateBanner');
+  const subLink = document.getElementById('subGateContactLink');
+
   if (landing) landing.hidden = isSignedIn;
   if (shell) shell.hidden = !isSignedIn;
   if (skip) skip.setAttribute('href', isSignedIn ? '#mainContent' : '#mainSkipTarget');
+
+  const requireSub = Boolean(window.FirebaseBridge && window.FirebaseBridge.REQUIRE_ACTIVE_SUB);
+  const blockedBySub = isSignedIn && requireSub && !authState.hasActiveSub && !authState.isAdmin;
+
+  if (subBanner) {
+    subBanner.hidden = !blockedBySub;
+    if (blockedBySub && subLink) {
+      const cfg = getSiteConfig();
+      subLink.setAttribute('href', `mailto:${cfg.contactEmail || 'lakendew@gmail.com'}?subject=${encodeURIComponent(`Activación de suscripción — ${cfg.brandName}`)}`);
+    }
+  }
+
+  document.querySelectorAll('.view-section').forEach(sec => {
+    if (blockedBySub) {
+      sec.classList.remove('active');
+    } else if (isSignedIn && sec.id === `view-${vistaActual}`) {
+      sec.classList.add('active');
+    }
+  });
 
   if (!isSignedIn) {
     const cfg = getSiteConfig();
@@ -326,6 +326,24 @@ function setAuthGateVisibility(isSignedIn) {
   } else {
     document.title = VIEW_TITLES[vistaActual] || 'SECOP Licitaciones';
   }
+}
+
+function abrirAdminModal() {
+  const secCard = document.getElementById('admSecondaryAdminsCard');
+  if (secCard) secCard.hidden = !authState.isPrimaryAdmin;
+  populateAdminForm(getSiteConfig());
+  document.getElementById('adminModal')?.showModal();
+}
+
+function intentarCerrarAdminModal() {
+  const modal = document.getElementById('adminModal');
+  if (!modal || !modal.open) return;
+  if (isAdminFormDirty()) {
+    const ok = window.confirm('Tienes cambios sin guardar en el panel de administración. ¿Deseas cerrar y descartarlos?');
+    if (!ok) return;
+  }
+  clearAdminFormErrors();
+  modal.close();
 }
 
 async function solicitarAccesoAdmin() {
@@ -339,8 +357,7 @@ async function solicitarAccesoAdmin() {
     showToast('Acceso reservado únicamente para administradores autorizados.', 'warn');
     return;
   }
-  populateAdminForm(getSiteConfig());
-  document.getElementById('adminModal')?.showModal();
+  abrirAdminModal();
 }
 
 async function guardarConfigAdmin() {
@@ -348,19 +365,31 @@ async function guardarConfigAdmin() {
     showToast('No tienes permisos de administrador.', 'error');
     return;
   }
+
+  const parsed = readAdminFormPayload();
+  if (!parsed.ok) {
+    renderAdminFormErrors(parsed.errors);
+    showToast('Corrige los errores señalados antes de guardar.', 'warn');
+    return;
+  }
+  clearAdminFormErrors();
+
   const btn = document.getElementById('btnSaveAdminConfig');
   if (btn) btn.disabled = true;
 
-  const { siteConfig, adminEmails } = readAdminFormPayload();
   try {
-    await window.FirebaseBridge.saveSiteConfig(authState.uid, siteConfig);
-    await window.FirebaseBridge.saveAdminEmails(authState.uid, adminEmails);
-    mergeSiteConfig(siteConfig);
-    setCurrentAdminEmails(adminEmails);
+    await window.FirebaseBridge.saveSiteConfig(authState.uid, parsed.siteConfig);
+    if (authState.isPrimaryAdmin) {
+      await window.FirebaseBridge.saveAdminEmails(authState.uid, parsed.adminEmails);
+      setCurrentAdminEmails(parsed.adminEmails);
+    }
+    mergeSiteConfig(parsed.siteConfig);
+    resetAdminDirtyState();
     document.getElementById('adminModal')?.close();
     showToast('Cambios publicados en tiempo real.');
   } catch (err) {
     console.error(err);
+    renderAdminFormErrors([err && err.message ? err.message : 'No se pudieron guardar los cambios en Firestore.']);
     showToast('No se pudieron guardar los cambios en Firestore.', 'error');
   } finally {
     if (btn) btn.disabled = false;
@@ -387,31 +416,45 @@ function conectarFirebaseBridge() {
   if (firebaseSubscribed || !window.FirebaseBridge) return;
   firebaseSubscribed = true;
 
-  if (typeof window.FirebaseBridge.subscribeSiteConfig === 'function') {
-    window.FirebaseBridge.subscribeSiteConfig(remote => mergeSiteConfig(remote));
+  if (typeof window.FirebaseBridge.loadSiteConfig === 'function') {
+    window.FirebaseBridge.loadSiteConfig(remote => mergeSiteConfig(remote));
   }
 
   window.FirebaseBridge.subscribeAuth({
-    onSignedIn({ uid, displayName, isAdmin, adminEmails }) {
-      authState = { uid, displayName, isAdmin: Boolean(isAdmin) };
+    onSignedIn({ uid, displayName, isAdmin, isPrimaryAdmin, adminEmails, hasActiveSub }) {
+      const wasSignedIn = Boolean(authState.uid);
+      authState = {
+        uid,
+        displayName,
+        isAdmin: Boolean(isAdmin),
+        isPrimaryAdmin: Boolean(isPrimaryAdmin),
+        hasActiveSub: hasActiveSub !== false
+      };
       setCurrentAdminEmails(adminEmails || []);
       aplicarDatosUsuarioUI();
       setAuthGateVisibility(true);
-      showToast(`Bienvenido, ${displayName}`);
+      if (!wasSignedIn) showToast(`Bienvenido, ${displayName}`);
       handleHashRoute();
+    },
+    onAccessResolved({ isAdmin, isPrimaryAdmin, adminEmails, hasActiveSub }) {
+      authState.isAdmin = Boolean(isAdmin);
+      authState.isPrimaryAdmin = Boolean(isPrimaryAdmin);
+      authState.hasActiveSub = hasActiveSub !== false;
+      setCurrentAdminEmails(adminEmails || []);
+      aplicarDatosUsuarioUI();
+      setAuthGateVisibility(true);
 
       if (pendingAdminOpen) {
         pendingAdminOpen = false;
         if (authState.isAdmin) {
-          populateAdminForm(getSiteConfig());
-          document.getElementById('adminModal')?.showModal();
+          abrirAdminModal();
         } else {
           showToast('Esta cuenta de Google no tiene permisos de administrador.', 'warn');
         }
       }
     },
     onSignedOut() {
-      authState = { uid: null, displayName: '', isAdmin: false };
+      authState = { uid: null, displayName: '', isAdmin: false, isPrimaryAdmin: false, hasActiveSub: true };
       pendingAdminOpen = false;
       guardadosMap = {};
       starredMap = {};
@@ -422,6 +465,7 @@ function conectarFirebaseBridge() {
       perfilState.items = [];
       todosState.items = [];
       todosState.hasSearched = false;
+      todosState.hasNext = false;
       setCurrentAdminEmails([]);
       aplicarDatosUsuarioUI();
       setAuthGateVisibility(false);
@@ -430,6 +474,13 @@ function conectarFirebaseBridge() {
     onTracked(map) {
       guardadosMap = map || {};
       refrescarTodasLasVistas();
+      if (detailModuleRef && typeof detailModuleRef.getCurrentDetailContext === 'function') {
+        const ctx = detailModuleRef.getCurrentDetailContext();
+        if (ctx) {
+          const clave = obtenerClaveUnica({ _portal: ctx.portal, id_del_proceso: ctx.id });
+          detailModuleRef.syncOpenDetailTrackedState(clave, guardadosMap[clave] || null);
+        }
+      }
     },
     onProfiles(list) {
       presetsList = Array.isArray(list) && list.length > 0
@@ -451,13 +502,15 @@ function conectarFirebaseBridge() {
       if (vistaActual === 'perfiles' && perfilState.activeId) renderScopeResults('perfiles');
       if (vistaActual === 'papelera') renderPapelera();
     },
-    onMeta({ folders, starredKeys }) {
+    onFolders(folders) {
       carpetasList = Array.isArray(folders) ? folders : [];
-      starredMap = {};
-      (Array.isArray(starredKeys) ? starredKeys : []).forEach(k => { starredMap[k] = true; });
       renderizarCarpetas();
       actualizarSelectorFiltroCarpetas();
       renderizarFlyoutCarpetas();
+      if (vistaActual === 'seguimientos') renderSeguimientos();
+    },
+    onStarred(map) {
+      starredMap = map || {};
       if (vistaActual === 'todos' && todosState.hasSearched) renderScopeResults('todos');
       if (vistaActual === 'perfiles' && perfilState.activeId) renderScopeResults('perfiles');
     }
@@ -597,7 +650,7 @@ function renderizarFlyoutCarpetas() {
         }
       },
       el('div', null,
-        el('div', { className: 'flyout-item-title', text: `📁 ${c}` }),
+        el('div', { className: 'flyout-item-title' }, svgUse('folder', { width: 14, height: 14 }), ` ${c}`),
         el('div', { className: 'flyout-item-sub', text: `${cnt} proceso(s)` })
       ),
       el('span', { style: { color: 'var(--brand-accent)', fontWeight: '700' }, text: '›' })
@@ -630,8 +683,9 @@ async function abrirDetalleContrato(itemOrRef, { standalone = false } = {}) {
   }
 
   try {
-    const { openContractDetail } = await import('./js/detail-modal.js?v=6');
-    await openContractDetail({
+    const mod = await import('./js/detail-modal.js?v=7');
+    detailModuleRef = mod;
+    await mod.openContractDetail({
       portal,
       id,
       previewItem: itemOrRef.entidad ? itemOrRef : null,
@@ -660,7 +714,7 @@ function handleHashRoute() {
 }
 
 /* ==========================================================================
-   CONSULTAS DE CONTRATOS (LÍMITE FIJO 50 · SCOPE 'todos' y 'perfiles')
+   CONSULTAS DE CONTRATOS (LÍMITE FIJO 50 · SCOPE 'todos' y 'perfiles' · SWR)
    ========================================================================== */
 function getTodosFiltros() {
   const unspscRaw = document.getElementById('filtroUnspsc').value.trim();
@@ -702,7 +756,7 @@ function getPerfilFiltros() {
     depto: p.depto || '',
     ciudad: refCiudad || p.ciudad || '',
     entidad: refEntidad,
-    modalidad: refModalidad || p.modalidad || 'SOLO_OFERTABLES',
+    modalidad: refModalidad || p.modalidad || 'TODAS',
     tipoContrato: p.tipo || '',
     unspscCodes: unspscRaw ? unspscRaw.split(',').map(c => c.trim()).filter(Boolean) : [],
     minPrice: refMin !== '' ? refMin : (p.minPrice || ''),
@@ -726,7 +780,7 @@ function renderSkeletonState(scope) {
   syncScopeLayoutContainers(scope);
   const tbody = document.getElementById(isTodos ? 'tableBody' : 'perfilTableBody');
   const cards = document.getElementById(isTodos ? 'cardsContainer' : 'perfilCardsContainer');
-  const colCount = isTodos ? 12 : 11;
+  const colCount = isTodos ? 10 : 9;
 
   if (tbody) {
     tbody.textContent = '';
@@ -735,7 +789,7 @@ function renderSkeletonState(scope) {
       const tr = el('tr', { className: 'skeleton-row' });
       for (let c = 0; c < colCount; c++) {
         tr.appendChild(
-          el('td', null, el('div', { className: `skel-line ${c === 3 ? 'skel-full' : 'skel-md'}` }))
+          el('td', null, el('div', { className: `skel-line ${c === (isTodos ? 3 : 2) ? 'skel-full' : 'skel-md'}` }))
         );
       }
       frag.appendChild(tr);
@@ -764,7 +818,7 @@ function renderErrorState(scope, message, onRetry) {
   syncScopeLayoutContainers(scope);
   const tbody = document.getElementById(isTodos ? 'tableBody' : 'perfilTableBody');
   const cards = document.getElementById(isTodos ? 'cardsContainer' : 'perfilCardsContainer');
-  const colCount = isTodos ? 12 : 11;
+  const colCount = isTodos ? 10 : 9;
 
   if (tbody) {
     tbody.textContent = '';
@@ -777,7 +831,7 @@ function renderErrorState(scope, message, onRetry) {
             type: 'button',
             className: 'btn btn-sm btn-primary',
             style: { marginLeft: '8px' },
-            text: '↻ Reintentar',
+            text: 'Reintentar',
             onClick: onRetry
           })
         )
@@ -791,7 +845,7 @@ function renderErrorState(scope, message, onRetry) {
       el('div', { className: 'empty-state', role: 'alert' },
         el('h3', { text: 'Error al consultar Datos Abiertos' }),
         el('p', { text: message }),
-        el('button', { type: 'button', className: 'btn btn-primary', text: '↻ Reintentar', onClick: onRetry })
+        el('button', { type: 'button', className: 'btn btn-primary', text: 'Reintentar', onClick: onRetry })
       )
     );
   }
@@ -830,14 +884,29 @@ async function ejecutarConsultaScope(scope, { forceRefresh = false } = {}) {
   renderSkeletonState(scope);
   announceSR('Consultando licitaciones en Datos Abiertos...');
 
+  const requestedPage = state.page;
+
   try {
     const res = await fetchContractsPage({
       scope,
       filtros,
       portals,
-      page: state.page,
-      forceRefresh
+      page: requestedPage,
+      forceRefresh,
+      onRevalidated: fresh => {
+        if (state.page !== fresh.page) return;
+        state.items = fresh.items;
+        state.hasNext = fresh.hasNext;
+        renderScopeResults(scope);
+      }
     });
+
+    if (res.cursorResetWarning) {
+      state.page = 0;
+      showToast('La sesión de paginación se reinició; mostrando desde la página 1.', 'warn');
+    } else if (typeof res.page === 'number') {
+      state.page = res.page;
+    }
 
     state.items = res.items;
     state.hasNext = res.hasNext;
@@ -851,7 +920,6 @@ async function ejecutarConsultaScope(scope, { forceRefresh = false } = {}) {
       actualizarBulkBar();
     }
 
-    updatePaginationUI(scope, res.items.length, res.hasNext);
     renderScopeResults(scope);
     announceSR(`Página ${state.page + 1}: ${res.items.length} procesos cargados.`);
   } catch (err) {
@@ -874,15 +942,24 @@ async function ejecutarConsultaScope(scope, { forceRefresh = false } = {}) {
   }
 }
 
-function updatePaginationUI(scope, count, hasNext) {
+function updatePaginationUI(scope, totalFetched, visibleCount, hasNext) {
   const isTodos = scope === 'todos';
   const state = isTodos ? todosState : perfilState;
-  const start = count === 0 ? 0 : state.page * PAGE_SIZE + 1;
-  const end = state.page * PAGE_SIZE + count;
-  const rangeText = count > 0 ? `Pág. ${state.page + 1} (${start}–${end})` : `Pág. ${state.page + 1}`;
-  const footerMeta = count > 0
-    ? `Mostrando ${start}–${end} · 50 contratos por página`
-    : 'Sin resultados en esta página';
+  const start = totalFetched === 0 ? 0 : state.page * PAGE_SIZE + 1;
+  const end = state.page * PAGE_SIZE + totalFetched;
+  const filteredDown = totalFetched > 0 && visibleCount < totalFetched;
+
+  const rangeText = totalFetched === 0
+    ? `Pág. ${state.page + 1}`
+    : filteredDown
+      ? `Pág. ${state.page + 1} (${visibleCount}/${totalFetched})`
+      : `Pág. ${state.page + 1} (${start}–${end})`;
+
+  const footerMeta = totalFetched === 0
+    ? 'Sin resultados en esta página'
+    : filteredDown
+      ? `Mostrando ${visibleCount} de ${totalFetched} en esta página (filtros locales o papelera aplicados)`
+      : `Mostrando ${start}–${end} · 50 contratos por página`;
 
   const ids = isTodos
     ? {
@@ -1011,7 +1088,7 @@ function renderActiveFiltersChips(scope) {
 }
 
 /* ==========================================================================
-   FILTRADO LOCAL POR COLUMNA, ORDENAMIENTO Y RENDERIZADO REUTILIZABLE
+   FILTRADO LOCAL POR COLUMNA, ORDENAMIENTO Y RENDERIZADO COMPACTO (1 FILA)
    ========================================================================== */
 function getColFilterIds(scope) {
   return scope === 'todos'
@@ -1024,9 +1101,7 @@ function getColFilterIds(scope) {
         codigo: 'colCodigo',
         estado: 'colEstado',
         fecha: 'colFecha',
-        ubicacion: 'colUbicacion',
-        contratista: 'colContratista',
-        unspsc: 'colUnspsc'
+        contratista: 'colContratista'
       }
     : {
         viewMode: 'perfilViewFilterMode',
@@ -1037,9 +1112,7 @@ function getColFilterIds(scope) {
         codigo: 'pColCodigo',
         estado: 'pColEstado',
         fecha: 'pColFecha',
-        ubicacion: 'pColUbicacion',
-        contratista: 'pColContratista',
-        unspsc: 'pColUnspsc'
+        contratista: 'pColContratista'
       };
 }
 
@@ -1056,9 +1129,7 @@ function getFilteredAndSorted(scope) {
   const cCod = val(ids.codigo);
   const cEst = val(ids.estado);
   const cFec = val(ids.fecha);
-  const cUbi = val(ids.ubicacion);
   const cCon = val(ids.contratista);
-  const cUns = val(ids.unspsc);
 
   const lista = state.items.filter(item => {
     const clave = obtenerClaveUnica(item);
@@ -1070,16 +1141,14 @@ function getFilteredAndSorted(scope) {
     if (viewMode === 'with_notes' && !(reg && reg._notaSeguimiento)) return false;
     if (viewMode === 'open' && clasificarEstado(item).cls !== 'open') return false;
 
-    if (cEntidad && !(item.entidad || '').toLowerCase().includes(cEntidad)) return false;
+    if (cEntidad && !`${item.entidad || ''} ${item.departamento_entidad || ''} ${item.ciudad_entidad || ''}`.toLowerCase().includes(cEntidad)) return false;
     if (cObjeto && !`${item.nombre_del_procedimiento || ''} ${item.descripci_n_del_procedimiento || ''}`.toLowerCase().includes(cObjeto)) return false;
     if (cPres && !`${formatCop(item.precio_base)} ${item.precio_base || ''}`.toLowerCase().includes(cPres)) return false;
     if (cMod && !`${item.modalidad_de_contratacion || ''} ${item.tipo_de_contrato || ''}`.toLowerCase().includes(cMod)) return false;
-    if (cCod && !(item.referencia_del_proceso || item.id_del_proceso || '').toLowerCase().includes(cCod)) return false;
+    if (cCod && !`${item.referencia_del_proceso || ''} ${item.id_del_proceso || ''} ${item.codigo_principal_de_categoria || ''}`.toLowerCase().includes(cCod)) return false;
     if (cEst && !`${item.fase || ''} ${item.estado_de_apertura_del_proceso || ''}`.toLowerCase().includes(cEst)) return false;
     if (cFec && !`${formatDateShort(item.fecha_de_publicacion_del)} ${item.fecha_de_publicacion_del || ''}`.toLowerCase().includes(cFec)) return false;
-    if (cUbi && !`${item.departamento_entidad || ''} ${item.ciudad_entidad || ''}`.toLowerCase().includes(cUbi)) return false;
     if (cCon && !(item.contratista || 'sin adjudicar').toLowerCase().includes(cCon)) return false;
-    if (cUns && !(item.codigo_principal_de_categoria || '').toLowerCase().includes(cUns)) return false;
     return true;
   });
 
@@ -1117,6 +1186,7 @@ function resolverLayoutScope(scope) {
 
 function renderScopeResults(scope) {
   const isTodos = scope === 'todos';
+  const state = isTodos ? todosState : perfilState;
   const tableCont = document.getElementById(isTodos ? 'tableContainer' : 'perfilTableContainer');
   const cardsCont = document.getElementById(isTodos ? 'cardsContainer' : 'perfilCardsContainer');
 
@@ -1127,10 +1197,12 @@ function renderScopeResults(scope) {
     if (footEl) footEl.hidden = true;
     if (tableCont) tableCont.hidden = true;
     if (cardsCont) cardsCont.hidden = true;
+    updatePaginationUI('todos', 0, 0, false);
     return;
   }
 
   const filtrados = getFilteredAndSorted(scope);
+  updatePaginationUI(scope, state.items.length, filtrados.length, state.hasNext);
   const layout = syncScopeLayoutContainers(scope);
 
   if (layout === 'table') {
@@ -1140,13 +1212,19 @@ function renderScopeResults(scope) {
   }
 }
 
+/**
+ * Renderiza la tabla empresarial compacta (1 única <tr> por contrato) con sprite SVG
+ * y delegación de eventos (cero listeners individuales por fila).
+ */
 function renderTableDOM(lista, scope) {
   const isTodos = scope === 'todos';
   const tbody = document.getElementById(isTodos ? 'tableBody' : 'perfilTableBody');
   if (!tbody) return;
   tbody.textContent = '';
 
-  const colCount = isTodos ? 12 : 11;
+  const itemMap = renderedItemsByScope[scope];
+  itemMap.clear();
+  const colCount = isTodos ? 10 : 9;
 
   if (!lista || lista.length === 0) {
     tbody.appendChild(
@@ -1165,6 +1243,8 @@ function renderTableDOM(lista, scope) {
 
   lista.forEach(item => {
     const clave = obtenerClaveUnica(item);
+    itemMap.set(clave, item);
+
     const reg = guardadosMap[clave];
     const estaSeguido = Boolean(reg);
     const esFavorito = Boolean(starredMap[clave]);
@@ -1185,30 +1265,28 @@ function renderTableDOM(lista, scope) {
       : (item.departamento_entidad || 'Colombia');
     const contratistaTxt = item.contratista
       ? item.contratista
-      : (estadoInfo.cls === 'closed' ? 'No publicado por la entidad' : 'Sin adjudicar');
+      : (estadoInfo.cls === 'closed' ? 'No publicado' : 'Sin adjudicar');
+    const detailHashHref = `#/contrato/${encodeURIComponent(portal)}/${encodeURIComponent(obtenerIdDetalle(item))}`;
 
-    const trData = el('tr', {
+    const tr = el('tr', {
       className: `data-row is-clickable${estaSeguido ? ' is-tracked' : ''}${esFavorito ? ' is-favorite' : ''}`,
-      onClick: e => {
-        if (e.target.closest('button, a, input, select, label')) return;
-        abrirDetalleContrato(item);
-      }
+      dataset: { key: clave, scope }
     });
 
     if (isTodos) {
-      trData.appendChild(
+      tr.appendChild(
         el('td', { className: 'cell-center' },
           el('input', {
             type: 'checkbox',
             checked: isChecked,
-            'aria-label': `Seleccionar proceso ${item.referencia_del_proceso || ''}`,
-            onChange: e => toggleRowSelection(clave, e.target.checked)
+            dataset: { action: 'select-row', key: clave },
+            'aria-label': `Seleccionar proceso ${item.referencia_del_proceso || ''}`
           })
         )
       );
     }
 
-    trData.appendChild(
+    tr.appendChild(
       el('td', { className: 'cell-center' },
         el('span', {
           className: `portal-badge ${portal === 'S1' ? 's1' : 's2'}`,
@@ -1218,18 +1296,32 @@ function renderTableDOM(lista, scope) {
       )
     );
 
-    trData.appendChild(
+    // Entidad + Ubicación fusionada
+    tr.appendChild(
       el('td', null,
         el('div', { className: 'entity-name', title: item.entidad, text: item.entidad }),
-        el('button', {
-          type: 'button',
-          className: 'inline-link',
-          text: 'Ver análisis ›',
-          onClick: () => abrirAnalisisEntidad(item.entidad, scope)
-        })
+        el('div', { className: 'entity-sub-row', title: ubicacion },
+          svgUse('loc', { width: 12, height: 12 }),
+          el('span', { text: ubicacion })
+        ),
+        el('div', { className: 'entity-links-row' },
+          el('button', {
+            type: 'button',
+            className: 'inline-link',
+            dataset: { action: 'analysis-entity', key: clave },
+            text: 'Entidad ›'
+          }),
+          el('button', {
+            type: 'button',
+            className: 'inline-link',
+            dataset: { action: 'analysis-loc', key: clave },
+            text: 'Zona ›'
+          })
+        )
       )
     );
 
+    // Objeto + barra compacta de acciones inline (1 fila por contrato)
     const objCell = el('td', null);
     if (frescura || (estaSeguido && reg._estadoSeguimiento)) {
       const pillsWrap = el('div');
@@ -1244,35 +1336,113 @@ function renderTableDOM(lista, scope) {
         type: 'button',
         className: 'object-trigger',
         title: descLarga,
-        text: descLarga,
-        onClick: () => abrirDetalleContrato(item)
+        dataset: { action: 'detail', key: clave },
+        text: descLarga
       })
     );
-    trData.appendChild(objCell);
 
+    const actionsInline = el('div', { className: 'row-inline-actions' },
+      el('button', {
+        type: 'button',
+        className: 'btn-docs',
+        dataset: { action: 'detail', key: clave }
+      }, svgUse('doc', { width: 13, height: 13 }), el('span', { text: 'Detalle' })),
+
+      el('a', {
+        href: detailHashHref,
+        target: '_blank',
+        rel: 'noopener noreferrer',
+        className: 'icon-action',
+        title: 'Abrir detalle en nueva pestaña',
+        'aria-label': `Abrir detalle de ${item.referencia_del_proceso || 'proceso'} en nueva pestaña`
+      }, svgUse('external', { width: 13, height: 13 })),
+
+      el('button', {
+        type: 'button',
+        className: `icon-action${esFavorito ? ' is-starred' : ''}`,
+        title: esFavorito ? 'Quitar de favoritos' : 'Marcar como favorito',
+        'aria-label': esFavorito ? 'Quitar de favoritos' : 'Marcar como favorito',
+        dataset: { action: 'star', key: clave }
+      }, svgUse('star', { width: 14, height: 14 })),
+
+      el('button', {
+        type: 'button',
+        className: `icon-action${estaSeguido ? ' is-tracked' : ''}`,
+        title: estaSeguido ? 'Quitar de seguimientos' : 'Agregar a seguimientos',
+        dataset: { action: 'track', key: clave }
+      }, svgUse('track', { width: 14, height: 14 }), el('span', { text: estaSeguido ? 'Siguiendo' : 'Seguir' })),
+
+      el('button', {
+        type: 'button',
+        className: `icon-action${estaSeguido && (reg._carpeta || reg._notaSeguimiento) ? ' has-data' : ''}`,
+        title: 'Carpeta y nota',
+        'aria-label': 'Asignar carpeta y nota',
+        dataset: { action: 'folder', key: clave }
+      },
+      svgUse('folder', { width: 14, height: 14 }),
+      estaSeguido && reg._carpeta ? el('span', { text: reg._carpeta }) : null),
+
+      el('button', {
+        type: 'button',
+        className: 'icon-action',
+        title: 'Copiar resumen y enlace',
+        'aria-label': 'Copiar resumen y enlace oficial',
+        dataset: { action: 'copy', key: clave }
+      }, svgUse('copy', { width: 14, height: 14 })),
+
+      el('button', {
+        type: 'button',
+        className: 'icon-action is-trash',
+        title: 'Enviar a papelera',
+        'aria-label': `Enviar ${item.referencia_del_proceso || 'proceso'} a papelera`,
+        dataset: { action: 'trash', key: clave }
+      }, svgUse('trash', { width: 14, height: 14 })),
+
+      el('a', {
+        href: directUrl,
+        target: '_blank',
+        rel: 'noopener noreferrer',
+        className: 'icon-action',
+        title: `Abrir proceso oficial en ${portal === 'S1' ? 'SECOP I' : 'SECOP II'}`
+      }, svgUse('external', { width: 13, height: 13 }), el('span', { text: portal }))
+    );
+    objCell.appendChild(actionsInline);
+    tr.appendChild(objCell);
+
+    // Cuantía + alerta de cierre próximo
     const budgetCell = el('td', { className: 'cell-right' },
       el('div', { className: 'budget-text', text: formatCop(item.precio_base) })
     );
     if (diasCierre !== null && diasCierre >= 0 && diasCierre <= 10) {
       budgetCell.appendChild(
-        el('div', {
-          className: `closing-pill${diasCierre <= 2 ? ' urgent' : ''}`,
-          text: `⏰ Cierra ${diasCierre === 0 ? 'hoy' : `en ${diasCierre}d`}`
-        })
+        el('div', { className: `closing-pill${diasCierre <= 2 ? ' urgent' : ''}` },
+          svgUse('clock', { width: 11, height: 11 }),
+          el('span', { text: ` Cierra ${diasCierre === 0 ? 'hoy' : `en ${diasCierre}d`}` })
+        )
       );
     }
-    trData.appendChild(budgetCell);
+    tr.appendChild(budgetCell);
 
-    trData.appendChild(
+    // Modalidad + Tipo
+    tr.appendChild(
       el('td', null,
         el('div', { className: 'modality-title', text: item.modalidad_de_contratacion }),
         item.tipo_de_contrato ? el('div', { className: 'modality-sub', text: item.tipo_de_contrato }) : null
       )
     );
 
-    trData.appendChild(el('td', { className: 'code-cell', text: item.referencia_del_proceso || 'N/D' }));
+    // Número + UNSPSC fusionado
+    tr.appendChild(
+      el('td', { className: 'code-cell' },
+        el('div', { text: item.referencia_del_proceso || 'N/D' }),
+        item.codigo_principal_de_categoria
+          ? el('span', { className: 'unspsc-sub-badge', title: 'Código UNSPSC', text: item.codigo_principal_de_categoria })
+          : null
+      )
+    );
 
-    trData.appendChild(
+    // Estado
+    tr.appendChild(
       el('td', { className: 'cell-center' },
         el('span', { className: `status-badge ${estadoInfo.cls}` },
           el('span', { 'aria-hidden': 'true', text: estadoInfo.icon }),
@@ -1281,7 +1451,8 @@ function renderTableDOM(lista, scope) {
       )
     );
 
-    trData.appendChild(
+    // Fechas
+    tr.appendChild(
       el('td', null,
         el('div', { className: 'date-main', text: formatDateShort(item.fecha_de_publicacion_del) }),
         item.fecha_de_recepcion_de
@@ -1290,19 +1461,8 @@ function renderTableDOM(lista, scope) {
       )
     );
 
-    trData.appendChild(
-      el('td', null,
-        el('div', { className: 'loc-main', title: ubicacion, text: `📍 ${ubicacion}` }),
-        el('button', {
-          type: 'button',
-          className: 'inline-link',
-          text: 'Ver análisis ›',
-          onClick: () => abrirAnalisisUbicacion(item.departamento_entidad, item.ciudad_entidad, scope)
-        })
-      )
-    );
-
-    trData.appendChild(
+    // Contratista
+    tr.appendChild(
       el('td', {
         className: `contractor-cell${item.contratista ? ' awarded' : ''}`,
         title: contratistaTxt,
@@ -1310,108 +1470,62 @@ function renderTableDOM(lista, scope) {
       })
     );
 
-    trData.appendChild(
-      el('td', {
-        className: 'code-cell unspsc cell-center',
-        text: item.codigo_principal_de_categoria || 'N/D'
-      })
-    );
-
-    // Fila de acciones rápidas
-    const detailHashHref = `#/contrato/${encodeURIComponent(portal)}/${encodeURIComponent(obtenerIdDetalle(item))}`;
-    const trAction = el('tr', {
-      className: `action-row${estaSeguido ? ' is-tracked' : ''}${esFavorito ? ' is-favorite' : ''}`
-    },
-    el('td', { colSpan: colCount },
-      el('div', { className: `row-actions-bar${isTodos ? '' : ' no-indent'}` },
-        el('button', {
-          type: 'button',
-          className: 'btn-docs',
-          text: '📄 Ver detalle completo ›',
-          onClick: () => abrirDetalleContrato(item)
-        }),
-        el('div', { className: 'row-icon-group' },
-          el('a', {
-            href: detailHashHref,
-            target: '_blank',
-            rel: 'noopener noreferrer',
-            className: 'icon-action',
-            title: 'Abrir detalle completo en nueva pestaña',
-            'aria-label': `Abrir detalle de ${item.referencia_del_proceso || 'proceso'} en nueva pestaña`
-          }, svgIcon(ICONS.external, { width: 14, height: 14 }), el('span', { text: 'Pestaña' })),
-
-          el('button', {
-            type: 'button',
-            className: `icon-action${esFavorito ? ' is-starred' : ''}`,
-            title: esFavorito ? 'Quitar de favoritos' : 'Marcar como favorito',
-            'aria-label': esFavorito ? 'Quitar de favoritos' : 'Marcar como favorito',
-            onClick: () => toggleFavorito(item)
-          }, svgIcon(ICONS.star), esFavorito ? el('span', { text: 'Favorito' }) : null),
-
-          el('button', {
-            type: 'button',
-            className: `icon-action${estaSeguido ? ' is-tracked' : ''}`,
-            title: estaSeguido ? 'Quitar de seguimientos' : 'Agregar a seguimientos',
-            onClick: () => toggleSeguimiento(item)
-          }, svgIcon(ICONS.track), el('span', { text: estaSeguido ? 'Siguiendo' : 'Seguir' })),
-
-          el('button', {
-            type: 'button',
-            className: 'icon-action is-trash',
-            title: 'Enviar a papelera',
-            'aria-label': `Enviar ${item.referencia_del_proceso || 'proceso'} a papelera`,
-            onClick: () => moverAPapelera(item)
-          }, svgIcon(ICONS.trash)),
-
-          el('button', {
-            type: 'button',
-            className: `icon-action${estaSeguido && reg._notaSeguimiento ? ' has-data' : ''}`,
-            title: 'Editar nota y etapa',
-            'aria-label': 'Editar nota y etapa',
-            onClick: () => abrirModalCarpeta(item)
-          },
-          svgIcon(ICONS.note),
-          estaSeguido && reg._notaSeguimiento
-            ? el('span', { text: reg._notaSeguimiento.slice(0, 22) + (reg._notaSeguimiento.length > 22 ? '…' : '') })
-            : null
-          ),
-
-          el('button', {
-            type: 'button',
-            className: 'icon-action',
-            title: 'Copiar resumen y enlace',
-            'aria-label': 'Copiar resumen y enlace oficial',
-            onClick: () => compartirProceso(item)
-          }, svgIcon(ICONS.copy)),
-
-          el('button', {
-            type: 'button',
-            className: `icon-action${estaSeguido && reg._carpeta ? ' has-data' : ''}`,
-            title: 'Asignar carpeta',
-            'aria-label': 'Asignar carpeta',
-            onClick: () => abrirModalCarpeta(item)
-          },
-          svgIcon(ICONS.folder),
-          estaSeguido && reg._carpeta ? el('span', { text: reg._carpeta }) : null
-          ),
-
-          el('a', {
-            href: directUrl,
-            target: '_blank',
-            rel: 'noopener noreferrer',
-            className: 'icon-action',
-            title: `Abrir proceso oficial en ${portal === 'S1' ? 'SECOP I' : 'SECOP II'}`
-          }, svgIcon(ICONS.external), el('span', { text: portal === 'S1' ? 'SECOP I' : 'SECOP II' }))
-        )
-      )
-    )
-    );
-
-    frag.appendChild(trData);
-    frag.appendChild(trAction);
+    frag.appendChild(tr);
   });
 
   tbody.appendChild(frag);
+}
+
+/**
+ * Delegación de eventos en <tbody> (click, change y prefetch en hover/focus).
+ */
+function bindTableDelegation(tbodyId, scope) {
+  const tbody = document.getElementById(tbodyId);
+  if (!tbody) return;
+
+  tbody.addEventListener('click', e => {
+    const actionBtn = e.target.closest('[data-action]');
+    if (actionBtn) {
+      const action = actionBtn.dataset.action;
+      const key = actionBtn.dataset.key;
+      const item = renderedItemsByScope[scope].get(key);
+      if (!item) return;
+
+      if (action === 'detail') abrirDetalleContrato(item);
+      else if (action === 'star') toggleFavorito(item);
+      else if (action === 'track') toggleSeguimiento(item);
+      else if (action === 'folder') abrirModalCarpeta(item);
+      else if (action === 'copy') compartirProceso(item);
+      else if (action === 'trash') moverAPapelera(item);
+      else if (action === 'analysis-entity') abrirAnalisisEntidad(item.entidad, scope);
+      else if (action === 'analysis-loc') abrirAnalisisUbicacion(item.departamento_entidad, item.ciudad_entidad, scope);
+      return;
+    }
+
+    if (e.target.closest('button, a, input, select, label')) return;
+    const row = e.target.closest('tr.data-row[data-key]');
+    if (!row) return;
+    const item = renderedItemsByScope[scope].get(row.dataset.key);
+    if (item) abrirDetalleContrato(item);
+  });
+
+  tbody.addEventListener('change', e => {
+    const chk = e.target.closest('input[data-action="select-row"]');
+    if (!chk) return;
+    toggleRowSelection(chk.dataset.key, chk.checked);
+  });
+
+  const triggerPrefetch = e => {
+    const row = e.target.closest('tr.data-row[data-key]');
+    if (!row) return;
+    const item = renderedItemsByScope[scope].get(row.dataset.key);
+    if (!item) return;
+    const id = obtenerIdDetalle(item);
+    if (id) prefetchContractDetail(item._portal || 'S2', id);
+  };
+
+  tbody.addEventListener('pointerenter', triggerPrefetch, true);
+  tbody.addEventListener('focusin', triggerPrefetch);
 }
 
 function renderCardsDOM(lista, contenedorId, esVistaSeguimientos = false) {
@@ -1457,7 +1571,12 @@ function renderCardsDOM(lista, contenedorId, esVistaSeguimientos = false) {
     const card = el('article', { className: `card-item${estaSeguido ? ' is-tracked' : ''}` });
 
     if (reg && reg._novedad) {
-      card.appendChild(el('div', { className: 'novedad-banner', text: `🔔 Novedad detectada en SECOP: ${reg._novedad}` }));
+      card.appendChild(
+        el('div', { className: 'novedad-banner' },
+          svgUse('bell', { width: 14, height: 14 }),
+          document.createTextNode(` Novedad detectada en SECOP: ${reg._novedad}`)
+        )
+      );
     }
 
     const tagsRow = el('div', { className: 'card-tags-row' },
@@ -1487,9 +1606,13 @@ function renderCardsDOM(lista, contenedorId, esVistaSeguimientos = false) {
     const locStr = `${item.ciudad_entidad ? `${item.ciudad_entidad}, ` : ''}${item.departamento_entidad || 'Colombia'}`;
     const metaLine = el('div', { className: 'card-meta-line' },
       el('strong', { text: item.entidad }),
-      document.createTextNode(` · 📍 ${locStr} · 📅 Pub: ${formatDateShort(item.fecha_de_publicacion_del)}`),
+      document.createTextNode(' · '),
+      svgUse('loc', { width: 12, height: 12 }),
+      document.createTextNode(` ${locStr} · `),
+      svgUse('calendar', { width: 12, height: 12 }),
+      document.createTextNode(` Pub: ${formatDateShort(item.fecha_de_publicacion_del)}`),
       item.fecha_de_recepcion_de
-        ? document.createTextNode(` · ⏰ Cierre: ${formatDateBogota(item.fecha_de_recepcion_de, { includeTime: true })}`)
+        ? [document.createTextNode(' · '), svgUse('clock', { width: 12, height: 12 }), document.createTextNode(` Cierre: ${formatDateBogota(item.fecha_de_recepcion_de, { includeTime: true })}`)]
         : null
     );
     card.appendChild(metaLine);
@@ -1505,7 +1628,7 @@ function renderCardsDOM(lista, contenedorId, esVistaSeguimientos = false) {
         onChange: e => actualizarCRM(clave, '_carpeta', e.target.value)
       },
       el('option', { value: '', text: 'Sin carpeta' }),
-      ...carpetasList.map(c => el('option', { value: c, selected: reg._carpeta === c, text: `📁 ${c}` }))
+      ...carpetasList.map(c => el('option', { value: c, selected: reg._carpeta === c, text: c }))
       );
 
       const recInput = el('input', {
@@ -1553,17 +1676,16 @@ function renderCardsDOM(lista, contenedorId, esVistaSeguimientos = false) {
       el('div', { className: 'card-footer-row' },
         el('strong', { className: 'card-price', text: formatCop(item.precio_base) }),
         el('div', { className: 'btn-row' },
-          el('button', { type: 'button', className: 'btn btn-sm btn-outline-green', text: '📄 Detalle completo', onClick: () => abrirDetalleContrato(item) }),
-          el('button', { type: 'button', className: 'btn btn-sm', text: '📁 Carpeta', onClick: () => abrirModalCarpeta(item) }),
-          el('button', { type: 'button', className: 'btn btn-sm', text: estaSeguido ? '📡 Dejar de seguir' : '📡 Seguir', onClick: () => toggleSeguimiento(item) }),
-          el('button', { type: 'button', className: 'btn btn-sm', text: '🔗 Copiar', onClick: () => compartirProceso(item) }),
+          el('button', { type: 'button', className: 'btn btn-sm btn-outline-green', onClick: () => abrirDetalleContrato(item) }, svgUse('doc', { width: 14, height: 14 }), ' Detalle'),
+          el('button', { type: 'button', className: 'btn btn-sm', onClick: () => abrirModalCarpeta(item) }, svgUse('folder', { width: 14, height: 14 }), ' Carpeta'),
+          el('button', { type: 'button', className: 'btn btn-sm', onClick: () => toggleSeguimiento(item) }, svgUse('track', { width: 14, height: 14 }), estaSeguido ? ' Dejar de seguir' : ' Seguir'),
+          el('button', { type: 'button', className: 'btn btn-sm', onClick: () => compartirProceso(item) }, svgUse('copy', { width: 14, height: 14 }), ' Copiar'),
           el('a', {
             href: directUrl,
             target: '_blank',
             rel: 'noopener noreferrer',
-            className: 'btn btn-sm btn-primary',
-            text: `${portal === 'S1' ? 'SECOP I' : 'SECOP II'} ↗`
-          })
+            className: 'btn btn-sm btn-primary'
+          }, svgUse('external', { width: 13, height: 13 }), ` ${portal === 'S1' ? 'SECOP I' : 'SECOP II'}`)
         )
       )
     );
@@ -1650,7 +1772,7 @@ function renderizarPerfiles() {
     el('div', null,
       el('div', { className: 'card-head-row' },
         el('h3', { className: 'box-card-title', text: p.nombre }),
-        p.fija ? el('span', { className: 'tag tag-green', text: '📌 Fijo' }) : null
+        p.fija ? el('span', { className: 'tag tag-green' }, svgUse('pin', { width: 12, height: 12 }), ' Fijo') : null
       ),
       p.descripcion ? el('p', { className: 'box-card-desc', text: p.descripcion }) : null,
       el('div', { className: 'tag-list' },
@@ -1661,15 +1783,14 @@ function renderizarPerfiles() {
       el('button', {
         type: 'button',
         className: `btn btn-sm ${isSelected ? 'btn-outline-green' : 'btn-primary'}`,
-        text: isSelected ? '✓ Consultando aquí' : '▶ Consultar aquí',
         onClick: () => {
           seleccionarPerfilEnVista(p.id);
           const ws = document.getElementById('perfilWorkspace');
           if (ws) ws.scrollIntoView({ behavior: 'smooth', block: 'start' });
         }
-      }),
-      el('button', { type: 'button', className: 'btn btn-sm', text: '✎ Editar', onClick: () => editarPerfilWizard(p.id) }),
-      el('button', { type: 'button', className: 'btn btn-sm', text: p.fija ? 'Quitar fijo' : '📌 Fijar', onClick: () => toggleFijarPreset(p.id) }),
+      }, isSelected ? svgUse('check', { width: 13, height: 13 }) : null, isSelected ? ' Consultando aquí' : 'Consultar aquí'),
+      el('button', { type: 'button', className: 'btn btn-sm', onClick: () => editarPerfilWizard(p.id) }, svgUse('edit', { width: 13, height: 13 }), ' Editar'),
+      el('button', { type: 'button', className: 'btn btn-sm', onClick: () => toggleFijarPreset(p.id) }, svgUse('pin', { width: 13, height: 13 }), p.fija ? ' Quitar fijo' : ' Fijar'),
       el('button', { type: 'button', className: 'btn btn-danger btn-sm', text: 'Eliminar', onClick: () => eliminarPreset(p.id) })
     )
     );
@@ -1915,15 +2036,16 @@ async function guardarPresetPersonalizado() {
   const uid = await ensureSignedIn();
   if (!uid) return;
 
+  const prevPresets = presetsList.map(p => ({ ...p }));
   const portals = ['S2', 'S1'];
-
   const esFija = document.getElementById('cfgFija').checked;
-  const writes = [];
+  const toSave = [];
+
   if (esFija) {
     presetsList = presetsList.map(p => {
       if (p.fija && p.id !== editingPresetId) {
         const updated = { ...p, fija: false };
-        writes.push(window.FirebaseBridge.saveSearchProfile(uid, updated));
+        toSave.push(updated);
         return updated;
       }
       return { ...p, fija: false };
@@ -1952,27 +2074,33 @@ async function guardarPresetPersonalizado() {
   } else {
     presetsList.push(nuevoObj);
   }
-  writes.push(window.FirebaseBridge.saveSearchProfile(uid, nuevoObj));
+  toSave.push(nuevoObj);
 
   try {
-    await Promise.all(writes);
+    await window.FirebaseBridge.batchSaveProfiles(uid, toSave);
     showToast(editingPresetId ? `Perfil "${nombre}" actualizado.` : `Perfil "${nombre}" creado.`);
+    cerrarWizardPerfil();
+    seleccionarPerfilEnVista(nuevoObj.id);
   } catch {
+    presetsList = prevPresets;
+    renderizarPerfiles();
     showToast('No se pudo guardar el perfil.', 'error');
   }
-
-  cerrarWizardPerfil();
-  seleccionarPerfilEnVista(nuevoObj.id);
 }
 
 async function toggleFijarPreset(id) {
   const uid = await ensureSignedIn();
   if (!uid) return;
-  presetsList = presetsList.map(p => ({ ...p, fija: p.id === id ? !p.fija : false }));
+  const prevPresets = presetsList.map(p => ({ ...p }));
+  const nextPresets = presetsList.map(p => ({ ...p, fija: p.id === id ? !p.fija : false }));
+  const changed = nextPresets.filter((p, idx) => p.fija !== prevPresets[idx].fija);
+  presetsList = nextPresets;
   try {
-    await Promise.all(presetsList.map(p => window.FirebaseBridge.saveSearchProfile(uid, p)));
+    await window.FirebaseBridge.batchSaveProfiles(uid, changed);
     renderizarPerfiles();
   } catch {
+    presetsList = prevPresets;
+    renderizarPerfiles();
     showToast('No se pudo actualizar el perfil fijo.', 'error');
   }
 }
@@ -1980,6 +2108,8 @@ async function toggleFijarPreset(id) {
 async function eliminarPreset(id) {
   const uid = await ensureSignedIn();
   if (!uid) return;
+  const prevPresets = presetsList.map(p => ({ ...p }));
+  const prevActiveId = perfilState.activeId;
   presetsList = presetsList.filter(p => p.id !== id);
   if (perfilState.activeId === id) {
     perfilState.activeId = null;
@@ -1992,6 +2122,9 @@ async function eliminarPreset(id) {
     }
     showToast('Perfil eliminado.');
   } catch {
+    presetsList = prevPresets;
+    perfilState.activeId = prevActiveId;
+    renderizarPerfiles();
     showToast('No se pudo eliminar el perfil.', 'error');
   }
 }
@@ -1999,26 +2132,32 @@ async function eliminarPreset(id) {
 async function restaurarPresetsDefecto() {
   const uid = await ensureSignedIn();
   if (!uid) return;
+  const prevPresets = presetsList.map(p => ({ ...p }));
   presetsList = DEFAULT_PRESETS.map(p => ({ ...p }));
   try {
-    await Promise.all(presetsList.map(p => window.FirebaseBridge.saveSearchProfile(uid, p)));
+    await window.FirebaseBridge.batchSaveProfiles(uid, presetsList);
     renderizarPerfiles();
     if (presetsList.length > 0) seleccionarPerfilEnVista(presetsList[0].id);
     showToast('Perfiles de ejemplo restaurados.');
   } catch {
+    presetsList = prevPresets;
+    renderizarPerfiles();
     showToast('No se pudieron restaurar los perfiles.', 'error');
   }
 }
 
 /* ==========================================================================
-   SEGUIMIENTOS, KANBAN, FAVORITOS, CARPETAS Y PAPELERA
+   SEGUIMIENTOS, KANBAN, FAVORITOS, CARPETAS Y PAPELERA (CON ROLLBACK Y BATCH)
    ========================================================================== */
 async function toggleSeguimiento(item) {
   const uid = await ensureSignedIn();
   if (!uid) return;
   const clave = obtenerClaveUnica(item);
+  const hadPrev = Boolean(guardadosMap[clave]);
+  const prevReg = hadPrev ? { ...guardadosMap[clave] } : null;
+
   try {
-    if (guardadosMap[clave]) {
+    if (hadPrev) {
       delete guardadosMap[clave];
       await window.FirebaseBridge.deleteTrackedProcess(uid, clave);
       showToast('Proceso retirado de Mis seguimientos.');
@@ -2030,14 +2169,23 @@ async function toggleSeguimiento(item) {
         _carpeta: '',
         _fechaRecordatorio: '',
         _checklist: {},
-        _fechaGuardado: new Date().toISOString().slice(0, 10)
+        _fechaGuardado: getBogotaDateISO()
       };
       guardadosMap[clave] = nuevo;
       await window.FirebaseBridge.saveTrackedProcess(uid, clave, nuevo);
       showToast('Agregado a Mis seguimientos.');
     }
-    refrescarTodasLasVistas();
+    // El listener onSnapshot de Firestore refresca la tabla/vistas automáticamente (sin doble render)
+    if (detailModuleRef) {
+      detailModuleRef.syncOpenDetailTrackedState(clave, guardadosMap[clave] || null);
+    }
   } catch {
+    if (hadPrev) guardadosMap[clave] = prevReg;
+    else delete guardadosMap[clave];
+    refrescarTodasLasVistas();
+    if (detailModuleRef) {
+      detailModuleRef.syncOpenDetailTrackedState(clave, guardadosMap[clave] || null);
+    }
     showToast('No se pudo guardar el cambio.', 'error');
   }
 }
@@ -2046,18 +2194,27 @@ async function toggleFavorito(item) {
   const uid = await ensureSignedIn();
   if (!uid) return;
   const clave = obtenerClaveUnica(item);
-  if (starredMap[clave]) {
+  const wasStarred = Boolean(starredMap[clave]);
+
+  if (wasStarred) {
     delete starredMap[clave];
-    showToast('Quitado de favoritos.');
   } else {
     starredMap[clave] = true;
-    showToast('Marcado como favorito ★');
   }
+
   try {
-    await window.FirebaseBridge.saveMetaState(uid, carpetasList, Object.keys(starredMap));
-    if (vistaActual === 'todos') renderScopeResults('todos');
-    if (vistaActual === 'perfiles' && perfilState.activeId) renderScopeResults('perfiles');
+    if (wasStarred) {
+      await window.FirebaseBridge.deleteStarredProcess(uid, clave);
+      showToast('Quitado de favoritos.');
+    } else {
+      await window.FirebaseBridge.saveStarredProcess(uid, clave);
+      showToast('Marcado como favorito.');
+    }
   } catch {
+    if (wasStarred) starredMap[clave] = true;
+    else delete starredMap[clave];
+    if (vistaActual === 'todos' && todosState.hasSearched) renderScopeResults('todos');
+    if (vistaActual === 'perfiles' && perfilState.activeId) renderScopeResults('perfiles');
     showToast('No se pudo actualizar favoritos.', 'error');
   }
 }
@@ -2066,18 +2223,27 @@ async function moverAPapelera(item) {
   const uid = await ensureSignedIn();
   if (!uid) return;
   const clave = obtenerClaveUnica(item);
-  const reg = { ...item, _fechaPapelera: new Date().toISOString().slice(0, 10) };
+  const prevTrash = trashMap[clave] ? { ...trashMap[clave] } : null;
+  const wasSelected = selectedKeys.has(clave);
+
+  const reg = { ...item, _fechaPapelera: getBogotaDateISO() };
   trashMap[clave] = reg;
   selectedKeys.delete(clave);
   actualizarBulkBar();
   actualizarContadores();
+
   try {
     await window.FirebaseBridge.saveTrashedProcess(uid, clave, reg);
     showToast('Proceso enviado a la papelera.');
-    if (vistaActual === 'todos') renderScopeResults('todos');
+  } catch {
+    if (prevTrash) trashMap[clave] = prevTrash;
+    else delete trashMap[clave];
+    if (wasSelected) selectedKeys.add(clave);
+    actualizarBulkBar();
+    actualizarContadores();
+    if (vistaActual === 'todos' && todosState.hasSearched) renderScopeResults('todos');
     if (vistaActual === 'perfiles' && perfilState.activeId) renderScopeResults('perfiles');
     if (vistaActual === 'papelera') renderPapelera();
-  } catch {
     showToast('No se pudo mover a la papelera.', 'error');
   }
 }
@@ -2085,13 +2251,15 @@ async function moverAPapelera(item) {
 async function restaurarDePapelera(clave) {
   const uid = await ensureSignedIn();
   if (!uid) return;
+  const prevTrash = trashMap[clave] ? { ...trashMap[clave] } : null;
   delete trashMap[clave];
   try {
     await window.FirebaseBridge.deleteTrashedProcess(uid, clave);
-    actualizarContadores();
-    renderPapelera();
     showToast('Proceso restaurado.');
   } catch {
+    if (prevTrash) trashMap[clave] = prevTrash;
+    actualizarContadores();
+    renderPapelera();
     showToast('No se pudo restaurar el proceso.', 'error');
   }
 }
@@ -2104,13 +2272,15 @@ async function vaciarPapelera() {
   }
   const uid = await ensureSignedIn();
   if (!uid) return;
+  const prevMap = { ...trashMap };
   trashMap = {};
   try {
-    await Promise.all(keys.map(k => window.FirebaseBridge.deleteTrashedProcess(uid, k)));
-    actualizarContadores();
-    renderPapelera();
+    await window.FirebaseBridge.batchDeleteTrashed(uid, keys);
     showToast('Papelera vaciada.');
   } catch {
+    trashMap = prevMap;
+    actualizarContadores();
+    renderPapelera();
     showToast('No se pudo vaciar la papelera.', 'error');
   }
 }
@@ -2147,7 +2317,7 @@ function renderPapelera() {
           el('button', {
             type: 'button',
             className: 'btn btn-primary btn-sm',
-            text: '↺ Restaurar',
+            text: 'Restaurar',
             onClick: () => restaurarDePapelera(clave)
           })
         )
@@ -2159,6 +2329,7 @@ function renderPapelera() {
 
 function actualizarCRM(clave, campo, valor) {
   if (!guardadosMap[clave] || !authState.uid) return;
+  const prevVal = guardadosMap[clave][campo];
   guardadosMap[clave][campo] = valor;
   actualizarContadores();
   if (campo === '_carpeta' || campo === '_estadoSeguimiento') {
@@ -2166,22 +2337,30 @@ function actualizarCRM(clave, campo, valor) {
     renderizarFlyoutCarpetas();
     if (vistaActual === 'seguimientos') renderSeguimientos();
   }
-  clearTimeout(crmSaveTimers[clave]);
+  const timerKey = `${clave}::${campo}`;
+  clearTimeout(crmSaveTimers[timerKey]);
   const delay = campo === '_notaSeguimiento' ? 450 : 80;
-  crmSaveTimers[clave] = setTimeout(() => {
+  crmSaveTimers[timerKey] = setTimeout(() => {
     if (authState.uid && guardadosMap[clave]) {
-      window.FirebaseBridge.saveTrackedProcess(authState.uid, clave, guardadosMap[clave])
-        .catch(() => showToast('No se pudo guardar el cambio.', 'error'));
+      window.FirebaseBridge.updateTrackedFields(authState.uid, clave, { [campo]: valor })
+        .catch(() => {
+          if (guardadosMap[clave]) guardadosMap[clave][campo] = prevVal;
+          showToast('No se pudo guardar el cambio.', 'error');
+        });
     }
   }, delay);
 }
 
 function toggleChecklistItem(clave, checkId, checked) {
   if (!guardadosMap[clave] || !authState.uid) return;
-  if (!guardadosMap[clave]._checklist) guardadosMap[clave]._checklist = {};
-  guardadosMap[clave]._checklist[checkId] = checked;
-  window.FirebaseBridge.saveTrackedProcess(authState.uid, clave, guardadosMap[clave])
-    .catch(() => showToast('No se pudo guardar el checklist.', 'error'));
+  const prevChecklist = { ...(guardadosMap[clave]._checklist || {}) };
+  const nextChecklist = { ...prevChecklist, [checkId]: checked };
+  guardadosMap[clave]._checklist = nextChecklist;
+  window.FirebaseBridge.updateTrackedFields(authState.uid, clave, { _checklist: nextChecklist })
+    .catch(() => {
+      if (guardadosMap[clave]) guardadosMap[clave]._checklist = prevChecklist;
+      showToast('No se pudo guardar el checklist.', 'error');
+    });
 }
 
 function renderSeguimientos() {
@@ -2251,7 +2430,9 @@ function renderKanbanSeguimientos(lista) {
               onClick: () => abrirDetalleContrato(it)
             }),
             el('div', { className: 'date-sub', text: it.entidad || '' }),
-            it._carpeta ? el('span', { className: 'tag tag-green', style: { width: 'fit-content' }, text: `📁 ${it._carpeta}` }) : null,
+            it._carpeta
+              ? el('span', { className: 'tag tag-green', style: { width: 'fit-content' } }, svgUse('folder', { width: 12, height: 12 }), ` ${it._carpeta}`)
+              : null,
             selStage
           )
         );
@@ -2279,8 +2460,8 @@ async function verificarActualizacionesSeguimientos() {
 
   let cambios = 0;
   try {
-    const freshItems = await fetchTrackedUpdates(entries);
-    const updatedKeys = [];
+    const { items: freshItems, errors } = await fetchTrackedUpdates(entries);
+    const updatedEntries = [];
 
     freshItems.forEach(fresh => {
       const clave = obtenerClaveUnica(fresh);
@@ -2292,38 +2473,53 @@ async function verificarActualizacionesSeguimientos() {
       if (fresh.fecha_de_recepcion_de && fresh.fecha_de_recepcion_de !== prev.fecha_de_recepcion_de) {
         diffs.push(`Nuevo cierre: ${formatDateBogota(fresh.fecha_de_recepcion_de, { includeTime: true })}`);
       }
-      guardadosMap[clave] = {
-        ...prev,
-        ...fresh,
-        _estadoSeguimiento: prev._estadoSeguimiento,
-        _notaSeguimiento: prev._notaSeguimiento,
-        _carpeta: prev._carpeta,
-        _fechaRecordatorio: prev._fechaRecordatorio,
-        _checklist: prev._checklist,
-        _fechaGuardado: prev._fechaGuardado,
-        _novedad: diffs.length ? diffs.join(' · ') : (prev._novedad || '')
-      };
-      updatedKeys.push(clave);
+      const merged = mergeTrackedRecord(prev, fresh);
+      merged._novedad = diffs.length ? diffs.join(' · ') : (prev._novedad || '');
+      guardadosMap[clave] = merged;
+      updatedEntries.push([clave, merged]);
       if (diffs.length) cambios++;
     });
 
-    if (authState.uid && updatedKeys.length > 0) {
-      await Promise.all(updatedKeys.map(k => window.FirebaseBridge.saveTrackedProcess(authState.uid, k, guardadosMap[k])));
+    if (authState.uid && updatedEntries.length > 0) {
+      await window.FirebaseBridge.batchSaveTracked(authState.uid, updatedEntries);
     }
+
     actualizarContadores();
     renderSeguimientos();
-    showToast(cambios > 0 ? `¡Se detectaron ${cambios} proceso(s) con novedades!` : 'Estados actualizados sin novedades.');
+
+    if (errors.length > 0) {
+      showToast(
+        `Actualización parcial (${cambios} novedad(es)). Falló algún lote: ${errors[0]}`,
+        'warn'
+      );
+    } else {
+      showToast(cambios > 0 ? `¡Se detectaron ${cambios} proceso(s) con novedades!` : 'Estados actualizados sin novedades.');
+    }
   } catch (err) {
-    showToast(`Error al verificar cambios: ${err.message}`, 'error');
+    showToast(`Error al verificar cambios: ${err && err.message ? err.message : 'Fallo de red'}`, 'error');
   } finally {
     btn.disabled = false;
-    txt.textContent = '↻ Actualizar estados';
+    txt.textContent = 'Actualizar estados';
   }
 }
 
 /* ==========================================================================
-   CARPETAS Y MODALES SECUNDARIOS
+   CARPETAS Y MODALES SECUNDARIOS (CON CONFIRMACIÓN DE CAMBIOS SIN GUARDAR)
    ========================================================================== */
+function captureFolderModalSnapshot() {
+  return JSON.stringify([
+    document.getElementById('selModalEstado')?.value || '',
+    document.getElementById('selModalCarpeta')?.value || '',
+    document.getElementById('txtModalNuevaCarpeta')?.value || '',
+    document.getElementById('txtModalFechaRecordatorio')?.value || '',
+    document.getElementById('txtModalNota')?.value || ''
+  ]);
+}
+
+function isFolderModalDirty() {
+  return folderModalInitialSnapshot !== '' && captureFolderModalSnapshot() !== folderModalInitialSnapshot;
+}
+
 function abrirModalCarpeta(item, isBulk = false) {
   bulkCarpetaMode = isBulk;
   itemPendienteCarpeta = item;
@@ -2345,13 +2541,22 @@ function abrirModalCarpeta(item, isBulk = false) {
   sel.textContent = '';
   sel.appendChild(el('option', { value: '', text: 'Sin carpeta' }));
   carpetasList.forEach(c => {
-    sel.appendChild(el('option', { value: c, selected: c === actual, text: `📁 ${c}` }));
+    sel.appendChild(el('option', { value: c, selected: c === actual, text: c }));
   });
+
+  folderModalInitialSnapshot = captureFolderModalSnapshot();
   document.getElementById('folderModal').showModal();
 }
 
-function cerrarModalCarpeta() {
-  document.getElementById('folderModal').close();
+function cerrarModalCarpeta({ force = false } = {}) {
+  const modal = document.getElementById('folderModal');
+  if (!modal) return;
+  if (!force && modal.open && isFolderModalDirty()) {
+    const ok = window.confirm('Tienes cambios sin guardar en esta carpeta/nota. ¿Deseas cerrar sin guardar?');
+    if (!ok) return;
+  }
+  folderModalInitialSnapshot = '';
+  modal.close();
   itemPendienteCarpeta = null;
   bulkCarpetaMode = false;
 }
@@ -2366,66 +2571,73 @@ async function confirmarAsignarCarpeta() {
   const nota = document.getElementById('txtModalNota').value.trim();
   const fechaRec = document.getElementById('txtModalFechaRecordatorio').value;
 
-  const writes = [];
-  if (nueva) {
-    carpetaFinal = nueva;
-    if (!carpetasList.includes(nueva)) {
-      carpetasList.push(nueva);
-      writes.push(window.FirebaseBridge.saveMetaState(uid, carpetasList, Object.keys(starredMap)));
-    }
-  }
+  const prevFolders = [...carpetasList];
+  const prevGuardados = {};
 
-  if (bulkCarpetaMode) {
-    let count = 0;
-    todosState.items.forEach(it => {
-      const clave = obtenerClaveUnica(it);
-      if (selectedKeys.has(clave)) {
-        const reg = {
-          ...it,
-          ...(guardadosMap[clave] || {}),
-          _estadoSeguimiento: estado,
-          _notaSeguimiento: nota || (guardadosMap[clave] && guardadosMap[clave]._notaSeguimiento) || '',
-          _carpeta: carpetaFinal,
-          _fechaRecordatorio: fechaRec || (guardadosMap[clave] && guardadosMap[clave]._fechaRecordatorio) || '',
-          _checklist: (guardadosMap[clave] && guardadosMap[clave]._checklist) || {},
-          _fechaGuardado: (guardadosMap[clave] && guardadosMap[clave]._fechaGuardado) || new Date().toISOString().slice(0, 10)
-        };
-        guardadosMap[clave] = reg;
-        writes.push(window.FirebaseBridge.saveTrackedProcess(uid, clave, reg));
-        count++;
+  try {
+    if (nueva) {
+      carpetaFinal = nueva;
+      if (!carpetasList.includes(nueva)) {
+        carpetasList.push(nueva);
+        await window.FirebaseBridge.saveFolder(uid, nueva);
       }
-    });
-    limpiarSeleccionMasiva();
-    try {
-      await Promise.all(writes);
-      showToast(`${count} proceso(s) guardados en ${carpetaFinal || 'Mis seguimientos'}.`);
-    } catch {
-      showToast('No se pudieron guardar los cambios.', 'error');
     }
-  } else if (itemPendienteCarpeta) {
-    const clave = obtenerClaveUnica(itemPendienteCarpeta);
-    const reg = {
-      ...itemPendienteCarpeta,
-      ...(guardadosMap[clave] || {}),
-      _estadoSeguimiento: estado,
-      _notaSeguimiento: nota,
-      _carpeta: carpetaFinal,
-      _fechaRecordatorio: fechaRec,
-      _checklist: (guardadosMap[clave] && guardadosMap[clave]._checklist) || {},
-      _fechaGuardado: (guardadosMap[clave] && guardadosMap[clave]._fechaGuardado) || new Date().toISOString().slice(0, 10)
-    };
-    guardadosMap[clave] = reg;
-    writes.push(window.FirebaseBridge.saveTrackedProcess(uid, clave, reg));
-    try {
-      await Promise.all(writes);
-      showToast('Seguimiento guardado.');
-    } catch {
-      showToast('No se pudo guardar el seguimiento.', 'error');
-    }
-  }
 
-  cerrarModalCarpeta();
-  refrescarTodasLasVistas();
+    if (bulkCarpetaMode) {
+      const batchEntries = [];
+      todosState.items.forEach(it => {
+        const clave = obtenerClaveUnica(it);
+        if (selectedKeys.has(clave)) {
+          prevGuardados[clave] = guardadosMap[clave] ? { ...guardadosMap[clave] } : null;
+          const reg = {
+            ...it,
+            ...(guardadosMap[clave] || {}),
+            _estadoSeguimiento: estado,
+            _notaSeguimiento: nota || (guardadosMap[clave] && guardadosMap[clave]._notaSeguimiento) || '',
+            _carpeta: carpetaFinal,
+            _fechaRecordatorio: fechaRec || (guardadosMap[clave] && guardadosMap[clave]._fechaRecordatorio) || '',
+            _checklist: (guardadosMap[clave] && guardadosMap[clave]._checklist) || {},
+            _fechaGuardado: (guardadosMap[clave] && guardadosMap[clave]._fechaGuardado) || getBogotaDateISO()
+          };
+          guardadosMap[clave] = reg;
+          batchEntries.push([clave, reg]);
+        }
+      });
+      await window.FirebaseBridge.batchSaveTracked(uid, batchEntries);
+      limpiarSeleccionMasiva();
+      showToast(`${batchEntries.length} proceso(s) guardados en ${carpetaFinal || 'Mis seguimientos'}.`);
+    } else if (itemPendienteCarpeta) {
+      const clave = obtenerClaveUnica(itemPendienteCarpeta);
+      prevGuardados[clave] = guardadosMap[clave] ? { ...guardadosMap[clave] } : null;
+      const reg = {
+        ...itemPendienteCarpeta,
+        ...(guardadosMap[clave] || {}),
+        _estadoSeguimiento: estado,
+        _notaSeguimiento: nota,
+        _carpeta: carpetaFinal,
+        _fechaRecordatorio: fechaRec,
+        _checklist: (guardadosMap[clave] && guardadosMap[clave]._checklist) || {},
+        _fechaGuardado: (guardadosMap[clave] && guardadosMap[clave]._fechaGuardado) || getBogotaDateISO()
+      };
+      guardadosMap[clave] = reg;
+      await window.FirebaseBridge.saveTrackedProcess(uid, clave, reg);
+      if (detailModuleRef) {
+        detailModuleRef.syncOpenDetailTrackedState(clave, reg);
+      }
+      showToast('Seguimiento guardado.');
+    }
+
+    cerrarModalCarpeta({ force: true });
+    // El listener onSnapshot actualiza las vistas automáticamente (sin doble render)
+  } catch {
+    carpetasList = prevFolders;
+    Object.entries(prevGuardados).forEach(([k, v]) => {
+      if (v) guardadosMap[k] = v;
+      else delete guardadosMap[k];
+    });
+    refrescarTodasLasVistas();
+    showToast('No se pudieron guardar los cambios.', 'error');
+  }
 }
 
 function abrirModalNuevaCarpeta() {
@@ -2443,38 +2655,45 @@ async function confirmarCrearCarpeta() {
   }
   const uid = await ensureSignedIn();
   if (!uid) return;
+  const prevFolders = [...carpetasList];
   if (!carpetasList.includes(nombre)) {
     carpetasList.push(nombre);
     try {
-      await window.FirebaseBridge.saveMetaState(uid, carpetasList, Object.keys(starredMap));
+      await window.FirebaseBridge.saveFolder(uid, nombre);
       showToast(`Carpeta "${nombre}" creada.`);
     } catch {
+      carpetasList = prevFolders;
+      renderizarCarpetas();
       showToast('No se pudo crear la carpeta.', 'error');
+      return;
     }
   }
   document.getElementById('newFolderModal').close();
-  renderizarCarpetas();
-  actualizarSelectorFiltroCarpetas();
-  renderizarFlyoutCarpetas();
 }
 
 async function eliminarCarpeta(nombre) {
   const uid = await ensureSignedIn();
   if (!uid) return;
-  carpetasList = carpetasList.filter(c => c !== nombre);
-  const writes = [window.FirebaseBridge.saveMetaState(uid, carpetasList, Object.keys(starredMap))];
+  const prevFolders = [...carpetasList];
+  const affectedKeys = [];
   Object.keys(guardadosMap).forEach(k => {
     if (guardadosMap[k]._carpeta === nombre) {
+      affectedKeys.push(k);
       guardadosMap[k]._carpeta = '';
-      writes.push(window.FirebaseBridge.saveTrackedProcess(uid, k, guardadosMap[k]));
     }
   });
+  carpetasList = carpetasList.filter(c => c !== nombre);
+
   try {
-    await Promise.all(writes);
-    renderizarCarpetas();
-    renderizarFlyoutCarpetas();
+    await window.FirebaseBridge.deleteFolderAndUnassign(uid, nombre, affectedKeys);
     showToast(`Carpeta "${nombre}" eliminada.`);
   } catch {
+    carpetasList = prevFolders;
+    affectedKeys.forEach(k => {
+      if (guardadosMap[k]) guardadosMap[k]._carpeta = nombre;
+    });
+    renderizarCarpetas();
+    renderizarFlyoutCarpetas();
     showToast('No se pudo eliminar la carpeta.', 'error');
   }
 }
@@ -2503,7 +2722,7 @@ function renderizarCarpetas() {
     wrap.appendChild(
       el('div', { className: 'box-card' },
         el('div', null,
-          el('h3', { className: 'box-card-title', text: `📁 ${c}` }),
+          el('h3', { className: 'box-card-title' }, svgUse('folder', { width: 16, height: 16 }), ` ${c}`),
           el('p', { className: 'box-card-desc' },
             document.createTextNode(`${items.length} proceso(s) · `),
             el('strong', { text: formatCopCompact(suma) })
@@ -2533,12 +2752,12 @@ function actualizarSelectorFiltroCarpetas() {
   sel.textContent = '';
   sel.appendChild(el('option', { value: '', text: 'Todas las carpetas' }));
   sel.appendChild(el('option', { value: '__SIN_CARPETA__', text: 'Sin carpeta asignada' }));
-  carpetasList.forEach(c => sel.appendChild(el('option', { value: c, text: `📁 ${c}` })));
+  carpetasList.forEach(c => sel.appendChild(el('option', { value: c, text: c })));
   if (prev) sel.value = prev;
 }
 
 /* ==========================================================================
-   ACCIONES MASIVAS (EN VISTA CONTRATOS)
+   ACCIONES MASIVAS (EN VISTA CONTRATOS · writeBatch + ROLLBACK)
    ========================================================================== */
 function toggleRowSelection(clave, checked) {
   if (checked) selectedKeys.add(clave);
@@ -2573,7 +2792,7 @@ function actualizarBulkBar() {
 async function bulkSeguir() {
   const uid = await ensureSignedIn();
   if (!uid) return;
-  const writes = [];
+  const entries = [];
   todosState.items.forEach(item => {
     const clave = obtenerClaveUnica(item);
     if (selectedKeys.has(clave) && !guardadosMap[clave]) {
@@ -2584,18 +2803,24 @@ async function bulkSeguir() {
         _carpeta: '',
         _fechaRecordatorio: '',
         _checklist: {},
-        _fechaGuardado: new Date().toISOString().slice(0, 10)
+        _fechaGuardado: getBogotaDateISO()
       };
       guardadosMap[clave] = reg;
-      writes.push(window.FirebaseBridge.saveTrackedProcess(uid, clave, reg));
+      entries.push([clave, reg]);
     }
   });
-  try {
-    await Promise.all(writes);
-    actualizarContadores();
+  if (entries.length === 0) {
     limpiarSeleccionMasiva();
-    showToast(`${writes.length} proceso(s) agregados a Mis seguimientos.`);
+    return;
+  }
+  try {
+    await window.FirebaseBridge.batchSaveTracked(uid, entries);
+    limpiarSeleccionMasiva();
+    showToast(`${entries.length} proceso(s) agregados a Mis seguimientos.`);
   } catch {
+    entries.forEach(([k]) => delete guardadosMap[k]);
+    actualizarContadores();
+    renderScopeResults('todos');
     showToast('No se pudieron guardar todos los procesos.', 'error');
   }
 }
@@ -2603,21 +2828,32 @@ async function bulkSeguir() {
 async function bulkPapelera() {
   const uid = await ensureSignedIn();
   if (!uid) return;
-  const writes = [];
+  const entries = [];
+  const prevTrash = {};
   todosState.items.forEach(item => {
     const clave = obtenerClaveUnica(item);
     if (selectedKeys.has(clave)) {
-      const reg = { ...item, _fechaPapelera: new Date().toISOString().slice(0, 10) };
+      prevTrash[clave] = trashMap[clave] ? { ...trashMap[clave] } : null;
+      const reg = { ...item, _fechaPapelera: getBogotaDateISO() };
       trashMap[clave] = reg;
-      writes.push(window.FirebaseBridge.saveTrashedProcess(uid, clave, reg));
+      entries.push([clave, reg]);
     }
   });
-  try {
-    await Promise.all(writes);
-    actualizarContadores();
+  if (entries.length === 0) {
     limpiarSeleccionMasiva();
-    showToast(`${writes.length} proceso(s) enviados a la papelera.`);
+    return;
+  }
+  try {
+    await window.FirebaseBridge.batchSaveTrashed(uid, entries);
+    limpiarSeleccionMasiva();
+    showToast(`${entries.length} proceso(s) enviados a la papelera.`);
   } catch {
+    Object.entries(prevTrash).forEach(([k, v]) => {
+      if (v) trashMap[k] = v;
+      else delete trashMap[k];
+    });
+    actualizarContadores();
+    renderScopeResults('todos');
     showToast('No se pudieron mover todos los procesos.', 'error');
   }
 }
@@ -2688,9 +2924,10 @@ function abrirAnalisisUbicacion(depto, ciudad, scope) {
   body.textContent = '';
 
   body.appendChild(
-    el('p', { style: { margin: '0 0 8px' } },
-      el('strong', { text: 'Ubicación: ' }),
-      document.createTextNode(`📍 ${depto || 'Colombia'}${ciudad ? ` · ${ciudad}` : ''}`)
+    el('p', { style: { margin: '0 0 8px', display: 'flex', alignItems: 'center', gap: '6px' } },
+      svgUse('loc', { width: 15, height: 15 }),
+      el('strong', { text: 'Ubicación:' }),
+      document.createTextNode(`${depto || 'Colombia'}${ciudad ? ` · ${ciudad}` : ''}`)
     )
   );
   body.appendChild(
@@ -2727,7 +2964,8 @@ function abrirAnalisisUbicacion(depto, ciudad, scope) {
             todosState.page = 0;
             ejecutarConsultaScope('todos');
           } else {
-            document.getElementById('colUbicacion').value = depto || '';
+            const colEnt = document.getElementById('colEntidad');
+            if (colEnt) colEnt.value = depto || '';
             renderScopeResults('todos');
           }
         }
@@ -2741,20 +2979,26 @@ function obtenerAlertasActivas() {
   const alertas = [];
   Object.values(guardadosMap).forEach(g => {
     if (g._novedad) {
-      alertas.push({ titulo: `🔔 Novedad en ${g.referencia_del_proceso || g.entidad}`, detalle: g._novedad });
+      alertas.push({
+        icon: 'bell',
+        titulo: `Novedad en ${g.referencia_del_proceso || g.entidad}`,
+        detalle: g._novedad
+      });
     }
     const dias = calcularDiasHastaCierre(g.fecha_de_recepcion_de);
     if (dias !== null && dias >= 0 && dias <= 7) {
       alertas.push({
-        titulo: `⏰ Cierre próximo (${dias === 0 ? 'hoy' : `en ${dias} día(s)`}): ${g.referencia_del_proceso}`,
+        icon: 'clock',
+        titulo: `Cierre próximo (${dias === 0 ? 'hoy' : `en ${dias} día(s)`}): ${g.referencia_del_proceso}`,
         detalle: `${g.entidad} — Cierre: ${formatDateBogota(g.fecha_de_recepcion_de, { includeTime: true })}`
       });
     }
     if (g._fechaRecordatorio) {
-      const diff = calcularDiasHastaCierre(`${g._fechaRecordatorio}T23:59:59`);
+      const diff = calcularDiasHastaCierre(`${g._fechaRecordatorio}T23:59:59-05:00`);
       if (diff !== null && diff >= 0 && diff <= 5) {
         alertas.push({
-          titulo: `📌 Recordatorio interno (${g._fechaRecordatorio}): ${g.referencia_del_proceso}`,
+          icon: 'pin',
+          titulo: `Recordatorio interno (${g._fechaRecordatorio}): ${g.referencia_del_proceso}`,
           detalle: g._notaSeguimiento || g.entidad
         });
       }
@@ -2774,7 +3018,10 @@ function abrirModalNotificaciones() {
     alertas.forEach(a => {
       body.appendChild(
         el('div', { className: 'box-card', style: { padding: '12px', marginBottom: '10px', gap: '4px' } },
-          el('div', { style: { fontWeight: '700', color: 'var(--sage-900)' }, text: a.titulo }),
+          el('div', { style: { fontWeight: '700', color: 'var(--sage-900)', display: 'flex', alignItems: 'center', gap: '6px' } },
+            svgUse(a.icon || 'bell', { width: 15, height: 15 }),
+            document.createTextNode(a.titulo)
+          ),
           el('div', { className: 'box-card-desc', text: a.detalle })
         )
       );
@@ -2786,6 +3033,11 @@ function abrirModalNotificaciones() {
 /* ==========================================================================
    SELECTORES GEOGRÁFICOS, CONTADORES, PORTALES Y EXPORTACIÓN LAZY CSV/JSON
    ========================================================================== */
+function syncMunicipioLabelFor(targetId) {
+  const lbl = document.getElementById('lblMunicipio');
+  if (lbl && targetId) lbl.setAttribute('for', targetId);
+}
+
 function onDepartamentoChange() {
   const depto = document.getElementById('selDepto').value;
   const contenedor = document.getElementById('contenedorCiudad');
@@ -2796,6 +3048,7 @@ function onDepartamentoChange() {
     contenedor.appendChild(
       el('input', { type: 'text', id: 'txtCiudadLibre', list: 'dlCiudadesPrincipales', placeholder: 'Cualquier municipio' })
     );
+    syncMunicipioLabelFor('txtCiudadLibre');
   } else {
     const municipios = MUNICIPIOS_POR_DEPTO[depto] || ['Todos los municipios'];
     const sel = el('select', { id: 'selCiudadDepto', onChange: onCiudadSelectChange },
@@ -2804,9 +3057,10 @@ function onDepartamentoChange() {
           ? el('option', { value: '', selected: true, text: m })
           : el('option', { value: m, text: m })
       ),
-      el('option', { value: '__MANUAL__', text: '✍️ Escribir otro municipio...' })
+      el('option', { value: '__MANUAL__', text: 'Escribir otro municipio...' })
     );
     contenedor.appendChild(sel);
+    syncMunicipioLabelFor('selCiudadDepto');
   }
 }
 
@@ -2815,7 +3069,10 @@ function onCiudadSelectChange() {
   if (sel && sel.value === '__MANUAL__') {
     const contenedor = document.getElementById('contenedorCiudad');
     contenedor.textContent = '';
-    contenedor.appendChild(el('input', { type: 'text', id: 'txtCiudadManual', placeholder: 'Escribe el municipio...' }));
+    const manualInput = el('input', { type: 'text', id: 'txtCiudadManual', placeholder: 'Escribe el municipio...' });
+    contenedor.appendChild(manualInput);
+    syncMunicipioLabelFor('txtCiudadManual');
+    manualInput.focus();
   }
 }
 
@@ -2858,7 +3115,7 @@ function limpiarFiltrosTodos() {
   clearColFilters('todos', false);
   todosState.page = 0;
   todosState.items = [];
-  todosState.hasMore = false;
+  todosState.hasNext = false;
   todosState.hasSearched = false;
   renderScopeResults('todos');
 }
@@ -2866,8 +3123,11 @@ function limpiarFiltrosTodos() {
 function actualizarContadores() {
   const bSeg = document.getElementById('badgeSeguimientos');
   const bPap = document.getElementById('badgePapelera');
+  const accTrash = document.getElementById('accountTrashCount');
+  const trashCount = Object.keys(trashMap).length;
   if (bSeg) bSeg.textContent = String(Object.keys(guardadosMap).length);
-  if (bPap) bPap.textContent = String(Object.keys(trashMap).length);
+  if (bPap) bPap.textContent = String(trashCount);
+  if (accTrash) accTrash.textContent = String(trashCount);
 
   const alertas = obtenerAlertasActivas();
   const badgeNotif = document.getElementById('badgeNotif');
@@ -2930,7 +3190,7 @@ async function exportarCSVSeguro(origen) {
   }
 
   try {
-    const { exportarRegistrosCSV } = await import('./js/export-csv.js?v=6');
+    const { exportarRegistrosCSV } = await import('./js/export-csv.js?v=7');
     const count = exportarRegistrosCSV(fuente, origen);
     showToast(`Archivo CSV exportado (${count} registros).`);
   } catch (err) {
@@ -2941,7 +3201,7 @@ async function exportarCSVSeguro(origen) {
 
 function exportarRespaldoJSON() {
   const payload = {
-    version: 4,
+    version: 5,
     fecha: new Date().toISOString(),
     guardados: guardadosMap,
     favoritos: starredMap,
@@ -2953,7 +3213,7 @@ function exportarRespaldoJSON() {
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = `Respaldo_SECOP_Licitaciones_${new Date().toISOString().slice(0, 10)}.json`;
+  a.download = `Respaldo_SECOP_Licitaciones_${getBogotaDateISO()}.json`;
   document.body.appendChild(a);
   a.click();
   document.body.removeChild(a);
@@ -2964,55 +3224,124 @@ function exportarRespaldoJSON() {
 async function importarRespaldoJSON(event) {
   const file = event.target.files[0];
   if (!file) return;
+  if (file.size > 5 * 1024 * 1024) {
+    showToast('El archivo excede el límite permitido de 5 MB.', 'error');
+    event.target.value = '';
+    return;
+  }
   const uid = await ensureSignedIn();
   if (!uid) {
     event.target.value = '';
     return;
   }
+
   const reader = new FileReader();
   reader.onload = async e => {
+    const prevGuardados = { ...guardadosMap };
+    const prevStarred = { ...starredMap };
+    const prevTrash = { ...trashMap };
+    const prevCarpetas = [...carpetasList];
+    const prevPresets = [...presetsList];
+
     try {
       const data = JSON.parse(String(e.target.result || ''));
       if (!data || typeof data !== 'object' || Array.isArray(data)) {
-        throw new Error('Estructura JSON inválida');
+        throw new Error('Estructura JSON inválida.');
       }
-      const writes = [];
+
+      const trackedEntries = [];
       if (data.guardados && typeof data.guardados === 'object' && !Array.isArray(data.guardados)) {
         Object.entries(data.guardados).forEach(([k, v]) => {
-          if (v && typeof v === 'object') {
-            guardadosMap[k] = v;
-            writes.push(window.FirebaseBridge.saveTrackedProcess(uid, k, v));
+          if (typeof k === 'string' && k.trim() && v && typeof v === 'object' && !Array.isArray(v)) {
+            trackedEntries.push([k.trim().slice(0, 200), v]);
           }
         });
       }
-      if (data.favoritos && typeof data.favoritos === 'object' && !Array.isArray(data.favoritos)) {
-        Object.keys(data.favoritos).forEach(k => { if (data.favoritos[k]) starredMap[k] = true; });
+      if (trackedEntries.length > 500) {
+        throw new Error('El respaldo supera el límite de 500 seguimientos.');
       }
+
+      const trashEntries = [];
       if (data.papelera && typeof data.papelera === 'object' && !Array.isArray(data.papelera)) {
         Object.entries(data.papelera).forEach(([k, v]) => {
-          if (v && typeof v === 'object') {
-            trashMap[k] = v;
-            writes.push(window.FirebaseBridge.saveTrashedProcess(uid, k, v));
+          if (typeof k === 'string' && k.trim() && v && typeof v === 'object' && !Array.isArray(v)) {
+            trashEntries.push([k.trim().slice(0, 200), v]);
           }
         });
       }
-      if (Array.isArray(data.carpetas)) {
-        const cleanFolders = data.carpetas.filter(c => typeof c === 'string' && c.trim());
-        carpetasList = Array.from(new Set([...carpetasList, ...cleanFolders]));
+      if (trashEntries.length > 300) {
+        throw new Error('El respaldo supera el límite de 300 procesos en papelera.');
       }
-      writes.push(window.FirebaseBridge.saveMetaState(uid, carpetasList, Object.keys(starredMap)));
+
+      const folderSet = new Set(carpetasList);
+      if (Array.isArray(data.carpetas)) {
+        data.carpetas.forEach(c => {
+          if (typeof c === 'string' && c.trim()) folderSet.add(c.trim().slice(0, 100));
+        });
+      }
+      const nextFolders = Array.from(folderSet);
+      if (nextFolders.length > 100) {
+        throw new Error('El respaldo supera el límite de 100 carpetas.');
+      }
+
+      const starredSet = new Set(Object.keys(starredMap));
+      if (data.favoritos && typeof data.favoritos === 'object' && !Array.isArray(data.favoritos)) {
+        Object.entries(data.favoritos).forEach(([k, v]) => {
+          if (v && typeof k === 'string' && k.trim()) starredSet.add(k.trim().slice(0, 200));
+        });
+      }
+      const nextStarredKeys = Array.from(starredSet);
+      if (nextStarredKeys.length > 500) {
+        throw new Error('El respaldo supera el límite de 500 favoritos.');
+      }
+
+      let nextProfiles = [];
+      let obsoleteProfileIds = [];
       if (Array.isArray(data.perfiles)) {
-        const validProfiles = data.perfiles.filter(p => p && typeof p === 'object' && typeof p.nombre === 'string');
-        if (validProfiles.length > 0) {
-          presetsList = validProfiles;
-          presetsList.forEach(p => writes.push(window.FirebaseBridge.saveSearchProfile(uid, p)));
+        nextProfiles = data.perfiles
+          .filter(p => p && typeof p === 'object' && typeof p.nombre === 'string' && p.nombre.trim())
+          .map((p, idx) => ({
+            ...p,
+            id: typeof p.id === 'string' && p.id.trim() ? p.id.trim().slice(0, 80) : `imp_${Date.now()}_${idx}`,
+            nombre: p.nombre.trim().slice(0, 120)
+          }));
+        if (nextProfiles.length > 100) {
+          throw new Error('El respaldo supera el límite de 100 perfiles.');
+        }
+        if (nextProfiles.length > 0) {
+          const importedIds = new Set(nextProfiles.map(p => p.id));
+          obsoleteProfileIds = prevPresets
+            .filter(existing => existing && existing.id && !importedIds.has(existing.id))
+            .map(existing => existing.id);
         }
       }
-      await Promise.all(writes);
+
+      // Aplicar optimistamente en memoria antes del batch
+      trackedEntries.forEach(([k, v]) => { guardadosMap[k] = v; });
+      trashEntries.forEach(([k, v]) => { trashMap[k] = v; });
+      carpetasList = nextFolders;
+      nextStarredKeys.forEach(k => { starredMap[k] = true; });
+      if (nextProfiles.length > 0) presetsList = nextProfiles;
+
+      await window.FirebaseBridge.batchImportBackup(uid, {
+        trackedEntries,
+        trashEntries,
+        folderNames: nextFolders,
+        starredKeys: nextStarredKeys,
+        profiles: nextProfiles,
+        obsoleteProfileIds
+      });
+
       refrescarTodasLasVistas();
-      showToast('Respaldo restaurado en tu cuenta.');
-    } catch {
-      showToast('El archivo seleccionado no es un respaldo JSON válido.', 'error');
+      showToast('Respaldo validado y restaurado en tu cuenta.');
+    } catch (err) {
+      guardadosMap = prevGuardados;
+      starredMap = prevStarred;
+      trashMap = prevTrash;
+      carpetasList = prevCarpetas;
+      presetsList = prevPresets;
+      refrescarTodasLasVistas();
+      showToast(err?.message || 'El archivo seleccionado no es un respaldo JSON válido.', 'error');
     }
   };
   reader.readAsText(file);
@@ -3042,6 +3371,7 @@ function bindEvents() {
   document.getElementById('btnLandingHeaderLogin')?.addEventListener('click', iniciarSesionGoogle);
   document.getElementById('btnLandingHeroLogin')?.addEventListener('click', iniciarSesionGoogle);
   document.getElementById('btnLandingPricingLogin')?.addEventListener('click', iniciarSesionGoogle);
+  document.getElementById('btnSubGateSignOut')?.addEventListener('click', cerrarSesionGoogle);
 
   document.getElementById('btnPlanMonthly')?.addEventListener('click', () => setBillingPeriod('monthly'));
   document.getElementById('btnPlanAnnual')?.addEventListener('click', () => setBillingPeriod('annual'));
@@ -3064,8 +3394,7 @@ function bindEvents() {
   document.getElementById('btnCloseLegalModal')?.addEventListener('click', () => document.getElementById('legalModal').close());
   document.getElementById('btnCloseLegalFoot')?.addEventListener('click', () => document.getElementById('legalModal').close());
 
-  // Acceso discreto al panel de administración (footer, cuenta y atajo Ctrl+Shift+A)
-  document.getElementById('btnDiscreetAdmin')?.addEventListener('click', solicitarAccesoAdmin);
+  // Acceso al panel de administración (Mi cuenta + atajo Ctrl+Shift+A) con guardia de cambios sin guardar
   document.getElementById('btnOpenAdminFromAccount')?.addEventListener('click', solicitarAccesoAdmin);
   document.addEventListener('keydown', e => {
     if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key && e.key.toLowerCase() === 'a') {
@@ -3073,8 +3402,15 @@ function bindEvents() {
       solicitarAccesoAdmin();
     }
   });
-  document.getElementById('btnCloseAdminModal')?.addEventListener('click', () => document.getElementById('adminModal').close());
-  document.getElementById('btnCancelAdminModal')?.addEventListener('click', () => document.getElementById('adminModal').close());
+  const adminModal = document.getElementById('adminModal');
+  document.getElementById('btnCloseAdminModal')?.addEventListener('click', () => intentarCerrarAdminModal());
+  document.getElementById('btnCancelAdminModal')?.addEventListener('click', () => intentarCerrarAdminModal());
+  adminModal?.addEventListener('cancel', e => {
+    if (isAdminFormDirty()) {
+      e.preventDefault();
+      intentarCerrarAdminModal();
+    }
+  });
   document.getElementById('btnSaveAdminConfig')?.addEventListener('click', guardarConfigAdmin);
   document.getElementById('admMonthlyPrice')?.addEventListener('input', updateAdminAnnualPreview);
   document.getElementById('admAnnualMonths')?.addEventListener('input', updateAdminAnnualPreview);
@@ -3086,6 +3422,7 @@ function bindEvents() {
     if (authState.uid) switchView('ajustes');
     else iniciarSesionGoogle();
   });
+  document.getElementById('btnOpenTrashFromAccount')?.addEventListener('click', () => switchView('papelera'));
 
   document.querySelectorAll('.side-item[data-view]').forEach(btn => {
     btn.addEventListener('click', () => switchView(btn.dataset.view));
@@ -3098,6 +3435,10 @@ function bindEvents() {
     abrirModalNuevaCarpeta();
   });
   document.getElementById('mainContent')?.addEventListener('click', closeFlyouts);
+
+  // Delegación de eventos de tabla (clic, selección y prefetch de detalle al hover/focus)
+  bindTableDelegation('tableBody', 'todos');
+  bindTableDelegation('perfilTableBody', 'perfiles');
 
   // Vista Todos los Contratos (sin carga masiva automática al entrar)
   const debouncedTodosSearch = debounce(() => {
@@ -3264,9 +3605,16 @@ function bindEvents() {
   document.getElementById('btnImportarJSON')?.addEventListener('click', () => document.getElementById('inputImportarJSON').click());
   document.getElementById('inputImportarJSON')?.addEventListener('change', importarRespaldoJSON);
 
-  // Modales secundarios
-  document.getElementById('btnCloseFolderModal')?.addEventListener('click', cerrarModalCarpeta);
-  document.getElementById('btnCancelFolderModal')?.addEventListener('click', cerrarModalCarpeta);
+  // Modales secundarios (con confirmación de cambios sin guardar en #folderModal)
+  const folderModal = document.getElementById('folderModal');
+  document.getElementById('btnCloseFolderModal')?.addEventListener('click', () => cerrarModalCarpeta());
+  document.getElementById('btnCancelFolderModal')?.addEventListener('click', () => cerrarModalCarpeta());
+  folderModal?.addEventListener('cancel', e => {
+    if (isFolderModalDirty()) {
+      e.preventDefault();
+      cerrarModalCarpeta();
+    }
+  });
   document.getElementById('btnConfirmFolderModal')?.addEventListener('click', confirmarAsignarCarpeta);
 
   document.getElementById('btnCloseNewFolderModal')?.addEventListener('click', () => document.getElementById('newFolderModal').close());
@@ -3311,7 +3659,10 @@ document.addEventListener('DOMContentLoaded', () => {
   initDialogClosedByFallback();
   applySiteConfigToDOM();
   initLandingInteractions();
-  setAuthGateVisibility(false);
+  // Si existe indicio de sesión activa (`data-auth-pending`), evita mostrar la portada hasta que Firebase confirme
+  if (document.documentElement.getAttribute('data-auth-pending') !== 'true') {
+    setAuthGateVisibility(false);
+  }
   bindEvents();
   aplicarDatosUsuarioUI();
   construirActividadesWizard();

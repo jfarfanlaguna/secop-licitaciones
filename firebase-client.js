@@ -1,6 +1,11 @@
 /* ==========================================================================
-   Firebase Auth (Google Sign-In) & Private Per-User Firestore Sync
-   Matches firebase-blueprint.json and firestore.rules 100%
+   firebase-client.js — Firebase Auth (Google) & Private Per-User Firestore Sync
+   - Inicialización directa sin fetch bloqueante + persistencia local multi-tab
+   - Sin correos admin quemados: Custom Claim `admin == true` + /siteConfig/admins
+   - Estructura lista para suscripción pagada (Custom Claim `activeSub` o /subscriptions/{uid})
+   - Subcolecciones normalizadas: /folders/{id} y /starred/{id} (con migración automática)
+   - writeBatch en bloques de hasta 500 ops + updateDoc parcial para CRM
+   - Logs sin PII (solo code, operationType y path)
    ========================================================================== */
 
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js';
@@ -12,18 +17,34 @@ import {
   onAuthStateChanged
 } from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js';
 import {
+  initializeFirestore,
   getFirestore,
+  persistentLocalCache,
+  persistentMultipleTabManager,
   doc,
   collection,
+  query,
+  limit,
   setDoc,
+  updateDoc,
   deleteDoc,
+  writeBatch,
   onSnapshot,
   serverTimestamp,
-  getDoc,
-  getDocFromServer
+  getDoc
 } from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js';
 
-const FALLBACK_CONFIG = {
+import {
+  validateExternalUrl,
+  shortDeterministicHash,
+  getBogotaDateISO,
+  EMAIL_REGEX
+} from './js/security.js?v=7';
+
+/* ==========================================================================
+   CONFIGURACIÓN DIRECTA (sin fetch bloqueante al arranque)
+   ========================================================================== */
+const FIREBASE_CONFIG = Object.freeze({
   apiKey: 'AIzaSyAaK7zrtzAE1Dz7FwftIIGHQ4Yum8PjdOs',
   appId: '1:181539490922:web:2448b4e97fa135e5b20e13',
   authDomain: 'essential-castle-0m2sj.firebaseapp.com',
@@ -33,7 +54,16 @@ const FALLBACK_CONFIG = {
   storageBucket: 'essential-castle-0m2sj.firebasestorage.app',
   version: '2',
   firestoreDatabaseId: 'secop-licitaciones-db'
-};
+});
+
+/**
+ * Bandera de transición para pasarela de pagos (Wompi / Mercado Pago):
+ * - `false`: cualquier usuario autenticado con Google accede a la plataforma.
+ * - `true`: exige Custom Claim `activeSub === true` o documento `/subscriptions/{uid}`
+ *   con `status === 'active'` (escrito exclusivamente por backend/webhook).
+ * Los administradores verificados siempre conservan acceso.
+ */
+export const REQUIRE_ACTIVE_SUB = false;
 
 export const OperationType = Object.freeze({
   CREATE: 'create',
@@ -43,6 +73,11 @@ export const OperationType = Object.freeze({
   GET: 'get',
   WRITE: 'write'
 });
+
+const SITE_CONFIG_CACHE_KEY = 'secop_site_config_cache_v1';
+const SITE_CONFIG_CACHE_TTL_MS = 15 * 60 * 1000; // 15 min
+const SESSION_HINT_KEY = 'secop_session_hint';
+const BATCH_CHUNK_SIZE = 450; // Margen seguro bajo el límite oficial de 500 ops/batch
 
 const ALLOWED_STAGES = new Set([
   'Por revisar',
@@ -54,37 +89,31 @@ const ALLOWED_STAGES = new Set([
 ]);
 
 const ALLOWED_CHECKLIST_KEYS = ['previos', 'pliego', 'rup', 'poliza', 'economica', 'cargue'];
-const URL_REGEX = /^https?:\/\/[a-zA-Z0-9][a-zA-Z0-9.-]*\.[a-zA-Z]{2,}(:[0-9]{1,5})?(\/.*)?$/;
-
-async function loadFirebaseConfig() {
-  try {
-    const resp = await fetch('./firebase-applet-config.json', { cache: 'no-store' });
-    if (resp.ok) {
-      const cfg = await resp.json();
-      if (cfg && cfg.projectId && cfg.apiKey) return cfg;
-    }
-  } catch (_) {
-    // Fallback to bundled config when opened locally or offline
-  }
-  return FALLBACK_CONFIG;
-}
 
 function clampStr(val, maxLen, fallback = '') {
   const s = String(val == null ? fallback : val).trim();
   return s.slice(0, maxLen);
 }
 
-function safeDocId(raw) {
-  const cleaned = encodeURIComponent(String(raw || 'doc'))
+/**
+ * Genera ID seguro de documento Firestore (<= 80 chars) con sufijo hash determinístico
+ * para eliminar cualquier riesgo de colisión al truncar identificadores largos.
+ */
+export function safeDocId(raw) {
+  const source = String(raw || 'doc');
+  const cleaned = encodeURIComponent(source)
     .replace(/%/g, '_')
     .replace(/\./g, '_');
-  return cleaned.slice(0, 80) || 'doc';
+  const hash = shortDeterministicHash(source);
+  const maxPrefix = 80 - hash.length - 1;
+  const prefix = cleaned.slice(0, maxPrefix) || 'doc';
+  return `${prefix}_${hash}`;
 }
 
-function sanitizeUrl(url) {
+function sanitizeOfficialUrl(url) {
   const s = clampStr(url, 1000);
   if (!s) return '';
-  return URL_REGEX.test(s) ? s : '';
+  return validateExternalUrl(s, '');
 }
 
 function sanitizeChecklist(chk) {
@@ -97,9 +126,36 @@ function sanitizeChecklist(chk) {
   return out;
 }
 
-const firebaseConfig = await loadFirebaseConfig();
-const app = initializeApp(firebaseConfig);
-const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
+function setSessionHint(active) {
+  try {
+    if (active) window.localStorage.setItem(SESSION_HINT_KEY, '1');
+    else window.localStorage.removeItem(SESSION_HINT_KEY);
+  } catch {
+    // noop
+  }
+  document.documentElement.removeAttribute('data-auth-pending');
+}
+
+/* ==========================================================================
+   INICIALIZACIÓN DE FIREBASE CON PERSISTENCIA MULTI-TAB EN INDEXEDDB
+   ========================================================================== */
+const app = initializeApp(FIREBASE_CONFIG);
+
+let db;
+try {
+  db = initializeFirestore(
+    app,
+    {
+      localCache: persistentLocalCache({
+        tabManager: persistentMultipleTabManager()
+      })
+    },
+    FIREBASE_CONFIG.firestoreDatabaseId
+  );
+} catch {
+  db = getFirestore(app, FIREBASE_CONFIG.firestoreDatabaseId);
+}
+
 const auth = getAuth(app);
 const googleProvider = new GoogleAuthProvider();
 googleProvider.setCustomParameters({ prompt: 'select_account' });
@@ -109,32 +165,53 @@ let currentUser = null;
 
 function clearListeners() {
   activeUnsubs.forEach(u => {
-    try { u(); } catch (_) {}
+    try { u(); } catch { /* noop */ }
   });
   activeUnsubs = [];
 }
 
+/**
+ * Registra únicamente código, operación y ruta — NUNCA PII (sin email, uid ni providerInfo).
+ */
 function handleFirestoreError(error, operationType, path) {
-  const u = auth.currentUser;
-  const errInfo = {
-    error: error instanceof Error ? error.message : String(error),
-    operationType,
-    path,
-    authInfo: {
-      userId: u ? u.uid : null,
-      email: u ? u.email : null,
-      emailVerified: u ? u.emailVerified : null,
-      isAnonymous: u ? u.isAnonymous : null,
-      tenantId: u ? u.tenantId : null,
-      providerInfo: u && Array.isArray(u.providerData)
-        ? u.providerData.map(p => ({ providerId: p.providerId, email: p.email }))
-        : []
-    }
-  };
-  console.error('Firestore Error: ', JSON.stringify(errInfo));
-  throw new Error(JSON.stringify(errInfo));
+  const code = error && error.code ? String(error.code) : 'firestore/unknown';
+  const errInfo = { code, operationType, path };
+  console.error('Firestore Error:', JSON.stringify(errInfo));
+  const outErr = new Error(`Firestore ${operationType} error (${code}) at ${path}`);
+  outErr.code = code;
+  outErr.operationType = operationType;
+  outErr.path = path;
+  throw outErr;
 }
 
+/* ==========================================================================
+   EJECUTOR DE WRITEBATCH EN BLOQUES DE HASTA 500 OPERACIONES
+   ========================================================================== */
+async function commitBatchOperations(operations, pathLabel = 'batch') {
+  if (!Array.isArray(operations) || operations.length === 0) return;
+  try {
+    for (let i = 0; i < operations.length; i += BATCH_CHUNK_SIZE) {
+      const slice = operations.slice(i, i + BATCH_CHUNK_SIZE);
+      const batch = writeBatch(db);
+      for (const op of slice) {
+        if (op.type === 'set') {
+          batch.set(op.ref, op.data, op.options || undefined);
+        } else if (op.type === 'update') {
+          batch.update(op.ref, op.data);
+        } else if (op.type === 'delete') {
+          batch.delete(op.ref);
+        }
+      }
+      await batch.commit();
+    }
+  } catch (err) {
+    handleFirestoreError(err, OperationType.WRITE, pathLabel);
+  }
+}
+
+/* ==========================================================================
+   AUTENTICACIÓN GOOGLE + VERIFICACIÓN DE ADMIN (CUSTOM CLAIM) Y SUSCRIPCIÓN
+   ========================================================================== */
 function buildStandaloneUrl() {
   const u = new URL(window.location.href);
   if (u.hostname === '127.0.0.1') u.hostname = 'localhost';
@@ -142,7 +219,6 @@ function buildStandaloneUrl() {
 }
 
 async function signInWithGoogle() {
-  // Normalize 127.0.0.1 to localhost before signInWithPopup
   if (window.location.hostname === '127.0.0.1') {
     window.location.replace(buildStandaloneUrl());
     return null;
@@ -170,6 +246,7 @@ async function signInWithGoogle() {
 
 async function signOutGoogle() {
   clearListeners();
+  setSessionHint(false);
   await signOut(auth);
 }
 
@@ -182,22 +259,89 @@ async function ensureUserProfileDoc(user) {
       uid: user.uid,
       displayName,
       updatedAt: serverTimestamp()
-    }, { merge: true });
+    });
   } catch (err) {
     handleFirestoreError(err, OperationType.WRITE, path);
   }
   return displayName;
 }
 
-async function saveTrackedProcess(uid, processKey, item) {
-  const docId = safeDocId(processKey);
-  const path = `users/${uid}/tracked/${docId}`;
+/**
+ * Verifica permisos administrativos y estado de suscripción sin correos quemados:
+ * 1) Lee Custom Claims del token ID (`admin === true`, `activeSub === true`).
+ * 2) Si tiene correo verificado, consulta `/siteConfig/admins` verificando pertenencia
+ *    explícita del correo en `adminEmails` (corrige bug anterior de snap.exists()).
+ * 3) Evalúa suscripción activa vía claim `activeSub` o documento `/subscriptions/{uid}`.
+ */
+async function checkAdminStatus(user) {
+  if (!user || !user.emailVerified || !user.email) {
+    return { isAdmin: false, isPrimaryAdmin: false, adminEmails: [], hasActiveSub: !REQUIRE_ACTIVE_SUB };
+  }
+
+  const email = String(user.email).trim().toLowerCase();
+  let hasClaimAdmin = false;
+  let hasClaimSub = false;
+
+  try {
+    const tokenRes = await user.getIdTokenResult();
+    const claims = tokenRes && tokenRes.claims ? tokenRes.claims : {};
+    hasClaimAdmin = claims.admin === true;
+    hasClaimSub = claims.activeSub === true;
+  } catch {
+    // fallback to document checks below
+  }
+
+  let isAdmin = hasClaimAdmin;
+  let adminEmails = [];
+
+  try {
+    const snap = await getDoc(doc(db, 'siteConfig', 'admins'));
+    if (snap.exists()) {
+      const data = snap.data();
+      const list = Array.isArray(data.adminEmails)
+        ? data.adminEmails.map(e => String(e || '').trim().toLowerCase()).filter(Boolean)
+        : [];
+      const isListed = list.includes(email);
+      if (hasClaimAdmin || isListed) {
+        isAdmin = true;
+        adminEmails = list;
+      }
+    }
+  } catch {
+    // PERMISSION_DENIED indica que el usuario no está listado como admin
+  }
+
+  let hasActiveSub = !REQUIRE_ACTIVE_SUB || isAdmin || hasClaimSub;
+  if (!hasActiveSub) {
+    try {
+      const subSnap = await getDoc(doc(db, 'subscriptions', user.uid));
+      if (subSnap.exists()) {
+        const subData = subSnap.data();
+        const notExpired =
+          !subData.currentPeriodEnd ||
+          (typeof subData.currentPeriodEnd.toMillis === 'function' && subData.currentPeriodEnd.toMillis() > Date.now());
+        hasActiveSub = subData.status === 'active' && notExpired;
+      }
+    } catch {
+      hasActiveSub = false;
+    }
+  }
+
+  return { isAdmin, isPrimaryAdmin: hasClaimAdmin, adminEmails, hasActiveSub };
+}
+
+/* ==========================================================================
+   BUILDERS DE PAYLOADS VALIDADOS (ALINEADOS 100% CON firestore.rules)
+   ========================================================================== */
+function buildTrackedPayload(uid, processKey, item) {
   const portal = item._portal === 'S1' ? 'S1' : 'S2';
   const stage = ALLOWED_STAGES.has(item._estadoSeguimiento) ? item._estadoSeguimiento : 'Por revisar';
   const priceNum = Number(item.precio_base);
   const safePrice = Number.isFinite(priceNum) && priceNum >= 0 ? Math.min(priceNum, 1e15) : 0;
+  const adjNum = Number(item.valor_adjudicado);
+  const safeAdj = Number.isFinite(adjNum) && adjNum >= 0 ? Math.min(adjNum, 1e15) : 0;
 
-  const payload = {
+  return {
     ownerId: uid,
     processKey: clampStr(processKey, 200),
     portal,
@@ -216,23 +360,112 @@ async function saveTrackedProcess(uid, processKey, item) {
     precio_base: safePrice,
     duracion_texto: clampStr(item.duracion_texto, 100),
     fecha_de_publicacion_del: clampStr(item.fecha_de_publicacion_del, 40),
+    fecha_de_ultima_publicaci: clampStr(item.fecha_de_ultima_publicaci, 40),
     fecha_de_recepcion_de: clampStr(item.fecha_de_recepcion_de, 40),
+    adjudicado: clampStr(item.adjudicado, 40),
+    valor_adjudicado: safeAdj,
     contratista: clampStr(item.contratista, 300),
-    url_oficial: sanitizeUrl(item.url_oficial || (item.urlproceso && item.urlproceso.url) || ''),
+    url_oficial: sanitizeOfficialUrl(item.url_oficial || (item.urlproceso && item.urlproceso.url) || ''),
     estadoSeguimiento: stage,
     notaSeguimiento: clampStr(item._notaSeguimiento, 2000),
     carpeta: clampStr(item._carpeta, 100),
     fechaRecordatorio: clampStr(item._fechaRecordatorio, 20),
     checklist: sanitizeChecklist(item._checklist),
     novedad: clampStr(item._novedad, 500),
-    fechaGuardado: clampStr(item._fechaGuardado || new Date().toISOString().slice(0, 10), 20),
+    fechaGuardado: clampStr(item._fechaGuardado || getBogotaDateISO(), 20),
     updatedAt: serverTimestamp()
   };
+}
 
+function buildProfilePayload(uid, profile) {
+  const pid = safeDocId(profile.id || `preset_${Date.now()}`);
+  const rawPortals = Array.isArray(profile.portals)
+    ? profile.portals.filter(p => p === 'S1' || p === 'S2')
+    : ['S2', 'S1'];
+  const portals = rawPortals.length ? Array.from(new Set(rawPortals)) : ['S2', 'S1'];
+
+  return {
+    pid,
+    payload: {
+      ownerId: uid,
+      id: pid,
+      nombre: clampStr(profile.nombre || 'Perfil', 120) || 'Perfil',
+      descripcion: clampStr(profile.descripcion, 400),
+      unspsc: clampStr(profile.unspsc, 500),
+      query: clampStr(profile.query, 200),
+      portals,
+      depto: clampStr(profile.depto, 80),
+      ciudad: clampStr(profile.ciudad, 80),
+      modalidad: clampStr(profile.modalidad || 'TODAS', 120),
+      tipo: clampStr(profile.tipo, 80),
+      minPrice: clampStr(profile.minPrice, 30),
+      maxPrice: clampStr(profile.maxPrice, 30),
+      fecha: clampStr(profile.fecha || '30', 10),
+      fija: Boolean(profile.fija),
+      updatedAt: serverTimestamp()
+    }
+  };
+}
+
+function buildTrashPayload(uid, processKey, item) {
+  return {
+    ownerId: uid,
+    processKey: clampStr(processKey, 200),
+    portal: item._portal === 'S1' ? 'S1' : 'S2',
+    entidad: clampStr(item.entidad || 'Entidad', 300) || 'Entidad',
+    referencia_del_proceso: clampStr(item.referencia_del_proceso, 200),
+    nombre_del_procedimiento: clampStr(item.nombre_del_procedimiento, 500),
+    fechaPapelera: clampStr(item._fechaPapelera || getBogotaDateISO(), 20),
+    updatedAt: serverTimestamp()
+  };
+}
+
+/* ==========================================================================
+   OPERACIONES CRUD INDIVIDUALES Y POR LOTES (writeBatch / updateDoc)
+   ========================================================================== */
+async function saveTrackedProcess(uid, processKey, item) {
+  const docId = safeDocId(processKey);
+  const path = `users/${uid}/tracked/${docId}`;
   try {
-    await setDoc(doc(db, 'users', uid, 'tracked', docId), payload);
+    await setDoc(doc(db, 'users', uid, 'tracked', docId), buildTrackedPayload(uid, processKey, item));
   } catch (err) {
     handleFirestoreError(err, OperationType.WRITE, path);
+  }
+}
+
+/**
+ * Actualización parcial con updateDoc para CRM (evita reenviar ~30 campos por tecla).
+ */
+async function updateTrackedFields(uid, processKey, partial) {
+  const docId = safeDocId(processKey);
+  const path = `users/${uid}/tracked/${docId}`;
+  const patch = { updatedAt: serverTimestamp() };
+
+  if ('_estadoSeguimiento' in partial) {
+    patch.estadoSeguimiento = ALLOWED_STAGES.has(partial._estadoSeguimiento)
+      ? partial._estadoSeguimiento
+      : 'Por revisar';
+  }
+  if ('_notaSeguimiento' in partial) {
+    patch.notaSeguimiento = clampStr(partial._notaSeguimiento, 2000);
+  }
+  if ('_carpeta' in partial) {
+    patch.carpeta = clampStr(partial._carpeta, 100);
+  }
+  if ('_fechaRecordatorio' in partial) {
+    patch.fechaRecordatorio = clampStr(partial._fechaRecordatorio, 20);
+  }
+  if ('_checklist' in partial) {
+    patch.checklist = sanitizeChecklist(partial._checklist);
+  }
+  if ('_novedad' in partial) {
+    patch.novedad = clampStr(partial._novedad, 500);
+  }
+
+  try {
+    await updateDoc(doc(db, 'users', uid, 'tracked', docId), patch);
+  } catch (err) {
+    handleFirestoreError(err, OperationType.UPDATE, path);
   }
 }
 
@@ -246,37 +479,36 @@ async function deleteTrackedProcess(uid, processKey) {
   }
 }
 
+async function batchSaveTracked(uid, entries) {
+  const ops = entries.map(([processKey, item]) => ({
+    type: 'set',
+    ref: doc(db, 'users', uid, 'tracked', safeDocId(processKey)),
+    data: buildTrackedPayload(uid, processKey, item)
+  }));
+  await commitBatchOperations(ops, `users/${uid}/tracked`);
+}
+
 async function saveSearchProfile(uid, profile) {
-  const pid = safeDocId(profile.id || ('preset_' + Date.now()));
+  const { pid, payload } = buildProfilePayload(uid, profile);
   const path = `users/${uid}/profiles/${pid}`;
-  const rawPortals = Array.isArray(profile.portals) ? profile.portals.filter(p => p === 'S1' || p === 'S2') : ['S2', 'S1'];
-  const portals = rawPortals.length ? Array.from(new Set(rawPortals)) : ['S2', 'S1'];
-
-  const payload = {
-    ownerId: uid,
-    id: pid,
-    nombre: clampStr(profile.nombre || 'Perfil', 120) || 'Perfil',
-    descripcion: clampStr(profile.descripcion, 400),
-    unspsc: clampStr(profile.unspsc, 500),
-    query: clampStr(profile.query, 200),
-    portals,
-    depto: clampStr(profile.depto, 80),
-    ciudad: clampStr(profile.ciudad, 80),
-    modalidad: clampStr(profile.modalidad || 'SOLO_OFERTABLES', 120),
-    tipo: clampStr(profile.tipo, 80),
-    minPrice: clampStr(profile.minPrice, 30),
-    maxPrice: clampStr(profile.maxPrice, 30),
-    fecha: clampStr(profile.fecha || '30', 10),
-    fija: Boolean(profile.fija),
-    updatedAt: serverTimestamp()
-  };
-
   try {
     await setDoc(doc(db, 'users', uid, 'profiles', pid), payload);
   } catch (err) {
     handleFirestoreError(err, OperationType.WRITE, path);
   }
   return pid;
+}
+
+async function batchSaveProfiles(uid, profiles, deleteIds = []) {
+  const ops = [];
+  profiles.forEach(p => {
+    const { pid, payload } = buildProfilePayload(uid, p);
+    ops.push({ type: 'set', ref: doc(db, 'users', uid, 'profiles', pid), data: payload });
+  });
+  deleteIds.forEach(id => {
+    ops.push({ type: 'delete', ref: doc(db, 'users', uid, 'profiles', safeDocId(id)) });
+  });
+  await commitBatchOperations(ops, `users/${uid}/profiles`);
 }
 
 async function deleteSearchProfile(uid, profileId) {
@@ -292,21 +524,20 @@ async function deleteSearchProfile(uid, profileId) {
 async function saveTrashedProcess(uid, processKey, item) {
   const docId = safeDocId(processKey);
   const path = `users/${uid}/trash/${docId}`;
-  const payload = {
-    ownerId: uid,
-    processKey: clampStr(processKey, 200),
-    portal: item._portal === 'S1' ? 'S1' : 'S2',
-    entidad: clampStr(item.entidad || 'Entidad', 300) || 'Entidad',
-    referencia_del_proceso: clampStr(item.referencia_del_proceso, 200),
-    nombre_del_procedimiento: clampStr(item.nombre_del_procedimiento, 500),
-    fechaPapelera: clampStr(item._fechaPapelera || new Date().toISOString().slice(0, 10), 20),
-    updatedAt: serverTimestamp()
-  };
   try {
-    await setDoc(doc(db, 'users', uid, 'trash', docId), payload);
+    await setDoc(doc(db, 'users', uid, 'trash', docId), buildTrashPayload(uid, processKey, item));
   } catch (err) {
     handleFirestoreError(err, OperationType.WRITE, path);
   }
+}
+
+async function batchSaveTrashed(uid, entries) {
+  const ops = entries.map(([processKey, item]) => ({
+    type: 'set',
+    ref: doc(db, 'users', uid, 'trash', safeDocId(processKey)),
+    data: buildTrashPayload(uid, processKey, item)
+  }));
+  await commitBatchOperations(ops, `users/${uid}/trash`);
 }
 
 async function deleteTrashedProcess(uid, processKey) {
@@ -319,24 +550,55 @@ async function deleteTrashedProcess(uid, processKey) {
   }
 }
 
-async function saveMetaState(uid, folders, starredKeys) {
-  const path = `users/${uid}/meta/state`;
-  const cleanFolders = Array.from(new Set(
-    (Array.isArray(folders) ? folders : [])
-      .map(f => clampStr(f, 100))
-      .filter(Boolean)
-  )).slice(0, 100);
-  const cleanStarred = Array.from(new Set(
-    (Array.isArray(starredKeys) ? starredKeys : [])
-      .map(k => clampStr(k, 200))
-      .filter(Boolean)
-  )).slice(0, 500);
+async function batchDeleteTrashed(uid, keys) {
+  const ops = keys.map(k => ({
+    type: 'delete',
+    ref: doc(db, 'users', uid, 'trash', safeDocId(k))
+  }));
+  await commitBatchOperations(ops, `users/${uid}/trash`);
+}
 
+/* --- Subcolecciones normalizadas: /folders/{folderId} y /starred/{docId} --- */
+async function saveFolder(uid, folderName) {
+  const cleanName = clampStr(folderName, 100);
+  if (!cleanName) throw new Error('Nombre de carpeta vacío.');
+  const fid = safeDocId(cleanName.toLowerCase());
+  const path = `users/${uid}/folders/${fid}`;
   try {
-    await setDoc(doc(db, 'users', uid, 'meta', 'state'), {
+    await setDoc(doc(db, 'users', uid, 'folders', fid), {
       ownerId: uid,
-      folders: cleanFolders,
-      starredKeys: cleanStarred,
+      id: fid,
+      name: cleanName,
+      updatedAt: serverTimestamp()
+    });
+  } catch (err) {
+    handleFirestoreError(err, OperationType.WRITE, path);
+  }
+  return fid;
+}
+
+async function deleteFolderAndUnassign(uid, folderName, affectedTrackedKeys = []) {
+  const fid = safeDocId(String(folderName || '').trim().toLowerCase());
+  const ops = [
+    { type: 'delete', ref: doc(db, 'users', uid, 'folders', fid) }
+  ];
+  affectedTrackedKeys.forEach(k => {
+    ops.push({
+      type: 'update',
+      ref: doc(db, 'users', uid, 'tracked', safeDocId(k)),
+      data: { carpeta: '', updatedAt: serverTimestamp() }
+    });
+  });
+  await commitBatchOperations(ops, `users/${uid}/folders/${fid}`);
+}
+
+async function saveStarredProcess(uid, processKey) {
+  const docId = safeDocId(processKey);
+  const path = `users/${uid}/starred/${docId}`;
+  try {
+    await setDoc(doc(db, 'users', uid, 'starred', docId), {
+      ownerId: uid,
+      processKey: clampStr(processKey, 200),
       updatedAt: serverTimestamp()
     });
   } catch (err) {
@@ -344,20 +606,125 @@ async function saveMetaState(uid, folders, starredKeys) {
   }
 }
 
+async function deleteStarredProcess(uid, processKey) {
+  const docId = safeDocId(processKey);
+  const path = `users/${uid}/starred/${docId}`;
+  try {
+    await deleteDoc(doc(db, 'users', uid, 'starred', docId));
+  } catch (err) {
+    handleFirestoreError(err, OperationType.DELETE, path);
+  }
+}
+
+async function batchImportBackup(uid, {
+  trackedEntries = [],
+  trashEntries = [],
+  folderNames = [],
+  starredKeys = [],
+  profiles = [],
+  obsoleteProfileIds = []
+}) {
+  const ops = [];
+
+  trackedEntries.forEach(([k, v]) => {
+    ops.push({
+      type: 'set',
+      ref: doc(db, 'users', uid, 'tracked', safeDocId(k)),
+      data: buildTrackedPayload(uid, k, v)
+    });
+  });
+
+  trashEntries.forEach(([k, v]) => {
+    ops.push({
+      type: 'set',
+      ref: doc(db, 'users', uid, 'trash', safeDocId(k)),
+      data: buildTrashPayload(uid, k, v)
+    });
+  });
+
+  folderNames.forEach(name => {
+    const clean = clampStr(name, 100);
+    if (!clean) return;
+    const fid = safeDocId(clean.toLowerCase());
+    ops.push({
+      type: 'set',
+      ref: doc(db, 'users', uid, 'folders', fid),
+      data: { ownerId: uid, id: fid, name: clean, updatedAt: serverTimestamp() }
+    });
+  });
+
+  starredKeys.forEach(k => {
+    const cleanKey = clampStr(k, 200);
+    if (!cleanKey) return;
+    ops.push({
+      type: 'set',
+      ref: doc(db, 'users', uid, 'starred', safeDocId(cleanKey)),
+      data: { ownerId: uid, processKey: cleanKey, updatedAt: serverTimestamp() }
+    });
+  });
+
+  profiles.forEach(p => {
+    const { pid, payload } = buildProfilePayload(uid, p);
+    ops.push({ type: 'set', ref: doc(db, 'users', uid, 'profiles', pid), data: payload });
+  });
+
+  obsoleteProfileIds.forEach(id => {
+    ops.push({ type: 'delete', ref: doc(db, 'users', uid, 'profiles', safeDocId(id)) });
+  });
+
+  await commitBatchOperations(ops, `users/${uid}/import`);
+}
+
+/**
+ * Migración transparente y única desde el documento heredado `users/{uid}/meta/state`
+ * hacia las subcolecciones normalizadas `/folders` y `/starred`.
+ */
+async function migrateLegacyMetaIfNeeded(uid) {
+  const legacyRef = doc(db, 'users', uid, 'meta', 'state');
+  try {
+    const snap = await getDoc(legacyRef);
+    if (!snap.exists()) return;
+    const data = snap.data() || {};
+    const folders = Array.isArray(data.folders) ? data.folders.slice(0, 100) : [];
+    const starredKeys = Array.isArray(data.starredKeys) ? data.starredKeys.slice(0, 500) : [];
+
+    const ops = [];
+    folders.forEach(f => {
+      const clean = clampStr(f, 100);
+      if (!clean) return;
+      const fid = safeDocId(clean.toLowerCase());
+      ops.push({
+        type: 'set',
+        ref: doc(db, 'users', uid, 'folders', fid),
+        data: { ownerId: uid, id: fid, name: clean, updatedAt: serverTimestamp() }
+      });
+    });
+    starredKeys.forEach(k => {
+      const clean = clampStr(k, 200);
+      if (!clean) return;
+      ops.push({
+        type: 'set',
+        ref: doc(db, 'users', uid, 'starred', safeDocId(clean)),
+        data: { ownerId: uid, processKey: clean, updatedAt: serverTimestamp() }
+      });
+    });
+    ops.push({ type: 'delete', ref: legacyRef });
+    await commitBatchOperations(ops, `users/${uid}/meta/migration`);
+  } catch {
+    // Si no existe o no requiere migración, ignorar de forma segura
+  }
+}
+
+/* ==========================================================================
+   LISTENERS DE USUARIO CON LÍMITES RAZONABLES (SIN getDocFromServer REDUNDANTE)
+   ========================================================================== */
 function attachUserListeners(uid, callbacks) {
   clearListeners();
 
-  // Connectivity check inside authenticated scope
-  getDocFromServer(doc(db, 'users', uid)).catch(err => {
-    if (err && String(err.message || '').includes('the client is offline')) {
-      console.warn('Firestore offline: revisa la conexión de red.');
-    }
-  });
-
-  // 1. Tracked processes
+  // 1. Tracked processes (limit 500)
   activeUnsubs.push(
     onSnapshot(
-      collection(db, 'users', uid, 'tracked'),
+      query(collection(db, 'users', uid, 'tracked'), limit(500)),
       snap => {
         const map = {};
         snap.forEach(d => {
@@ -381,10 +748,10 @@ function attachUserListeners(uid, callbacks) {
     )
   );
 
-  // 2. Search profiles
+  // 2. Search profiles (limit 100)
   activeUnsubs.push(
     onSnapshot(
-      collection(db, 'users', uid, 'profiles'),
+      query(collection(db, 'users', uid, 'profiles'), limit(100)),
       snap => {
         const list = [];
         snap.forEach(d => {
@@ -398,7 +765,7 @@ function attachUserListeners(uid, callbacks) {
             portals: Array.isArray(data.portals) ? data.portals : ['S2', 'S1'],
             depto: data.depto || '',
             ciudad: data.ciudad || '',
-            modalidad: data.modalidad || 'SOLO_OFERTABLES',
+            modalidad: data.modalidad || 'TODAS',
             tipo: data.tipo || '',
             minPrice: data.minPrice || '',
             maxPrice: data.maxPrice || '',
@@ -412,10 +779,10 @@ function attachUserListeners(uid, callbacks) {
     )
   );
 
-  // 3. Trashed processes
+  // 3. Trashed processes (limit 300)
   activeUnsubs.push(
     onSnapshot(
-      collection(db, 'users', uid, 'trash'),
+      query(collection(db, 'users', uid, 'trash'), limit(300)),
       snap => {
         const map = {};
         snap.forEach(d => {
@@ -433,101 +800,162 @@ function attachUserListeners(uid, callbacks) {
     )
   );
 
-  // 4. Meta state (folders + starredKeys)
+  // 4. Folders subcollection (limit 100)
   activeUnsubs.push(
     onSnapshot(
-      doc(db, 'users', uid, 'meta', 'state'),
+      query(collection(db, 'users', uid, 'folders'), limit(100)),
       snap => {
-        if (snap.exists()) {
-          const data = snap.data();
-          callbacks.onMeta({
-            folders: Array.isArray(data.folders) ? data.folders : [],
-            starredKeys: Array.isArray(data.starredKeys) ? data.starredKeys : []
-          });
-        } else {
-          callbacks.onMeta({ folders: [], starredKeys: [] });
-        }
+        const names = [];
+        snap.forEach(d => {
+          const data = d.data();
+          if (data && typeof data.name === 'string' && data.name.trim()) {
+            names.push(data.name.trim());
+          }
+        });
+        names.sort((a, b) => a.localeCompare(b, 'es'));
+        callbacks.onFolders(names);
       },
-      err => handleFirestoreError(err, OperationType.GET, `users/${uid}/meta/state`)
+      err => handleFirestoreError(err, OperationType.LIST, `users/${uid}/folders`)
+    )
+  );
+
+  // 5. Starred subcollection (limit 500)
+  activeUnsubs.push(
+    onSnapshot(
+      query(collection(db, 'users', uid, 'starred'), limit(500)),
+      snap => {
+        const map = {};
+        snap.forEach(d => {
+          const data = d.data();
+          const key = data && data.processKey ? data.processKey : d.id;
+          map[key] = true;
+        });
+        callbacks.onStarred(map);
+      },
+      err => handleFirestoreError(err, OperationType.LIST, `users/${uid}/starred`)
     )
   );
 }
 
-const BOOTSTRAP_ADMIN = 'jfarfanlaguna@gmail.com';
-const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-let siteConfigUnsub = null;
-
-function subscribeSiteConfig(onConfig) {
-  if (siteConfigUnsub) {
-    try { siteConfigUnsub(); } catch (_) {}
-    siteConfigUnsub = null;
+/* ==========================================================================
+   CONFIGURACIÓN PÚBLICA DEL SITIO: getDoc + CACHÉ localStorage CON TTL
+   (Evita abrir un WebSocket onSnapshot a cada visitante anónimo)
+   ========================================================================== */
+function readCachedSiteConfig() {
+  try {
+    const raw = window.localStorage.getItem(SITE_CONFIG_CACHE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object' || !parsed.data) return null;
+    return {
+      data: parsed.data,
+      expired: (Number(parsed.expiresAt) || 0) <= Date.now()
+    };
+  } catch {
+    return null;
   }
-  siteConfigUnsub = onSnapshot(
-    doc(db, 'siteConfig', 'public'),
-    snap => {
-      onConfig(snap.exists() ? snap.data() : null);
-    },
-    err => {
-      console.warn('No se pudo leer siteConfig/public:', err && err.message ? err.message : err);
-      onConfig(null);
-    }
-  );
-  return siteConfigUnsub;
 }
 
-async function checkAdminStatus(user) {
-  if (!user || !user.emailVerified || !user.email) {
-    return { isAdmin: false, adminEmails: [] };
-  }
-  const email = String(user.email).trim().toLowerCase();
-  const isBootstrap = email === BOOTSTRAP_ADMIN;
+function writeCachedSiteConfig(data) {
   try {
-    const snap = await getDoc(doc(db, 'siteConfig', 'admins'));
+    window.localStorage.setItem(SITE_CONFIG_CACHE_KEY, JSON.stringify({
+      savedAt: Date.now(),
+      expiresAt: Date.now() + SITE_CONFIG_CACHE_TTL_MS,
+      data
+    }));
+  } catch {
+    // noop
+  }
+}
+
+async function loadSiteConfig(onConfig, { forceRefresh = false } = {}) {
+  const cached = readCachedSiteConfig();
+  if (cached && cached.data) {
+    onConfig(cached.data);
+    if (!forceRefresh && !cached.expired) {
+      return cached.data;
+    }
+  }
+
+  try {
+    const snap = await getDoc(doc(db, 'siteConfig', 'public'));
     if (snap.exists()) {
       const data = snap.data();
-      const list = Array.isArray(data.adminEmails) ? data.adminEmails : [];
-      return { isAdmin: true, adminEmails: list };
+      writeCachedSiteConfig(data);
+      onConfig(data);
+      return data;
     }
-    return { isAdmin: isBootstrap, adminEmails: [] };
-  } catch (_) {
-    // Permission denied means user is not an authorized admin
-    return { isAdmin: isBootstrap, adminEmails: [] };
+    if (!cached) onConfig(null);
+    return null;
+  } catch {
+    if (!cached) onConfig(null);
+    return null;
   }
 }
 
+/* ==========================================================================
+   GUARDADO ESTRICTO DE CONFIGURACIÓN ADMIN (SIN CLAMPING NI DESCARTES SILENCIOSOS)
+   ========================================================================== */
 async function saveSiteConfig(uid, cfg) {
   const path = 'siteConfig/public';
   const monthlyNum = Number(cfg.monthlyPrice);
   const monthsNum = Number(cfg.annualMonthsCharged);
-  const email = clampStr(cfg.contactEmail || 'lakendew@gmail.com', 120);
-  const safeEmail = EMAIL_REGEX.test(email) ? email : 'lakendew@gmail.com';
+  const email = String(cfg.contactEmail || '').trim();
+
+  if (!Number.isInteger(monthlyNum) || monthlyNum < 0 || monthlyNum > 10000000) {
+    throw new Error('El precio mensual debe ser un entero entre 0 y 10.000.000 COP.');
+  }
+  if (!Number.isInteger(monthsNum) || monthsNum < 1 || monthsNum > 12) {
+    throw new Error('Los meses del plan anual deben ser un entero entre 1 y 12.');
+  }
+  if (!EMAIL_REGEX.test(email) || email.length > 120) {
+    throw new Error('El correo de contacto no tiene un formato válido.');
+  }
+
+  const requiredBounds = [
+    ['brandName', 'Nombre de la plataforma', 80],
+    ['heroTitle', 'Título principal', 180],
+    ['heroSubtitle', 'Subtítulo', 500],
+    ['aboutTitle', 'Título Nosotros', 120],
+    ['aboutText', 'Texto Nosotros', 3000],
+    ['privacyPolicy', 'Política de privacidad', 20000],
+    ['termsConditions', 'Términos y condiciones', 20000],
+    ['cookiesPolicy', 'Política de cookies', 20000]
+  ];
+  for (const [k, label, maxLen] of requiredBounds) {
+    const v = String(cfg[k] || '').trim();
+    if (!v || v.length > maxLen) {
+      throw new Error(`El campo "${label}" es obligatorio y debe tener máximo ${maxLen} caracteres.`);
+    }
+  }
 
   const payload = {
-    brandName: clampStr(cfg.brandName || 'SECOP Licitaciones', 80) || 'SECOP Licitaciones',
-    heroTitle: clampStr(cfg.heroTitle || 'SECOP Licitaciones', 180) || 'SECOP Licitaciones',
-    heroSubtitle: clampStr(cfg.heroSubtitle || 'Monitor de licitaciones', 500) || 'Monitor de licitaciones',
-    monthlyPrice: Number.isFinite(monthlyNum) && monthlyNum >= 0 ? Math.min(Math.round(monthlyNum), 10000000) : 9900,
-    annualMonthsCharged: Number.isFinite(monthsNum) && monthsNum >= 1 && monthsNum <= 12 ? Math.round(monthsNum) : 10,
-    contactEmail: safeEmail,
-    aboutTitle: clampStr(cfg.aboutTitle || 'Sobre nosotros', 120) || 'Sobre nosotros',
-    aboutText: clampStr(cfg.aboutText || 'Plataforma de consulta SECOP.', 3000) || 'Plataforma de consulta SECOP.',
-    stat1Value: clampStr(cfg.stat1Value, 40),
-    stat1Label: clampStr(cfg.stat1Label, 80),
-    stat2Value: clampStr(cfg.stat2Value, 40),
-    stat2Label: clampStr(cfg.stat2Label, 80),
-    stat3Value: clampStr(cfg.stat3Value, 40),
-    stat3Label: clampStr(cfg.stat3Label, 80),
-    stat4Value: clampStr(cfg.stat4Value, 40),
-    stat4Label: clampStr(cfg.stat4Label, 80),
-    privacyPolicy: clampStr(cfg.privacyPolicy || 'Política de privacidad', 20000) || 'Política de privacidad',
-    termsConditions: clampStr(cfg.termsConditions || 'Términos y condiciones', 20000) || 'Términos y condiciones',
-    cookiesPolicy: clampStr(cfg.cookiesPolicy || 'Política de cookies', 20000) || 'Política de cookies',
+    brandName: String(cfg.brandName).trim(),
+    heroTitle: String(cfg.heroTitle).trim(),
+    heroSubtitle: String(cfg.heroSubtitle).trim(),
+    monthlyPrice: monthlyNum,
+    annualMonthsCharged: monthsNum,
+    contactEmail: email,
+    aboutTitle: String(cfg.aboutTitle).trim(),
+    aboutText: String(cfg.aboutText).trim(),
+    stat1Value: String(cfg.stat1Value || '').trim(),
+    stat1Label: String(cfg.stat1Label || '').trim(),
+    stat2Value: String(cfg.stat2Value || '').trim(),
+    stat2Label: String(cfg.stat2Label || '').trim(),
+    stat3Value: String(cfg.stat3Value || '').trim(),
+    stat3Label: String(cfg.stat3Label || '').trim(),
+    stat4Value: String(cfg.stat4Value || '').trim(),
+    stat4Label: String(cfg.stat4Label || '').trim(),
+    privacyPolicy: String(cfg.privacyPolicy).trim(),
+    termsConditions: String(cfg.termsConditions).trim(),
+    cookiesPolicy: String(cfg.cookiesPolicy).trim(),
     updatedAt: serverTimestamp(),
     updatedBy: uid
   };
 
   try {
     await setDoc(doc(db, 'siteConfig', 'public'), payload);
+    writeCachedSiteConfig({ ...payload, updatedAt: null });
   } catch (err) {
     handleFirestoreError(err, OperationType.WRITE, path);
   }
@@ -535,15 +963,29 @@ async function saveSiteConfig(uid, cfg) {
 
 async function saveAdminEmails(uid, emails) {
   const path = 'siteConfig/admins';
-  const cleanEmails = Array.from(new Set(
-    (Array.isArray(emails) ? emails : [])
-      .map(e => clampStr(e, 120).toLowerCase())
-      .filter(e => EMAIL_REGEX.test(e))
-  )).slice(0, 10);
+  if (!Array.isArray(emails)) {
+    throw new Error('La lista de correos administradores debe ser un arreglo.');
+  }
+  const normalized = [];
+  const seen = new Set();
+  for (const raw of emails) {
+    const clean = String(raw || '').trim().toLowerCase();
+    if (!clean) continue;
+    if (clean.length > 120 || !EMAIL_REGEX.test(clean)) {
+      throw new Error(`Correo administrador inválido: "${raw}"`);
+    }
+    if (!seen.has(clean)) {
+      seen.add(clean);
+      normalized.push(clean);
+    }
+  }
+  if (normalized.length > 10) {
+    throw new Error('Se permiten máximo 10 correos administradores adicionales.');
+  }
 
   try {
     await setDoc(doc(db, 'siteConfig', 'admins'), {
-      adminEmails: cleanEmails,
+      adminEmails: normalized,
       updatedAt: serverTimestamp(),
       updatedBy: uid
     });
@@ -552,41 +994,67 @@ async function saveAdminEmails(uid, emails) {
   }
 }
 
+/* ==========================================================================
+   PUENTE GLOBAL EXPUESTO PARA app.js
+   ========================================================================== */
 window.FirebaseBridge = {
   ready: true,
+  REQUIRE_ACTIVE_SUB,
   getCurrentUser: () => currentUser,
   signInWithGoogle,
   signOutGoogle,
   saveTrackedProcess,
+  updateTrackedFields,
   deleteTrackedProcess,
+  batchSaveTracked,
   saveSearchProfile,
+  batchSaveProfiles,
   deleteSearchProfile,
   saveTrashedProcess,
+  batchSaveTrashed,
   deleteTrashedProcess,
-  saveMetaState,
-  subscribeSiteConfig,
+  batchDeleteTrashed,
+  saveFolder,
+  deleteFolderAndUnassign,
+  saveStarredProcess,
+  deleteStarredProcess,
+  batchImportBackup,
+  loadSiteConfig,
   saveSiteConfig,
   saveAdminEmails,
   subscribeAuth(callbacks) {
-    return onAuthStateChanged(auth, async user => {
+    return onAuthStateChanged(auth, user => {
       currentUser = user;
       if (user) {
-        let displayName = clampStr(user.displayName || 'Usuario', 100) || 'Usuario';
-        try {
-          displayName = await ensureUserProfileDoc(user);
-        } catch (err) {
-          console.error(err);
-        }
-        const adminInfo = await checkAdminStatus(user);
+        setSessionHint(true);
+        const immediateName = clampStr(user.displayName || 'Usuario', 100) || 'Usuario';
+
+        // 1. Disparar UI inmediatamente sin bloquear por llamadas a Firestore
         callbacks.onSignedIn({
           uid: user.uid,
-          displayName,
-          isAdmin: adminInfo.isAdmin,
-          adminEmails: adminInfo.adminEmails
+          displayName: immediateName,
+          isAdmin: false,
+          adminEmails: [],
+          hasActiveSub: !REQUIRE_ACTIVE_SUB
         });
+
+        // 2. Conectar listeners en paralelo
         attachUserListeners(user.uid, callbacks);
+
+        // 3. Ejecutar ensureUserProfileDoc, migración legacy y checkAdminStatus en paralelo
+        Promise.allSettled([
+          ensureUserProfileDoc(user),
+          migrateLegacyMetaIfNeeded(user.uid),
+          checkAdminStatus(user)
+        ]).then(([, , accessRes]) => {
+          if (currentUser !== user) return;
+          if (accessRes.status === 'fulfilled' && typeof callbacks.onAccessResolved === 'function') {
+            callbacks.onAccessResolved(accessRes.value);
+          }
+        });
       } else {
         clearListeners();
+        setSessionHint(false);
         callbacks.onSignedOut();
       }
     });

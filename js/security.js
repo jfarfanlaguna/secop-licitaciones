@@ -1,21 +1,27 @@
 /* ==========================================================================
-   js/security.js — Seguridad OWASP (XSS, URLs, Storage, CSV Injection, Formato)
+   js/security.js — Seguridad OWASP, IndexedDB Cache (SWR), SVG Sprite y Formato
    ========================================================================== */
 
 const ALLOWED_EXTERNAL_HOSTS = new Set([
-  'community.secop.gov.co',
-  'www.contratos.gov.co',
-  'contratos.gov.co',
-  'www.datos.gov.co',
-  'datos.gov.co',
-  'www.colombiacompra.gov.co',
-  'colombiacompra.gov.co',
+  'secop.gov.co',
   'www.secop.gov.co',
-  'secop.gov.co'
+  'community.secop.gov.co',
+  'contratos.gov.co',
+  'www.contratos.gov.co',
+  'colombiacompra.gov.co',
+  'www.colombiacompra.gov.co',
+  'datos.gov.co',
+  'www.datos.gov.co'
 ]);
 
-const CACHE_PREFIX = 'secop_cache_v1:';
-const MAX_CACHE_ENTRIES = 40;
+const ALLOWED_EXTERNAL_SUFFIXES = [
+  '.secop.gov.co',
+  '.contratos.gov.co',
+  '.colombiacompra.gov.co',
+  '.datos.gov.co'
+];
+
+export const EMAIL_REGEX = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
 
 /**
  * Escapa texto para uso seguro en atributos o texto plano.
@@ -35,19 +41,49 @@ export function escapeAttr(value) {
 }
 
 /**
- * Sanitiza valores para consultas SoQL en Datos Abiertos.
+ * Normaliza tildes/diacríticos para comparaciones y consultas tolerantes.
  */
-export function sanitizeSoqlValue(raw, maxLen = 160) {
+export function normalizeDiacritics(raw) {
   return String(raw == null ? '' : raw)
-    .replace(/[\u0000-\u001F\u007F]/g, ' ')
-    .trim()
-    .slice(0, maxLen)
-    .replace(/'/g, "''");
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '');
 }
 
 /**
- * Valida que una URL externa use HTTPS (o actualiza HTTP oficial .gov.co a HTTPS)
- * y pertenezca a dominios gubernamentales permitidos. Bloquea javascript:, data:, etc.
+ * Hash determinístico corto (FNV-1a 32-bit en base36) para evitar colisiones de IDs.
+ */
+export function shortDeterministicHash(raw) {
+  const str = String(raw == null ? '' : raw);
+  let hash = 0x811c9dc5;
+  for (let i = 0; i < str.length; i++) {
+    hash ^= str.charCodeAt(i);
+    hash = Math.imul(hash, 0x01000193);
+  }
+  return (hash >>> 0).toString(36).padStart(7, '0');
+}
+
+/**
+ * Sanitiza valores para consultas SoQL en Datos Abiertos.
+ * - Escapa barras invertidas `\` y comillas simples `'`.
+ * - Neutraliza comodines `%` y `_` salvo que se indiquen como intencionales (`allowWildcards: true`).
+ */
+export function sanitizeSoqlValue(raw, maxLen = 160, { allowWildcards = false } = {}) {
+  let clean = String(raw == null ? '' : raw)
+    .replace(/[\u0000-\u001F\u007F]/g, ' ')
+    .trim()
+    .slice(0, maxLen)
+    .replace(/\\/g, '\\\\')
+    .replace(/'/g, "''");
+
+  if (!allowWildcards) {
+    clean = clean.replace(/[%_]/g, ' ');
+  }
+  return clean;
+}
+
+/**
+ * Valida que una URL externa use HTTPS (actualiza HTTP oficial a HTTPS) y
+ * pertenezca estrictamente a dominios oficiales de contratación pública en Colombia.
  */
 export function validateExternalUrl(rawUrl, fallbackUrl = '') {
   if (!rawUrl || typeof rawUrl !== 'string') return fallbackUrl;
@@ -61,8 +97,7 @@ export function validateExternalUrl(rawUrl, fallbackUrl = '') {
     const host = parsed.hostname.toLowerCase();
     const isAllowedHost =
       ALLOWED_EXTERNAL_HOSTS.has(host) ||
-      host.endsWith('.secop.gov.co') ||
-      host.endsWith('.gov.co');
+      ALLOWED_EXTERNAL_SUFFIXES.some(suffix => host.endsWith(suffix));
 
     if (!isAllowedHost) return fallbackUrl;
 
@@ -75,6 +110,32 @@ export function validateExternalUrl(rawUrl, fallbackUrl = '') {
   } catch {
     return fallbackUrl;
   }
+}
+
+/**
+ * Valida un enlace para atributos `href`: permite rutas relativas/hash,
+ * URLs del mismo origen (`window.location.origin`), `mailto:` válidos o URLs oficiales externas.
+ */
+function sanitizeHref(rawHref) {
+  const s = String(rawHref || '').trim();
+  if (!s || /^(\s)*(javascript|data|vbscript|file|blob):/i.test(s)) return '';
+  if (s.startsWith('#') || s.startsWith('./') || s.startsWith('?')) {
+    return s;
+  }
+  if (/^mailto:/i.test(s)) {
+    const [addrPart] = s.slice(7).split('?');
+    if (EMAIL_REGEX.test(addrPart.trim())) return s;
+    return '';
+  }
+  try {
+    const parsed = new URL(s, window.location.origin);
+    if (parsed.origin === window.location.origin && (parsed.protocol === 'https:' || parsed.protocol === 'http:')) {
+      return parsed.toString();
+    }
+  } catch {
+    // fallback to external validator
+  }
+  return validateExternalUrl(s, '');
 }
 
 /**
@@ -101,13 +162,8 @@ export function el(tag, attrs = null, ...children) {
       } else if (key.startsWith('on') && typeof val === 'function') {
         node.addEventListener(key.slice(2).toLowerCase(), val);
       } else if (key === 'href') {
-        const s = String(val);
-        if (s.startsWith('#') || s.startsWith('./') || s.startsWith('?')) {
-          node.setAttribute('href', s);
-        } else {
-          const safe = validateExternalUrl(s, '');
-          if (safe) node.setAttribute('href', safe);
-        }
+        const safe = sanitizeHref(val);
+        if (safe) node.setAttribute('href', safe);
       } else if (
         key === 'disabled' ||
         key === 'checked' ||
@@ -141,7 +197,24 @@ export function el(tag, attrs = null, ...children) {
 }
 
 /**
- * Crea un elemento SVG seguro sin innerHTML (solo para íconos internos estáticos).
+ * Crea un ícono SVG ligero usando el sprite `<symbol>` definido en index.html.
+ */
+export function svgUse(symbolId, { width = 15, height = 15, className = 'ui-icon' } = {}) {
+  const ns = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(ns, 'svg');
+  svg.setAttribute('width', String(width));
+  svg.setAttribute('height', String(height));
+  svg.setAttribute('aria-hidden', 'true');
+  svg.setAttribute('focusable', 'false');
+  if (className) svg.setAttribute('class', className);
+  const use = document.createElementNS(ns, 'use');
+  use.setAttribute('href', `#icon-${symbolId}`);
+  svg.appendChild(use);
+  return svg;
+}
+
+/**
+ * Crea un elemento SVG seguro sin innerHTML (compatibilidad para íconos puntuales).
  */
 export function svgIcon(paths, { width = 16, height = 16, viewBox = '0 0 24 24', className = '' } = {}) {
   const ns = 'http://www.w3.org/2000/svg';
@@ -177,102 +250,159 @@ export function neutralizeCsvCell(value) {
   return `"${safe.replace(/"/g, '""')}"`;
 }
 
-/**
- * Envoltura segura para sessionStorage con try/catch, validación estructural y TTL.
- * Uso exclusivo para caché de respuestas públicas (nunca credenciales/tokens).
- */
-export const safeSessionCache = {
-  get(key, validator) {
+/* ==========================================================================
+   CACHÉ ASÍNCRONA EN INDEXEDDB CON ESTRATEGIA STALE-WHILE-REVALIDATE (SWR)
+   Solo para datos públicos de Datos Abiertos (nunca credenciales/tokens).
+   ========================================================================== */
+const IDB_NAME = 'secop_public_cache_v2';
+const IDB_STORE = 'entries';
+const IDB_MAX_ENTRIES = 120;
+
+let idbOpenPromise = null;
+
+function openCacheDb() {
+  if (typeof indexedDB === 'undefined') return Promise.resolve(null);
+  if (idbOpenPromise) return idbOpenPromise;
+
+  idbOpenPromise = new Promise(resolve => {
     try {
-      const raw = window.sessionStorage.getItem(CACHE_PREFIX + key);
-      if (!raw) return null;
-      const parsed = JSON.parse(raw);
-      if (
-        !parsed ||
-        typeof parsed !== 'object' ||
-        typeof parsed.expiresAt !== 'number' ||
-        parsed.expiresAt <= Date.now()
-      ) {
-        window.sessionStorage.removeItem(CACHE_PREFIX + key);
+      const req = indexedDB.open(IDB_NAME, 1);
+      req.onupgradeneeded = () => {
+        const db = req.result;
+        if (!db.objectStoreNames.contains(IDB_STORE)) {
+          const store = db.createObjectStore(IDB_STORE, { keyPath: 'key' });
+          store.createIndex('savedAt', 'savedAt', { unique: false });
+        }
+      };
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => resolve(null);
+      req.onblocked = () => resolve(null);
+    } catch {
+      resolve(null);
+    }
+  });
+  return idbOpenPromise;
+}
+
+async function pruneIdbIfNeeded(db) {
+  if (!db) return;
+  try {
+    const tx = db.transaction(IDB_STORE, 'readwrite');
+    const store = tx.objectStore(IDB_STORE);
+    const countReq = store.count();
+    await new Promise(resolve => {
+      countReq.onsuccess = () => {
+        const total = countReq.result || 0;
+        if (total <= IDB_MAX_ENTRIES) {
+          resolve();
+          return;
+        }
+        const toDelete = total - IDB_MAX_ENTRIES + 15;
+        let deleted = 0;
+        const idx = store.index('savedAt');
+        const curReq = idx.openCursor();
+        curReq.onsuccess = () => {
+          const cursor = curReq.result;
+          if (!cursor || deleted >= toDelete) {
+            resolve();
+            return;
+          }
+          cursor.delete();
+          deleted++;
+          cursor.continue();
+        };
+        curReq.onerror = () => resolve();
+      };
+      countReq.onerror = () => resolve();
+    });
+  } catch {
+    // noop
+  }
+}
+
+export const secopIdbCache = {
+  /**
+   * Devuelve `{ data, isStale }` si existe y no ha superado `staleUntil`, o `null`.
+   */
+  async get(key, validator) {
+    const db = await openCacheDb();
+    if (!db) return null;
+    try {
+      const entry = await new Promise(resolve => {
+        const tx = db.transaction(IDB_STORE, 'readonly');
+        const req = tx.objectStore(IDB_STORE).get(key);
+        req.onsuccess = () => resolve(req.result || null);
+        req.onerror = () => resolve(null);
+      });
+      if (!entry || typeof entry !== 'object') return null;
+      const now = Date.now();
+      const staleUntil = Number(entry.staleUntil) || Number(entry.freshUntil) || 0;
+      if (staleUntil <= now) {
+        this.remove(key);
         return null;
       }
-      if (typeof validator === 'function' && !validator(parsed.data)) {
-        window.sessionStorage.removeItem(CACHE_PREFIX + key);
+      if (typeof validator === 'function' && !validator(entry.data)) {
+        this.remove(key);
         return null;
       }
-      return parsed.data;
+      return {
+        data: entry.data,
+        isStale: (Number(entry.freshUntil) || 0) <= now
+      };
     } catch {
       return null;
     }
   },
 
-  set(key, data, ttlMs) {
-    const payload = JSON.stringify({
-      savedAt: Date.now(),
-      expiresAt: Date.now() + ttlMs,
-      data
-    });
-    const fullKey = CACHE_PREFIX + key;
+  async set(key, data, freshTtlMs, staleTtlMs = freshTtlMs * 6) {
+    const db = await openCacheDb();
+    if (!db) return;
+    const now = Date.now();
+    const record = {
+      key,
+      data,
+      savedAt: now,
+      freshUntil: now + freshTtlMs,
+      staleUntil: now + Math.max(freshTtlMs, staleTtlMs)
+    };
     try {
-      this._pruneIfNeeded();
-      window.sessionStorage.setItem(fullKey, payload);
-    } catch {
-      // Si se llena la cuota, purgar caché antigua e intentar una vez
-      try {
-        this.clearAll();
-        window.sessionStorage.setItem(fullKey, payload);
-      } catch {
-        // Ignorar si el navegador bloquea storage (modo privado estricto)
-      }
-    }
-  },
-
-  remove(key) {
-    try {
-      window.sessionStorage.removeItem(CACHE_PREFIX + key);
+      await new Promise(resolve => {
+        const tx = db.transaction(IDB_STORE, 'readwrite');
+        tx.objectStore(IDB_STORE).put(record);
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => resolve();
+      });
+      pruneIdbIfNeeded(db);
     } catch {
       // noop
     }
   },
 
-  clearAll() {
+  async remove(key) {
+    const db = await openCacheDb();
+    if (!db) return;
     try {
-      const toRemove = [];
-      for (let i = 0; i < window.sessionStorage.length; i++) {
-        const k = window.sessionStorage.key(i);
-        if (k && k.startsWith(CACHE_PREFIX)) toRemove.push(k);
-      }
-      toRemove.forEach(k => window.sessionStorage.removeItem(k));
+      await new Promise(resolve => {
+        const tx = db.transaction(IDB_STORE, 'readwrite');
+        tx.objectStore(IDB_STORE).delete(key);
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => resolve();
+      });
     } catch {
       // noop
     }
   },
 
-  _pruneIfNeeded() {
+  async clearAll() {
+    const db = await openCacheDb();
+    if (!db) return;
     try {
-      const entries = [];
-      for (let i = 0; i < window.sessionStorage.length; i++) {
-        const k = window.sessionStorage.key(i);
-        if (!k || !k.startsWith(CACHE_PREFIX)) continue;
-        let savedAt = 0;
-        try {
-          const obj = JSON.parse(window.sessionStorage.getItem(k) || '{}');
-          if (!obj.expiresAt || obj.expiresAt <= Date.now()) {
-            window.sessionStorage.removeItem(k);
-            continue;
-          }
-          savedAt = Number(obj.savedAt) || 0;
-        } catch {
-          window.sessionStorage.removeItem(k);
-          continue;
-        }
-        entries.push({ k, savedAt });
-      }
-      if (entries.length >= MAX_CACHE_ENTRIES) {
-        entries.sort((a, b) => a.savedAt - b.savedAt);
-        const dropCount = entries.length - MAX_CACHE_ENTRIES + 5;
-        entries.slice(0, dropCount).forEach(e => window.sessionStorage.removeItem(e.k));
-      }
+      await new Promise(resolve => {
+        const tx = db.transaction(IDB_STORE, 'readwrite');
+        tx.objectStore(IDB_STORE).clear();
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => resolve();
+      });
     } catch {
       // noop
     }
@@ -299,6 +429,13 @@ const BOGOTA_DATETIME_FMT = new Intl.DateTimeFormat('es-CO', {
   hour12: true
 });
 
+const BOGOTA_ISO_DAY_FMT = new Intl.DateTimeFormat('en-CA', {
+  timeZone: 'America/Bogota',
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit'
+});
+
 const COP_FMT = new Intl.NumberFormat('es-CO', {
   style: 'currency',
   currency: 'COP',
@@ -312,16 +449,33 @@ const COP_COMPACT_FMT = new Intl.NumberFormat('es-CO', {
   maximumFractionDigits: 1
 });
 
+/**
+ * Retorna la fecha calendario YYYY-MM-DD en zona horaria America/Bogota (-05:00).
+ */
+export function getBogotaDateISO(dateInput = new Date()) {
+  const dt = dateInput instanceof Date ? dateInput : new Date(dateInput);
+  if (Number.isNaN(dt.getTime())) return BOGOTA_ISO_DAY_FMT.format(new Date());
+  return BOGOTA_ISO_DAY_FMT.format(dt);
+}
+
+/**
+ * Parsea fechas de Datos Abiertos / SECOP en zona horaria America/Bogota (-05:00).
+ * Normaliza espacio entre fecha y hora a `T` para compatibilidad completa con Safari.
+ */
 export function parseSecopDate(iso) {
   if (!iso) return null;
-  const str = String(iso).trim();
-  if (!str || /^no\s+definid/i.test(str)) return null;
-  // Socrata devuelve timestamps locales de Colombia sin zona (ej. 2026-12-20T00:00:00.000)
+  const raw = String(iso).trim();
+  if (!raw || /^no\s+definid/i.test(raw)) return null;
+
+  // Normalizar "YYYY-MM-DD HH:MM:SS" -> "YYYY-MM-DDTHH:MM:SS" para Safari
+  const str = raw.replace(/^(\d{4}-\d{2}-\d{2})\s+(\d{2}:\d{2})/, '$1T$2');
+
   const dateOnlyMatch = str.match(/^(\d{4})-(\d{2})-(\d{2})(?:T00:00:00(?:\.000)?)?$/);
   if (dateOnlyMatch) {
     const dt = new Date(`${dateOnlyMatch[1]}-${dateOnlyMatch[2]}-${dateOnlyMatch[3]}T12:00:00-05:00`);
     return Number.isNaN(dt.getTime()) ? null : dt;
   }
+
   const hasTz = /[zZ]|[+-]\d{2}:\d{2}$/.test(str);
   const dt = new Date(hasTz ? str : `${str}-05:00`);
   return Number.isNaN(dt.getTime()) ? null : dt;
@@ -330,8 +484,8 @@ export function parseSecopDate(iso) {
 export function formatDateBogota(iso, { includeTime = false, empty = 'No registrado en SECOP' } = {}) {
   const dt = parseSecopDate(iso);
   if (!dt) return empty;
-  const str = String(iso).trim();
-  const hasClock = includeTime && /T(\d{2}):(\d{2})/.test(str) && !/T00:00:00/.test(str);
+  const normalized = String(iso).trim().replace(/^(\d{4}-\d{2}-\d{2})\s+(\d{2}:\d{2})/, '$1T$2');
+  const hasClock = includeTime && /T(\d{2}):(\d{2})/.test(normalized) && !/T00:00:00/.test(normalized);
   return hasClock ? BOGOTA_DATETIME_FMT.format(dt) : BOGOTA_DATE_FMT.format(dt);
 }
 
