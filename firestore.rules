@@ -1,0 +1,457 @@
+rules_version = '2';
+
+// ===============================================================
+// Assumed Data Model
+// ===============================================================
+//
+// This security rules file assumes the following strictly private,
+// per-user data structures (aligned with firebase-blueprint.json):
+//
+// 1. Collection: /users/{userId}  (UserProfile)
+//    Document ID: Firebase Auth UID ({userId})
+//    Fields:
+//      - uid: string (required, immutable, 1..128 chars, == userId == request.auth.uid)
+//      - displayName: string (required, 1..100 chars)
+//      - updatedAt: timestamp (required, written via serverTimestamp())
+//
+// 2. Subcollection: /users/{userId}/tracked/{docId}  (TrackedProcess)
+//    Document ID: Stable tender key per user
+//    Fields:
+//      - ownerId: string (required, immutable, 1..128 chars, == userId)
+//      - processKey: string (required, immutable, 1..200 chars)
+//      - portal: string (required, immutable, enum: ['S1', 'S2'])
+//      - id_del_proceso: string (optional, 0..150 chars)
+//      - referencia_del_proceso: string (optional, 0..200 chars)
+//      - entidad: string (required, 1..300 chars)
+//      - nit_entidad: string (optional, 0..50 chars)
+//      - departamento_entidad: string (optional, 0..100 chars)
+//      - ciudad_entidad: string (optional, 0..100 chars)
+//      - nombre_del_procedimiento: string (required, 1..1000 chars)
+//      - descripci_n_del_procedimiento: string (optional, 0..2500 chars)
+//      - fase: string (optional, 0..150 chars)
+//      - modalidad_de_contratacion: string (optional, 0..200 chars)
+//      - tipo_de_contrato: string (optional, 0..150 chars)
+//      - codigo_principal_de_categoria: string (optional, 0..80 chars)
+//      - precio_base: number (optional, 0..1000000000000000)
+//      - duracion_texto: string (optional, 0..100 chars)
+//      - fecha_de_publicacion_del: string (optional, 0..40 chars)
+//      - fecha_de_recepcion_de: string (optional, 0..40 chars)
+//      - contratista: string (optional, 0..300 chars)
+//      - url_oficial: string (optional, empty or valid http(s) URL <= 1000 chars)
+//      - estadoSeguimiento: string (required, enum: ['Por revisar', 'Estudiando pliegos',
+//          'Preparando oferta', 'Presentada', 'Adjudicada', 'Descartada'])
+//      - notaSeguimiento: string (optional, 0..2000 chars)
+//      - carpeta: string (optional, 0..100 chars)
+//      - fechaRecordatorio: string (optional, 0..20 chars)
+//      - checklist: map (optional, <= 10 keys, allowed checklist keys with bool values)
+//      - novedad: string (optional, 0..500 chars)
+//      - fechaGuardado: string (optional, 0..20 chars)
+//      - updatedAt: timestamp (required)
+//
+// 3. Subcollection: /users/{userId}/profiles/{profileId}  (SearchProfile)
+//    Document ID: Profile ID ({profileId})
+//    Fields:
+//      - ownerId: string (required, immutable, 1..128 chars, == userId)
+//      - id: string (required, immutable, 1..80 chars, == profileId)
+//      - nombre: string (required, 1..120 chars)
+//      - descripcion: string (optional, 0..400 chars)
+//      - unspsc: string (optional, 0..500 chars)
+//      - query: string (optional, 0..200 chars)
+//      - portals: list (required, 1..4 items, elements strictly in ['S1', 'S2'])
+//      - depto: string (optional, 0..80 chars)
+//      - ciudad: string (optional, 0..80 chars)
+//      - modalidad: string (optional, 0..120 chars)
+//      - tipo: string (optional, 0..80 chars)
+//      - minPrice: string (optional, 0..30 chars)
+//      - maxPrice: string (optional, 0..30 chars)
+//      - fecha: string (optional, 0..10 chars)
+//      - fija: bool (required)
+//      - updatedAt: timestamp (required)
+//
+// 4. Subcollection: /users/{userId}/trash/{docId}  (TrashedProcess)
+//    Document ID: Stable tender key per user
+//    Fields:
+//      - ownerId: string (required, immutable, 1..128 chars, == userId)
+//      - processKey: string (required, immutable, 1..200 chars)
+//      - portal: string (required, immutable, enum: ['S1', 'S2'])
+//      - entidad: string (required, 1..300 chars)
+//      - referencia_del_proceso: string (optional, 0..200 chars)
+//      - nombre_del_procedimiento: string (optional, 0..500 chars)
+//      - fechaPapelera: string (optional, 0..20 chars)
+//      - updatedAt: timestamp (required)
+//
+// 5. Subcollection: /users/{userId}/meta/{metaId}  (UserMetaState)
+//    Document ID: Singleton 'state' only (metaId == 'state')
+//    Fields:
+//      - ownerId: string (required, immutable, 1..128 chars, == userId)
+//      - folders: list (required, 0..100 items)
+//      - starredKeys: list (required, 0..500 items)
+//      - updatedAt: timestamp (required)
+//
+// ===============================================================
+// Principal Access Matrix
+// ===============================================================
+//
+// Principal              | /users/{uid}      | /users/{uid}/tracked|profiles|trash | /users/{uid}/meta/state | Other paths
+// -----------------------+-------------------+-------------------------------------+-------------------------+------------
+// Unauthenticated        | DENY all          | DENY all                            | DENY all                | DENY all
+// Other signed-in user   | DENY all          | DENY all                            | DENY all                | DENY all
+// Owner (auth.uid==uid)  | get/create/update | get/list/create/update/delete       | get/create/update/del   | DENY all
+//                        | /delete; DENY list| (strict schema validation)          | (metaId=='state');      |
+//                        |                   |                                     | DENY list               |
+//
+// ===============================================================
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function uidUnchanged(data, userId) {
+      return data.uid is string &&
+        data.uid.size() >= 1 &&
+        data.uid.size() <= 128 &&
+        data.uid == userId &&
+        data.uid == request.auth.uid;
+    }
+
+    function uidNotModified() {
+      return request.resource.data.uid == resource.data.uid;
+    }
+
+    function ownerIdMatches(data, userId) {
+      return data.ownerId is string &&
+        data.ownerId.size() >= 1 &&
+        data.ownerId.size() <= 128 &&
+        data.ownerId == userId &&
+        data.ownerId == request.auth.uid;
+    }
+
+    function ownerIdNotModified() {
+      return request.resource.data.ownerId == resource.data.ownerId;
+    }
+
+    function isValidString(val, minLen, maxLen) {
+      return val is string &&
+        val.size() >= minLen &&
+        val.size() <= maxLen;
+    }
+
+    function isValidOptionalString(data, field, minLen, maxLen) {
+      return !(field in data) || isValidString(data[field], minLen, maxLen);
+    }
+
+    function isValidUrl(url) {
+      return url is string &&
+        url.size() <= 1000 &&
+        url.matches('^https?://[a-zA-Z0-9][a-zA-Z0-9.-]*[.][a-zA-Z]{2,}(:[0-9]{1,5})?(/.*)?$');
+    }
+
+    function isValidOptionalUrl(data, field) {
+      return !(field in data) ||
+        (data[field] is string && (data[field] == '' || isValidUrl(data[field])));
+    }
+
+    function isValidPortal(portal) {
+      return portal is string && portal in ['S1', 'S2'];
+    }
+
+    function isValidEstadoSeguimiento(estado) {
+      return estado is string && estado in [
+        'Por revisar',
+        'Estudiando pliegos',
+        'Preparando oferta',
+        'Presentada',
+        'Adjudicada',
+        'Descartada'
+      ];
+    }
+
+    function isValidChecklist(checklist) {
+      return checklist is map &&
+        checklist.keys().size() <= 10 &&
+        checklist.keys().hasOnly([
+          'previos',
+          'pliego',
+          'rup',
+          'poliza',
+          'economica',
+          'cargue'
+        ]) &&
+        (!('previos' in checklist) || checklist.previos is bool) &&
+        (!('pliego' in checklist) || checklist.pliego is bool) &&
+        (!('rup' in checklist) || checklist.rup is bool) &&
+        (!('poliza' in checklist) || checklist.poliza is bool) &&
+        (!('economica' in checklist) || checklist.economica is bool) &&
+        (!('cargue' in checklist) || checklist.cargue is bool);
+    }
+
+    // ===============================================================
+    // Domain Validators (invoked on BOTH create and update)
+    // ===============================================================
+
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'displayName', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'displayName', 'updatedAt']) &&
+        uidUnchanged(data, userId) &&
+        isValidString(data.displayName, 1, 100) &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidTrackedProcess(data, userId) {
+      return data.keys().hasAll([
+          'ownerId',
+          'processKey',
+          'portal',
+          'entidad',
+          'nombre_del_procedimiento',
+          'estadoSeguimiento',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId',
+          'processKey',
+          'portal',
+          'id_del_proceso',
+          'referencia_del_proceso',
+          'entidad',
+          'nit_entidad',
+          'departamento_entidad',
+          'ciudad_entidad',
+          'nombre_del_procedimiento',
+          'descripci_n_del_procedimiento',
+          'fase',
+          'modalidad_de_contratacion',
+          'tipo_de_contrato',
+          'codigo_principal_de_categoria',
+          'precio_base',
+          'duracion_texto',
+          'fecha_de_publicacion_del',
+          'fecha_de_recepcion_de',
+          'contratista',
+          'url_oficial',
+          'estadoSeguimiento',
+          'notaSeguimiento',
+          'carpeta',
+          'fechaRecordatorio',
+          'checklist',
+          'novedad',
+          'fechaGuardado',
+          'updatedAt'
+        ]) &&
+        ownerIdMatches(data, userId) &&
+        isValidString(data.processKey, 1, 200) &&
+        isValidPortal(data.portal) &&
+        isValidOptionalString(data, 'id_del_proceso', 0, 150) &&
+        isValidOptionalString(data, 'referencia_del_proceso', 0, 200) &&
+        isValidString(data.entidad, 1, 300) &&
+        isValidOptionalString(data, 'nit_entidad', 0, 50) &&
+        isValidOptionalString(data, 'departamento_entidad', 0, 100) &&
+        isValidOptionalString(data, 'ciudad_entidad', 0, 100) &&
+        isValidString(data.nombre_del_procedimiento, 1, 1000) &&
+        isValidOptionalString(data, 'descripci_n_del_procedimiento', 0, 2500) &&
+        isValidOptionalString(data, 'fase', 0, 150) &&
+        isValidOptionalString(data, 'modalidad_de_contratacion', 0, 200) &&
+        isValidOptionalString(data, 'tipo_de_contrato', 0, 150) &&
+        isValidOptionalString(data, 'codigo_principal_de_categoria', 0, 80) &&
+        (!('precio_base' in data) || (
+          data.precio_base is number &&
+          data.precio_base >= 0 &&
+          data.precio_base <= 1000000000000000
+        )) &&
+        isValidOptionalString(data, 'duracion_texto', 0, 100) &&
+        isValidOptionalString(data, 'fecha_de_publicacion_del', 0, 40) &&
+        isValidOptionalString(data, 'fecha_de_recepcion_de', 0, 40) &&
+        isValidOptionalString(data, 'contratista', 0, 300) &&
+        isValidOptionalUrl(data, 'url_oficial') &&
+        isValidEstadoSeguimiento(data.estadoSeguimiento) &&
+        isValidOptionalString(data, 'notaSeguimiento', 0, 2000) &&
+        isValidOptionalString(data, 'carpeta', 0, 100) &&
+        isValidOptionalString(data, 'fechaRecordatorio', 0, 20) &&
+        (!('checklist' in data) || isValidChecklist(data.checklist)) &&
+        isValidOptionalString(data, 'novedad', 0, 500) &&
+        isValidOptionalString(data, 'fechaGuardado', 0, 20) &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidSearchProfile(data, userId, profileId) {
+      return data.keys().hasAll([
+          'ownerId',
+          'id',
+          'nombre',
+          'portals',
+          'fija',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId',
+          'id',
+          'nombre',
+          'descripcion',
+          'unspsc',
+          'query',
+          'portals',
+          'depto',
+          'ciudad',
+          'modalidad',
+          'tipo',
+          'minPrice',
+          'maxPrice',
+          'fecha',
+          'fija',
+          'updatedAt'
+        ]) &&
+        ownerIdMatches(data, userId) &&
+        isValidString(data.id, 1, 80) &&
+        data.id == profileId &&
+        isValidString(data.nombre, 1, 120) &&
+        isValidOptionalString(data, 'descripcion', 0, 400) &&
+        isValidOptionalString(data, 'unspsc', 0, 500) &&
+        isValidOptionalString(data, 'query', 0, 200) &&
+        data.portals is list &&
+        data.portals.size() >= 1 &&
+        data.portals.size() <= 4 &&
+        data.portals.hasOnly(['S1', 'S2']) &&
+        isValidOptionalString(data, 'depto', 0, 80) &&
+        isValidOptionalString(data, 'ciudad', 0, 80) &&
+        isValidOptionalString(data, 'modalidad', 0, 120) &&
+        isValidOptionalString(data, 'tipo', 0, 80) &&
+        isValidOptionalString(data, 'minPrice', 0, 30) &&
+        isValidOptionalString(data, 'maxPrice', 0, 30) &&
+        isValidOptionalString(data, 'fecha', 0, 10) &&
+        data.fija is bool &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidTrashedProcess(data, userId) {
+      return data.keys().hasAll([
+          'ownerId',
+          'processKey',
+          'portal',
+          'entidad',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId',
+          'processKey',
+          'portal',
+          'entidad',
+          'referencia_del_proceso',
+          'nombre_del_procedimiento',
+          'fechaPapelera',
+          'updatedAt'
+        ]) &&
+        ownerIdMatches(data, userId) &&
+        isValidString(data.processKey, 1, 200) &&
+        isValidPortal(data.portal) &&
+        isValidString(data.entidad, 1, 300) &&
+        isValidOptionalString(data, 'referencia_del_proceso', 0, 200) &&
+        isValidOptionalString(data, 'nombre_del_procedimiento', 0, 500) &&
+        isValidOptionalString(data, 'fechaPapelera', 0, 20) &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidUserMetaState(data, userId) {
+      // Note: CEL does not support arbitrary-length list loops; list bounds plus
+      // leading-element checks and Firestore's 1 MiB document cap bound list growth.
+      return data.keys().hasAll([
+          'ownerId',
+          'folders',
+          'starredKeys',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId',
+          'folders',
+          'starredKeys',
+          'updatedAt'
+        ]) &&
+        ownerIdMatches(data, userId) &&
+        data.folders is list &&
+        data.folders.size() <= 100 &&
+        (data.folders.size() == 0 || isValidString(data.folders[0], 1, 100)) &&
+        data.starredKeys is list &&
+        data.starredKeys.size() <= 500 &&
+        (data.starredKeys.size() == 0 || isValidString(data.starredKeys[0], 1, 200)) &&
+        data.updatedAt is timestamp;
+    }
+
+    // ===============================================================
+    // Collection Rules
+    // ===============================================================
+
+    match /users/{userId} {
+      allow get: if isOwner(userId);
+      allow list: if false;
+      allow create: if isOwner(userId) &&
+        isValidUserProfile(request.resource.data, userId);
+      allow update: if isOwner(userId) &&
+        isValidUserProfile(request.resource.data, userId) &&
+        uidNotModified();
+      allow delete: if isOwner(userId);
+
+      match /tracked/{docId} {
+        allow get, list: if isOwner(userId);
+        allow create: if isOwner(userId) &&
+          isValidTrackedProcess(request.resource.data, userId);
+        allow update: if isOwner(userId) &&
+          isValidTrackedProcess(request.resource.data, userId) &&
+          ownerIdNotModified() &&
+          request.resource.data.processKey == resource.data.processKey &&
+          request.resource.data.portal == resource.data.portal;
+        allow delete: if isOwner(userId);
+      }
+
+      match /profiles/{profileId} {
+        allow get, list: if isOwner(userId);
+        allow create: if isOwner(userId) &&
+          isValidSearchProfile(request.resource.data, userId, profileId);
+        allow update: if isOwner(userId) &&
+          isValidSearchProfile(request.resource.data, userId, profileId) &&
+          ownerIdNotModified() &&
+          request.resource.data.id == resource.data.id;
+        allow delete: if isOwner(userId);
+      }
+
+      match /trash/{docId} {
+        allow get, list: if isOwner(userId);
+        allow create: if isOwner(userId) &&
+          isValidTrashedProcess(request.resource.data, userId);
+        allow update: if isOwner(userId) &&
+          isValidTrashedProcess(request.resource.data, userId) &&
+          ownerIdNotModified() &&
+          request.resource.data.processKey == resource.data.processKey &&
+          request.resource.data.portal == resource.data.portal;
+        allow delete: if isOwner(userId);
+      }
+
+      match /meta/{metaId} {
+        allow get: if isOwner(userId) && metaId == 'state';
+        allow list: if false;
+        allow create: if isOwner(userId) &&
+          metaId == 'state' &&
+          isValidUserMetaState(request.resource.data, userId);
+        allow update: if isOwner(userId) &&
+          metaId == 'state' &&
+          isValidUserMetaState(request.resource.data, userId) &&
+          ownerIdNotModified();
+        allow delete: if isOwner(userId) && metaId == 'state';
+      }
+    }
+
+    // Default deny for all other paths
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

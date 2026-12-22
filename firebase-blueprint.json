@@ -1,0 +1,141 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "User Profile",
+      "description": "Minimal private user profile storing only the display name extracted from Google Sign-In.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Auth UID matching the document ID.",
+          "maxLength": 128
+        },
+        "displayName": {
+          "type": "string",
+          "description": "User display name extracted from Google account.",
+          "maxLength": 100
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Last update timestamp."
+        }
+      },
+      "required": ["uid", "displayName", "updatedAt"]
+    },
+    "TrackedProcess": {
+      "title": "Tracked Process",
+      "description": "A SECOP I or SECOP II tender saved by a user for personal CRM tracking.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "processKey": { "type": "string", "maxLength": 200 },
+        "portal": { "type": "string", "enum": ["S1", "S2"] },
+        "id_del_proceso": { "type": "string", "maxLength": 150 },
+        "referencia_del_proceso": { "type": "string", "maxLength": 200 },
+        "entidad": { "type": "string", "maxLength": 300 },
+        "nit_entidad": { "type": "string", "maxLength": 50 },
+        "departamento_entidad": { "type": "string", "maxLength": 100 },
+        "ciudad_entidad": { "type": "string", "maxLength": 100 },
+        "nombre_del_procedimiento": { "type": "string", "maxLength": 1000 },
+        "descripci_n_del_procedimiento": { "type": "string", "maxLength": 2500 },
+        "fase": { "type": "string", "maxLength": 150 },
+        "modalidad_de_contratacion": { "type": "string", "maxLength": 200 },
+        "tipo_de_contrato": { "type": "string", "maxLength": 150 },
+        "codigo_principal_de_categoria": { "type": "string", "maxLength": 80 },
+        "precio_base": { "type": "number" },
+        "duracion_texto": { "type": "string", "maxLength": 100 },
+        "fecha_de_publicacion_del": { "type": "string", "maxLength": 40 },
+        "fecha_de_recepcion_de": { "type": "string", "maxLength": 40 },
+        "contratista": { "type": "string", "maxLength": 300 },
+        "url_oficial": { "type": "string", "maxLength": 1000 },
+        "estadoSeguimiento": {
+          "type": "string",
+          "enum": ["Por revisar", "Estudiando pliegos", "Preparando oferta", "Presentada", "Adjudicada", "Descartada"]
+        },
+        "notaSeguimiento": { "type": "string", "maxLength": 2000 },
+        "carpeta": { "type": "string", "maxLength": 100 },
+        "fechaRecordatorio": { "type": "string", "maxLength": 20 },
+        "checklist": { "type": "object" },
+        "novedad": { "type": "string", "maxLength": 500 },
+        "fechaGuardado": { "type": "string", "maxLength": 20 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "processKey", "portal", "entidad", "nombre_del_procedimiento", "estadoSeguimiento", "updatedAt"]
+    },
+    "SearchProfile": {
+      "title": "Search Profile",
+      "description": "Custom business search profile owned by a user.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "id": { "type": "string", "maxLength": 80 },
+        "nombre": { "type": "string", "maxLength": 120 },
+        "descripcion": { "type": "string", "maxLength": 400 },
+        "unspsc": { "type": "string", "maxLength": 500 },
+        "query": { "type": "string", "maxLength": 200 },
+        "portals": { "type": "array", "maxItems": 4 },
+        "depto": { "type": "string", "maxLength": 80 },
+        "ciudad": { "type": "string", "maxLength": 80 },
+        "modalidad": { "type": "string", "maxLength": 120 },
+        "tipo": { "type": "string", "maxLength": 80 },
+        "minPrice": { "type": "string", "maxLength": 30 },
+        "maxPrice": { "type": "string", "maxLength": 30 },
+        "fecha": { "type": "string", "maxLength": 10 },
+        "fija": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "id", "nombre", "portals", "fija", "updatedAt"]
+    },
+    "TrashedProcess": {
+      "title": "Trashed Process",
+      "description": "A tender hidden by the user in their personal trash.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "processKey": { "type": "string", "maxLength": 200 },
+        "portal": { "type": "string", "enum": ["S1", "S2"] },
+        "entidad": { "type": "string", "maxLength": 300 },
+        "referencia_del_proceso": { "type": "string", "maxLength": 200 },
+        "nombre_del_procedimiento": { "type": "string", "maxLength": 500 },
+        "fechaPapelera": { "type": "string", "maxLength": 20 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "processKey", "portal", "entidad", "updatedAt"]
+    },
+    "UserMetaState": {
+      "title": "User Meta State",
+      "description": "User folders and favorite process keys.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "folders": { "type": "array", "maxItems": 100 },
+        "starredKeys": { "type": "array", "maxItems": 500 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "folders", "starredKeys", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": "UserProfile",
+      "description": "Private user profile with only displayName."
+    },
+    "/users/{userId}/tracked/{docId}": {
+      "schema": "TrackedProcess",
+      "description": "Private tracked SECOP tenders per user."
+    },
+    "/users/{userId}/profiles/{profileId}": {
+      "schema": "SearchProfile",
+      "description": "Private saved search profiles per user."
+    },
+    "/users/{userId}/trash/{docId}": {
+      "schema": "TrashedProcess",
+      "description": "Private hidden/trashed tenders per user."
+    },
+    "/users/{userId}/meta/{metaId}": {
+      "schema": "UserMetaState",
+      "description": "Private folders list and favorite tender keys (docId: state)."
+    }
+  }
+}

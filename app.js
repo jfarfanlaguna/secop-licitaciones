@@ -9,13 +9,6 @@
 const API_SECOP_II = 'https://www.datos.gov.co/resource/p6dx-8zbt.json';
 const API_SECOP_I  = 'https://www.datos.gov.co/resource/f789-7hwg.json';
 
-const STORAGE_SAVED_KEY   = 'secop_radar_saved_v1';
-const STORAGE_STARRED_KEY = 'secop_radar_starred_v1';
-const STORAGE_TRASH_KEY   = 'secop_radar_trash_v1';
-const STORAGE_PRESETS_KEY = 'secop_radar_presets_v1';
-const STORAGE_FOLDERS_KEY = 'secop_radar_folders_v1';
-const STORAGE_USER_KEY    = 'secop_radar_user_v1';
-
 const DEFAULT_CHECKLIST = [
   { id: 'previos',    label: 'Estudios previos' },
   { id: 'pliego',     label: 'Pliego / Invitación' },
@@ -159,37 +152,17 @@ const DEFAULT_PRESETS = [
 ];
 
 /* ==========================================================================
-   ESTADO GLOBAL
+   ESTADO GLOBAL (Privado por usuario autenticado vía Firebase + Firestore)
    ========================================================================== */
-function safeParse(key, fallback) {
-  try {
-    const raw = localStorage.getItem(key);
-    return raw ? JSON.parse(raw) : fallback;
-  } catch (_) {
-    return fallback;
-  }
-}
-
 let ultimosDatos = [];
-let guardadosMap = safeParse(STORAGE_SAVED_KEY, {});
-let starredMap   = safeParse(STORAGE_STARRED_KEY, {});
-let trashMap     = safeParse(STORAGE_TRASH_KEY, {});
-let presetsList  = safeParse(STORAGE_PRESETS_KEY, null);
-if (!Array.isArray(presetsList)) {
-  presetsList = DEFAULT_PRESETS.map(p => ({ ...p }));
-  localStorage.setItem(STORAGE_PRESETS_KEY, JSON.stringify(presetsList));
-}
-
-let carpetasList = safeParse(STORAGE_FOLDERS_KEY, null);
-if (!Array.isArray(carpetasList)) {
-  carpetasList = ['Prioritarios 2026', 'En Cotización'];
-  localStorage.setItem(STORAGE_FOLDERS_KEY, JSON.stringify(carpetasList));
-}
-
-let userProfile = safeParse(STORAGE_USER_KEY, {
-  nombre: 'Jose Ignacio Farfan Laguna',
-  correo: ''
-});
+let guardadosMap = {};
+let starredMap   = {};
+let trashMap     = {};
+let presetsList  = DEFAULT_PRESETS.map(p => ({ ...p }));
+let carpetasList = [];
+let authState    = { uid: null, displayName: '' };
+let firebaseSubscribed = false;
+let appliedPinnedAfterLogin = false;
 
 let vistaActual = 'todos';
 let paginaActual = 0;
@@ -206,8 +179,144 @@ let editingPresetId = null;
 let wizardSelectedUnspsc = new Set();
 
 /* ==========================================================================
+   AUTENTICACIÓN SOLO GOOGLE Y SINCRONIZACIÓN PRIVADA EN FIRESTORE
+   ========================================================================== */
+window.__onFirebaseAuthFallback = (url, code) => {
+  const modal = document.getElementById('authFallbackModal');
+  const link = document.getElementById('authFallbackLink');
+  const msg = document.getElementById('authFallbackMsg');
+  if (link) link.href = url;
+  if (msg) {
+    msg.textContent = code === 'auth/unauthorized-domain'
+      ? 'Si acabas de activar el inicio de sesión, espera unos segundos y vuelve a intentar o abre la página en una nueva pestaña.'
+      : 'Abre la página directamente en el navegador para completar el acceso con tu cuenta de Google.';
+  }
+  if (modal && !modal.open) modal.showModal();
+};
+
+function conectarFirebaseBridge() {
+  if (firebaseSubscribed || !window.FirebaseBridge) return;
+  firebaseSubscribed = true;
+
+  window.FirebaseBridge.subscribeAuth({
+    onSignedIn({ uid, displayName }) {
+      authState = { uid, displayName };
+      appliedPinnedAfterLogin = false;
+      aplicarDatosUsuarioUI();
+      showToast(`Hola, ${displayName}`);
+    },
+    onSignedOut() {
+      authState = { uid: null, displayName: '' };
+      guardadosMap = {};
+      starredMap = {};
+      trashMap = {};
+      carpetasList = [];
+      presetsList = DEFAULT_PRESETS.map(p => ({ ...p }));
+      perfilActivoId = null;
+      const lblActive = document.getElementById('lblActiveProfile');
+      if (lblActive) lblActive.textContent = 'Todos los contratos';
+      aplicarDatosUsuarioUI();
+      refrescarTodasLasVistas();
+    },
+    onTracked(map) {
+      guardadosMap = map || {};
+      refrescarTodasLasVistas();
+    },
+    onProfiles(list) {
+      presetsList = (Array.isArray(list) && list.length > 0)
+        ? list
+        : DEFAULT_PRESETS.map(p => ({ ...p }));
+      renderizarBarraPresets();
+      renderizarPerfiles();
+      renderizarFlyouts();
+      if (!appliedPinnedAfterLogin) {
+        appliedPinnedAfterLogin = true;
+        const pinned = presetsList.find(p => p.fija);
+        if (pinned && vistaActual === 'todos') {
+          aplicarPresetPorId(pinned.id);
+        }
+      }
+    },
+    onTrash(map) {
+      trashMap = map || {};
+      actualizarContadores();
+      if (vistaActual === 'todos') renderizarVistaPrincipal();
+      if (vistaActual === 'papelera') renderPapelera();
+    },
+    onMeta({ folders, starredKeys }) {
+      carpetasList = Array.isArray(folders) ? folders : [];
+      starredMap = {};
+      (Array.isArray(starredKeys) ? starredKeys : []).forEach(k => { starredMap[k] = true; });
+      renderizarCarpetas();
+      actualizarSelectorFiltroCarpetas();
+      renderizarFlyouts();
+      if (vistaActual === 'todos') renderizarVistaPrincipal();
+    }
+  });
+}
+
+function refrescarTodasLasVistas() {
+  actualizarContadores();
+  renderizarBarraPresets();
+  renderizarPerfiles();
+  renderizarCarpetas();
+  actualizarSelectorFiltroCarpetas();
+  renderizarFlyouts();
+  if (vistaActual === 'todos') renderizarVistaPrincipal();
+  if (vistaActual === 'seguimientos') renderSeguimientos();
+  if (vistaActual === 'papelera') renderPapelera();
+}
+
+async function iniciarSesionGoogle() {
+  if (!window.FirebaseBridge) {
+    showToast('Cargando acceso con Google, intenta en un segundo...', 'warn');
+    return null;
+  }
+  try {
+    const user = await window.FirebaseBridge.signInWithGoogle();
+    return user ? user.uid : null;
+  } catch (err) {
+    if (err && err.code !== 'auth/popup-closed-by-user') {
+      showToast('No se pudo completar el inicio de sesión con Google.', 'warn');
+    }
+    return null;
+  }
+}
+
+async function cerrarSesionGoogle() {
+  if (!window.FirebaseBridge) return;
+  try {
+    await window.FirebaseBridge.signOutGoogle();
+    showToast('Sesión cerrada.');
+  } catch (_) {
+    showToast('Error al cerrar sesión.', 'error');
+  }
+}
+
+function onCuentaTopbarClick() {
+  if (authState.uid) {
+    switchView('ajustes');
+  } else {
+    iniciarSesionGoogle();
+  }
+}
+
+async function ensureSignedIn() {
+  if (authState.uid) return authState.uid;
+  showToast('Ingresa con tu cuenta de Google para guardar tus datos privados.');
+  const uid = await iniciarSesionGoogle();
+  if (uid) {
+    authState.uid = uid;
+    return uid;
+  }
+  return null;
+}
+
+/* ==========================================================================
    INICIALIZACIÓN Y FALLBACKS MODERN WEB GUIDANCE
    ========================================================================== */
+window.addEventListener('firebase-bridge-ready', conectarFirebaseBridge);
+
 window.addEventListener('DOMContentLoaded', () => {
   initDialogClosedByFallback();
   aplicarDatosUsuarioUI();
@@ -218,13 +327,8 @@ window.addEventListener('DOMContentLoaded', () => {
   renderizarCarpetas();
   renderizarFlyouts();
   syncPortalFilterLabel();
-
-  const presetFijo = presetsList.find(p => p.fija);
-  if (presetFijo) {
-    aplicarPresetPorId(presetFijo.id);
-  } else {
-    ejecutarConsulta();
-  }
+  conectarFirebaseBridge();
+  ejecutarConsulta();
 });
 
 /* Fallback para <dialog closedby="any"> en Safari según Modern Web Guidance */
@@ -727,14 +831,19 @@ async function ejecutarConsulta() {
 
   btn.disabled = true;
   btnText.innerHTML = '<span class="loader"></span>';
-  tbody.innerHTML = `
+  const loadingHtml = `
     <tr>
-      <td colspan="12" style="padding:36px; text-align:center; color:var(--green-800); background:var(--brand-tint);">
-        <span class="loader" style="vertical-align:middle; margin-right:8px;"></span>
-        <strong>Consultando Datos Abiertos gratuitos (${[s2 ? 'SECOP II' : '', s1 ? 'SECOP I' : ''].filter(Boolean).join(' + ')})...</strong>
+      <td colspan="12" style="padding:32px; text-align:center; color:var(--sage-800); background:var(--brand-tint);">
+        <span class="loader dark" style="vertical-align:middle; margin-right:8px;"></span>
+        <strong>Cargando procesos...</strong>
       </td>
     </tr>
   `;
+  tbody.innerHTML = loadingHtml;
+  const cardsCont = document.getElementById('cardsContainer');
+  if (cardsCont && cardsCont.style.display !== 'none') {
+    cardsCont.innerHTML = `<div class="empty-state"><span class="loader dark"></span><p>Cargando procesos...</p></div>`;
+  }
 
   const diasVentana = parseInt(document.getElementById('filtroFecha').value, 10) || 30;
   const fechaCorte = new Date();
@@ -916,11 +1025,36 @@ function obtenerDatosFiltradosPorColumna() {
   return lista;
 }
 
+let lastIsMobileViewport = window.innerWidth <= 900;
+
+function onLayoutModeChange() {
+  renderizarVistaPrincipal();
+}
+
+window.addEventListener('resize', () => {
+  const isMobileNow = window.innerWidth <= 900;
+  if (isMobileNow !== lastIsMobileViewport) {
+    lastIsMobileViewport = isMobileNow;
+    const mode = document.getElementById('layoutMode');
+    if (vistaActual === 'todos' && mode && mode.value === 'auto') {
+      renderizarVistaPrincipal();
+    }
+  }
+});
+
+function resolverModoVistaPrincipal() {
+  const mode = document.getElementById('layoutMode').value;
+  if (mode === 'auto') {
+    return window.innerWidth <= 900 ? 'cards' : 'table';
+  }
+  return mode;
+}
+
 function renderizarVistaPrincipal() {
   const filtrados = obtenerDatosFiltradosPorColumna();
   actualizarMetricasExplorador(filtrados);
 
-  const layout = document.getElementById('layoutMode').value;
+  const layout = resolverModoVistaPrincipal();
   const tableCont = document.getElementById('tableContainer');
   const cardsCont = document.getElementById('cardsContainer');
 
@@ -1018,7 +1152,7 @@ function renderizarTabla(lista) {
         ${contratistaTxt}
         ${item.participantes_info ? `<div class="date-sub">${escapeHtml(item.participantes_info)}</div>` : ''}
       </td>
-      <td class="code-cell" style="color:var(--green-800);">${escapeHtml(item.codigo_principal_de_categoria || 'N/D')}</td>
+      <td class="code-cell" style="color:var(--sage-800);">${escapeHtml(item.codigo_principal_de_categoria || 'N/D')}</td>
     `;
 
     const trAction = document.createElement('tr');
@@ -1103,15 +1237,15 @@ function renderizarTarjetas(lista, contenedorId, esVistaSeguimientos = false) {
       contenedor.innerHTML = `
         <div class="empty-state">
           <svg width="110" height="92" viewBox="0 0 120 100" fill="none" aria-hidden="true">
-            <rect x="26" y="10" width="54" height="66" rx="8" fill="#ecfdf5" stroke="#86efac" stroke-width="2.5"/>
-            <line x1="38" y1="26" x2="68" y2="26" stroke="#86efac" stroke-width="4" stroke-linecap="round"/>
-            <line x1="38" y1="38" x2="64" y2="38" stroke="#bbf7d0" stroke-width="4" stroke-linecap="round"/>
-            <path d="M16 42C16 38.686 18.686 36 22 36H38L44 43H70C73.314 43 76 45.686 76 49V80C76 83.314 73.314 86 70 86H22C18.686 86 16 83.314 16 80V42Z" fill="#4ade80" stroke="#15803d" stroke-width="2"/>
-            <circle cx="82" cy="54" r="19" fill="#ffffff" stroke="#15803d" stroke-width="4"/>
-            <line x1="96" y1="68" x2="108" y2="80" stroke="#15803d" stroke-width="5" stroke-linecap="round"/>
+            <rect x="26" y="10" width="54" height="66" rx="8" fill="#f1f5f2" stroke="#bfd0c5" stroke-width="2.5"/>
+            <line x1="38" y1="26" x2="68" y2="26" stroke="#bfd0c5" stroke-width="4" stroke-linecap="round"/>
+            <line x1="38" y1="38" x2="64" y2="38" stroke="#d8e3dc" stroke-width="4" stroke-linecap="round"/>
+            <path d="M16 42C16 38.686 18.686 36 22 36H38L44 43H70C73.314 43 76 45.686 76 49V80C76 83.314 73.314 86 70 86H22C18.686 86 16 83.314 16 80V42Z" fill="#dce6df" stroke="#4b6e5a" stroke-width="2"/>
+            <circle cx="82" cy="54" r="19" fill="#ffffff" stroke="#395747" stroke-width="4"/>
+            <line x1="96" y1="68" x2="108" y2="80" stroke="#395747" stroke-width="5" stroke-linecap="round"/>
           </svg>
           <h3>No has agregado procesos para realizar <span>seguimientos</span></h3>
-          <p>Los procesos que agregues en esta zona quedarán guardados en tu CRM local con checklist documental, notas y verificación gratuita de cambios en SECOP I y SECOP II.</p>
+          <p>Agrega procesos desde el botón Seguir para llevar control de etapas, notas y requisitos.</p>
           <button type="button" class="btn btn-primary" onclick="switchView('todos')">Explorar licitaciones disponibles</button>
         </div>
       `;
@@ -1173,7 +1307,7 @@ function renderizarTarjetas(lista, contenedorId, esVistaSeguimientos = false) {
     ` : '';
 
     const novedadBanner = (reg && reg._novedad)
-      ? `<div style="background:var(--green-100); border:1px solid var(--green-400); color:var(--green-950); padding:6px 10px; border-radius:6px; font-size:0.8rem; font-weight:700;">🔔 Novedad detectada en SECOP: ${escapeHtml(reg._novedad)}</div>`
+      ? `<div style="background:var(--brand-tint-strong); border:1px solid var(--sage-300); color:var(--sage-900); padding:6px 10px; border-radius:6px; font-size:0.8rem; font-weight:700;">🔔 Novedad detectada en SECOP: ${escapeHtml(reg._novedad)}</div>`
       : '';
 
     const card = document.createElement('article');
@@ -1200,7 +1334,7 @@ function renderizarTarjetas(lista, contenedorId, esVistaSeguimientos = false) {
       ${bloqueCRM}
 
       <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; padding-top:8px; border-top:1px solid var(--border);">
-        <strong style="font-size:1.05rem; color:var(--green-800);">${formatearDinero(item.precio_base)}</strong>
+        <strong style="font-size:1.05rem; color:var(--sage-800);">${formatearDinero(item.precio_base)}</strong>
         <div style="display:flex; gap:6px; flex-wrap:wrap;">
           <button type="button" class="btn btn-sm" data-action="docs">📄 Documentos</button>
           <button type="button" class="btn btn-sm" data-action="folder">📁 Carpeta</button>
@@ -1222,34 +1356,44 @@ function renderizarTarjetas(lista, contenedorId, esVistaSeguimientos = false) {
 }
 
 /* ==========================================================================
-   SEGUIMIENTOS, KANBAN, FAVORITOS, PAPELERA Y VERIFICACIÓN GRATUITA EN VIVO
+   SEGUIMIENTOS, KANBAN, FAVORITOS, PAPELERA Y SINCRONIZACIÓN PRIVADA
    ========================================================================== */
-function toggleSeguimiento(item) {
+async function toggleSeguimiento(item) {
+  const uid = await ensureSignedIn();
+  if (!uid) return;
   const clave = obtenerClaveUnica(item);
-  if (guardadosMap[clave]) {
-    delete guardadosMap[clave];
-    showToast('Proceso retirado de Mis seguimientos.');
-  } else {
-    guardadosMap[clave] = {
-      ...item,
-      _estadoSeguimiento: 'Por revisar',
-      _notaSeguimiento: '',
-      _carpeta: '',
-      _fechaRecordatorio: '',
-      _checklist: {},
-      _fechaGuardado: new Date().toISOString().slice(0, 10)
-    };
-    showToast('Agregado a Mis seguimientos.');
+  try {
+    if (guardadosMap[clave]) {
+      delete guardadosMap[clave];
+      await window.FirebaseBridge.deleteTrackedProcess(uid, clave);
+      showToast('Proceso retirado de Mis seguimientos.');
+    } else {
+      const nuevo = {
+        ...item,
+        _estadoSeguimiento: 'Por revisar',
+        _notaSeguimiento: '',
+        _carpeta: '',
+        _fechaRecordatorio: '',
+        _checklist: {},
+        _fechaGuardado: new Date().toISOString().slice(0, 10)
+      };
+      guardadosMap[clave] = nuevo;
+      await window.FirebaseBridge.saveTrackedProcess(uid, clave, nuevo);
+      showToast('Agregado a Mis seguimientos.');
+    }
+    actualizarContadores();
+    if (vistaActual === 'todos') renderizarVistaPrincipal();
+    if (vistaActual === 'seguimientos') renderSeguimientos();
+    renderizarCarpetas();
+    renderizarFlyouts();
+  } catch (err) {
+    showToast('No se pudo guardar el cambio.', 'error');
   }
-  localStorage.setItem(STORAGE_SAVED_KEY, JSON.stringify(guardadosMap));
-  actualizarContadores();
-  if (vistaActual === 'todos') renderizarVistaPrincipal();
-  if (vistaActual === 'seguimientos') renderSeguimientos();
-  renderizarCarpetas();
-  renderizarFlyouts();
 }
 
-function toggleFavorito(item) {
+async function toggleFavorito(item) {
+  const uid = await ensureSignedIn();
+  if (!uid) return;
   const clave = obtenerClaveUnica(item);
   if (starredMap[clave]) {
     delete starredMap[clave];
@@ -1258,45 +1402,68 @@ function toggleFavorito(item) {
     starredMap[clave] = true;
     showToast('Marcado como favorito ★');
   }
-  localStorage.setItem(STORAGE_STARRED_KEY, JSON.stringify(starredMap));
-  if (vistaActual === 'todos') renderizarVistaPrincipal();
+  try {
+    await window.FirebaseBridge.saveMetaState(uid, carpetasList, Object.keys(starredMap));
+    if (vistaActual === 'todos') renderizarVistaPrincipal();
+  } catch (err) {
+    showToast('No se pudo actualizar favoritos.', 'error');
+  }
 }
 
-function moverAPapelera(item) {
+async function moverAPapelera(item) {
+  const uid = await ensureSignedIn();
+  if (!uid) return;
   const clave = obtenerClaveUnica(item);
-  trashMap[clave] = {
+  const reg = {
     ...item,
     _fechaPapelera: new Date().toISOString().slice(0, 10)
   };
-  localStorage.setItem(STORAGE_TRASH_KEY, JSON.stringify(trashMap));
+  trashMap[clave] = reg;
   selectedKeys.delete(clave);
   actualizarBulkBar();
   actualizarContadores();
-  showToast('Proceso enviado a la papelera.');
-  if (vistaActual === 'todos') renderizarVistaPrincipal();
-  if (vistaActual === 'papelera') renderPapelera();
+  try {
+    await window.FirebaseBridge.saveTrashedProcess(uid, clave, reg);
+    showToast('Proceso enviado a la papelera.');
+    if (vistaActual === 'todos') renderizarVistaPrincipal();
+    if (vistaActual === 'papelera') renderPapelera();
+  } catch (err) {
+    showToast('No se pudo mover a la papelera.', 'error');
+  }
 }
 
-function restaurarDePapelera(claveEnc) {
+async function restaurarDePapelera(claveEnc) {
+  const uid = await ensureSignedIn();
+  if (!uid) return;
   const clave = decodeURIComponent(claveEnc);
   delete trashMap[clave];
-  localStorage.setItem(STORAGE_TRASH_KEY, JSON.stringify(trashMap));
-  actualizarContadores();
-  renderPapelera();
-  showToast('Proceso restaurado a tus resultados.');
+  try {
+    await window.FirebaseBridge.deleteTrashedProcess(uid, clave);
+    actualizarContadores();
+    renderPapelera();
+    showToast('Proceso restaurado.');
+  } catch (err) {
+    showToast('No se pudo restaurar el proceso.', 'error');
+  }
 }
 
-function vaciarPapelera() {
-  const count = Object.keys(trashMap).length;
-  if (count === 0) {
+async function vaciarPapelera() {
+  const keys = Object.keys(trashMap);
+  if (keys.length === 0) {
     showToast('La papelera ya está vacía.');
     return;
   }
+  const uid = await ensureSignedIn();
+  if (!uid) return;
   trashMap = {};
-  localStorage.setItem(STORAGE_TRASH_KEY, JSON.stringify(trashMap));
-  actualizarContadores();
-  renderPapelera();
-  showToast(`Papelera vaciada (${count} proceso(s) restaurables en nuevas búsquedas).`);
+  try {
+    await Promise.all(keys.map(k => window.FirebaseBridge.deleteTrashedProcess(uid, k)));
+    actualizarContadores();
+    renderPapelera();
+    showToast('Papelera vaciada.');
+  } catch (err) {
+    showToast('No se pudo vaciar la papelera.', 'error');
+  }
 }
 
 function renderPapelera() {
@@ -1305,8 +1472,8 @@ function renderPapelera() {
   if (items.length === 0) {
     cont.innerHTML = `
       <div class="empty-state">
-        <h3>Tu papelera está <span>limpia</span></h3>
-        <p>Cuando descartes un proceso desde el icono 🗑 en la tabla, aparecerá aquí y dejará de mostrarse en tus búsquedas.</p>
+        <h3>Papelera <span>vacía</span></h3>
+        <p>Los procesos que descartes aparecerán aquí y podrás restaurarlos cuando quieras.</p>
       </div>
     `;
     return;
@@ -1325,25 +1492,35 @@ function renderPapelera() {
   `).join('')}</div>`;
 }
 
+const crmSaveTimers = {};
+
 function actualizarCRM(claveEncoded, campo, valor) {
   const clave = decodeURIComponent(claveEncoded);
-  if (!guardadosMap[clave]) return;
+  if (!guardadosMap[clave] || !authState.uid) return;
   guardadosMap[clave][campo] = valor;
-  localStorage.setItem(STORAGE_SAVED_KEY, JSON.stringify(guardadosMap));
   actualizarContadores();
   if (campo === '_carpeta' || campo === '_estadoSeguimiento') {
     renderizarCarpetas();
     renderizarFlyouts();
     if (vistaActual === 'seguimientos') renderSeguimientos();
   }
+  clearTimeout(crmSaveTimers[clave]);
+  const delay = campo === '_notaSeguimiento' ? 450 : 80;
+  crmSaveTimers[clave] = setTimeout(() => {
+    if (authState.uid && guardadosMap[clave]) {
+      window.FirebaseBridge.saveTrackedProcess(authState.uid, clave, guardadosMap[clave])
+        .catch(() => showToast('No se pudo guardar la nota.', 'error'));
+    }
+  }, delay);
 }
 
 function toggleChecklistItem(claveEncoded, checkId, checked) {
   const clave = decodeURIComponent(claveEncoded);
-  if (!guardadosMap[clave]) return;
+  if (!guardadosMap[clave] || !authState.uid) return;
   if (!guardadosMap[clave]._checklist) guardadosMap[clave]._checklist = {};
   guardadosMap[clave]._checklist[checkId] = checked;
-  localStorage.setItem(STORAGE_SAVED_KEY, JSON.stringify(guardadosMap));
+  window.FirebaseBridge.saveTrackedProcess(authState.uid, clave, guardadosMap[clave])
+    .catch(() => showToast('No se pudo guardar el checklist.', 'error'));
 }
 
 function renderSeguimientos() {
@@ -1386,7 +1563,7 @@ function renderKanbanSeguimientos(lista) {
             <div class="kanban-card">
               <div style="display:flex; justify-content:space-between; align-items:center; gap:6px;">
                 <span class="portal-badge ${portal === 'S1' ? 's1' : 's2'}" style="width:22px; height:22px; font-size:0.66rem;">${portal}</span>
-                <span style="font-weight:800; font-size:0.8rem; color:var(--green-800);">${formatearDineroCompacto(it.precio_base)}</span>
+                <span style="font-weight:800; font-size:0.8rem; color:var(--sage-800);">${formatearDineroCompacto(it.precio_base)}</span>
               </div>
               <div style="font-weight:700; font-size:0.8rem; color:var(--text-main);">${escapeHtml((it.nombre_del_procedimiento || '').slice(0, 90))}${(it.nombre_del_procedimiento || '').length > 90 ? '…' : ''}</div>
               <div style="font-size:0.74rem; color:var(--text-muted);">${escapeHtml(it.entidad || '')}</div>
@@ -1420,7 +1597,7 @@ async function verificarActualizacionesSeguimientos() {
   const btn = document.getElementById('btnVerificarCambios');
   const txt = document.getElementById('txtVerificarCambios');
   btn.disabled = true;
-  txt.innerHTML = '<span class="loader"></span> Verificando en Datos Abiertos...';
+  txt.innerHTML = '<span class="loader"></span> Actualizando...';
 
   const s2Ids = entries.filter(([, v]) => (v._portal || 'S2') === 'S2' && v.id_del_proceso).map(([, v]) => v.id_del_proceso);
   const s1Ids = entries.filter(([, v]) => v._portal === 'S1' && v.id_del_proceso).map(([, v]) => v.id_del_proceso);
@@ -1441,6 +1618,7 @@ async function verificarActualizacionesSeguimientos() {
     }
 
     const results = await Promise.allSettled(tasks);
+    const updatedKeys = [];
     results.forEach(res => {
       if (res.status !== 'fulfilled') return;
       res.value.forEach(fresh => {
@@ -1462,25 +1640,27 @@ async function verificarActualizacionesSeguimientos() {
           _fechaRecordatorio: prev._fechaRecordatorio,
           _checklist: prev._checklist,
           _fechaGuardado: prev._fechaGuardado,
-          _novedad: diffs.length ? diffs.join(' · ') : (prev._novedad || ''),
-          _ultimaVerificacion: new Date().toISOString().slice(0, 16).replace('T', ' ')
+          _novedad: diffs.length ? diffs.join(' · ') : (prev._novedad || '')
         };
+        updatedKeys.push(clave);
         if (diffs.length) cambios++;
       });
     });
 
-    localStorage.setItem(STORAGE_SAVED_KEY, JSON.stringify(guardadosMap));
+    if (authState.uid && updatedKeys.length > 0) {
+      await Promise.all(updatedKeys.map(k => window.FirebaseBridge.saveTrackedProcess(authState.uid, k, guardadosMap[k])));
+    }
     actualizarContadores();
     renderSeguimientos();
     showToast(cambios > 0
-      ? `¡Se detectaron ${cambios} proceso(s) con novedades en SECOP!`
-      : 'Todos tus seguimientos están al día según el último corte de Datos Abiertos.'
+      ? `¡Se detectaron ${cambios} proceso(s) con novedades!`
+      : 'Estados actualizados sin novedades.'
     );
   } catch (err) {
     showToast('Error al verificar cambios: ' + err.message, 'error');
   } finally {
     btn.disabled = false;
-    txt.textContent = '↻ Verificar cambios en SECOP (Gratis)';
+    txt.textContent = '↻ Actualizar estados';
   }
 }
 
@@ -1517,12 +1697,14 @@ function actualizarBulkBar() {
   bar.classList.toggle('open', selectedKeys.size > 0);
 }
 
-function bulkSeguir() {
-  let added = 0;
+async function bulkSeguir() {
+  const uid = await ensureSignedIn();
+  if (!uid) return;
+  const writes = [];
   ultimosDatos.forEach(item => {
     const clave = obtenerClaveUnica(item);
     if (selectedKeys.has(clave) && !guardadosMap[clave]) {
-      guardadosMap[clave] = {
+      const reg = {
         ...item,
         _estadoSeguimiento: 'Por revisar',
         _notaSeguimiento: '',
@@ -1531,13 +1713,18 @@ function bulkSeguir() {
         _checklist: {},
         _fechaGuardado: new Date().toISOString().slice(0, 10)
       };
-      added++;
+      guardadosMap[clave] = reg;
+      writes.push(window.FirebaseBridge.saveTrackedProcess(uid, clave, reg));
     }
   });
-  localStorage.setItem(STORAGE_SAVED_KEY, JSON.stringify(guardadosMap));
-  actualizarContadores();
-  limpiarSeleccionMasiva();
-  showToast(`${added} proceso(s) agregados a Mis seguimientos.`);
+  try {
+    await Promise.all(writes);
+    actualizarContadores();
+    limpiarSeleccionMasiva();
+    showToast(`${writes.length} proceso(s) agregados a Mis seguimientos.`);
+  } catch (_) {
+    showToast('No se pudieron guardar todos los procesos.', 'error');
+  }
 }
 
 function bulkAgregarCarpeta() {
@@ -1546,19 +1733,26 @@ function bulkAgregarCarpeta() {
   abrirModalCarpeta(null, true);
 }
 
-function bulkPapelera() {
-  let moved = 0;
+async function bulkPapelera() {
+  const uid = await ensureSignedIn();
+  if (!uid) return;
+  const writes = [];
   ultimosDatos.forEach(item => {
     const clave = obtenerClaveUnica(item);
     if (selectedKeys.has(clave)) {
-      trashMap[clave] = { ...item, _fechaPapelera: new Date().toISOString().slice(0, 10) };
-      moved++;
+      const reg = { ...item, _fechaPapelera: new Date().toISOString().slice(0, 10) };
+      trashMap[clave] = reg;
+      writes.push(window.FirebaseBridge.saveTrashedProcess(uid, clave, reg));
     }
   });
-  localStorage.setItem(STORAGE_TRASH_KEY, JSON.stringify(trashMap));
-  actualizarContadores();
-  limpiarSeleccionMasiva();
-  showToast(`${moved} proceso(s) enviados a la papelera.`);
+  try {
+    await Promise.all(writes);
+    actualizarContadores();
+    limpiarSeleccionMasiva();
+    showToast(`${writes.length} proceso(s) enviados a la papelera.`);
+  } catch (_) {
+    showToast('No se pudieron mover todos los procesos.', 'error');
+  }
 }
 
 /* ==========================================================================
@@ -1577,7 +1771,7 @@ function abrirModalDocumentos(item) {
       <span class="portal-badge ${portal === 'S1' ? 's1' : 's2'}">${portal}</span>
       <span class="status-badge ${estadoInfo.cls}">${escapeHtml(estadoInfo.label)}</span>
       <span class="tag tag-green">${escapeHtml(item.modalidad_de_contratacion)}</span>
-      <strong style="margin-left:auto; font-size:1.05rem; color:var(--green-800);">${formatearDinero(item.precio_base)}</strong>
+      <strong style="margin-left:auto; font-size:1.05rem; color:var(--sage-800);">${formatearDinero(item.precio_base)}</strong>
     </div>
 
     <p style="margin:0 0 6px; font-weight:700; color:var(--text-main);">${escapeHtml(item.entidad)} ${item.nit_entidad ? `<span style="color:var(--text-muted); font-weight:500;">(NIT ${escapeHtml(item.nit_entidad)})</span>` : ''}</p>
@@ -1602,9 +1796,9 @@ function abrirModalDocumentos(item) {
       </div>
     </div>
 
-    <h2 style="font-size:0.9rem; color:var(--green-900); margin:10px 0 4px;">Documentos oficiales del proceso</h2>
+    <h2 style="font-size:0.9rem; color:var(--sage-900); margin:10px 0 4px;">Documentos oficiales del proceso</h2>
     <p style="font-size:0.8rem; color:var(--text-muted); margin:0 0 8px;">
-      Por seguridad y gratuidad ($0 sin APIs pagas), los anexos PDF (Estudios Previos, CDP, Invitación / Pliego, PAA) se descargan directamente desde el expediente oficial de Colombia Compra Eficiente:
+      Accede a los anexos oficiales del proceso:
     </p>
     <table class="docs-table">
       <thead>
@@ -1679,18 +1873,22 @@ function cerrarModalCarpeta() {
   bulkCarpetaMode = false;
 }
 
-function confirmarAsignarCarpeta() {
+async function confirmarAsignarCarpeta() {
+  const uid = await ensureSignedIn();
+  if (!uid) return;
+
   const nueva = document.getElementById('txtModalNuevaCarpeta').value.trim();
   let carpetaFinal = document.getElementById('selModalCarpeta').value;
   const estado = document.getElementById('selModalEstado').value;
   const nota = document.getElementById('txtModalNota').value.trim();
   const fechaRec = document.getElementById('txtModalFechaRecordatorio').value;
 
+  const writes = [];
   if (nueva) {
     carpetaFinal = nueva;
     if (!carpetasList.includes(nueva)) {
       carpetasList.push(nueva);
-      localStorage.setItem(STORAGE_FOLDERS_KEY, JSON.stringify(carpetasList));
+      writes.push(window.FirebaseBridge.saveMetaState(uid, carpetasList, Object.keys(starredMap)));
     }
   }
 
@@ -1699,7 +1897,7 @@ function confirmarAsignarCarpeta() {
     ultimosDatos.forEach(it => {
       const clave = obtenerClaveUnica(it);
       if (selectedKeys.has(clave)) {
-        guardadosMap[clave] = {
+        const reg = {
           ...it,
           ...(guardadosMap[clave] || {}),
           _estadoSeguimiento: estado,
@@ -1709,15 +1907,21 @@ function confirmarAsignarCarpeta() {
           _checklist: (guardadosMap[clave] && guardadosMap[clave]._checklist) || {},
           _fechaGuardado: (guardadosMap[clave] && guardadosMap[clave]._fechaGuardado) || new Date().toISOString().slice(0, 10)
         };
+        guardadosMap[clave] = reg;
+        writes.push(window.FirebaseBridge.saveTrackedProcess(uid, clave, reg));
         count++;
       }
     });
-    localStorage.setItem(STORAGE_SAVED_KEY, JSON.stringify(guardadosMap));
     limpiarSeleccionMasiva();
-    showToast(`${count} proceso(s) guardados en ${carpetaFinal || 'Mis seguimientos'}.`);
+    try {
+      await Promise.all(writes);
+      showToast(`${count} proceso(s) guardados en ${carpetaFinal || 'Mis seguimientos'}.`);
+    } catch (_) {
+      showToast('No se pudieron guardar los cambios.', 'error');
+    }
   } else if (itemPendienteCarpeta) {
     const clave = obtenerClaveUnica(itemPendienteCarpeta);
-    guardadosMap[clave] = {
+    const reg = {
       ...itemPendienteCarpeta,
       ...(guardadosMap[clave] || {}),
       _estadoSeguimiento: estado,
@@ -1727,8 +1931,14 @@ function confirmarAsignarCarpeta() {
       _checklist: (guardadosMap[clave] && guardadosMap[clave]._checklist) || {},
       _fechaGuardado: (guardadosMap[clave] && guardadosMap[clave]._fechaGuardado) || new Date().toISOString().slice(0, 10)
     };
-    localStorage.setItem(STORAGE_SAVED_KEY, JSON.stringify(guardadosMap));
-    showToast('Seguimiento actualizado correctamente.');
+    guardadosMap[clave] = reg;
+    writes.push(window.FirebaseBridge.saveTrackedProcess(uid, clave, reg));
+    try {
+      await Promise.all(writes);
+      showToast('Seguimiento guardado.');
+    } catch (_) {
+      showToast('No se pudo guardar el seguimiento.', 'error');
+    }
   }
 
   actualizarContadores();
@@ -1748,16 +1958,22 @@ function abrirModalNuevaCarpeta() {
   setTimeout(() => document.getElementById('txtNombreCarpetaNueva').focus(), 40);
 }
 
-function confirmarCrearCarpeta() {
+async function confirmarCrearCarpeta() {
   const nombre = document.getElementById('txtNombreCarpetaNueva').value.trim();
   if (!nombre) {
     showToast('Escribe un nombre para la carpeta.', 'warn');
     return;
   }
+  const uid = await ensureSignedIn();
+  if (!uid) return;
   if (!carpetasList.includes(nombre)) {
     carpetasList.push(nombre);
-    localStorage.setItem(STORAGE_FOLDERS_KEY, JSON.stringify(carpetasList));
-    showToast(`Carpeta "${nombre}" creada.`);
+    try {
+      await window.FirebaseBridge.saveMetaState(uid, carpetasList, Object.keys(starredMap));
+      showToast(`Carpeta "${nombre}" creada.`);
+    } catch (_) {
+      showToast('No se pudo crear la carpeta.', 'error');
+    }
   }
   document.getElementById('newFolderModal').close();
   renderizarCarpetas();
@@ -1765,17 +1981,26 @@ function confirmarCrearCarpeta() {
   renderizarFlyouts();
 }
 
-function eliminarCarpeta(nombreEnc) {
+async function eliminarCarpeta(nombreEnc) {
+  const uid = await ensureSignedIn();
+  if (!uid) return;
   const nombre = decodeURIComponent(nombreEnc);
   carpetasList = carpetasList.filter(c => c !== nombre);
-  localStorage.setItem(STORAGE_FOLDERS_KEY, JSON.stringify(carpetasList));
+  const writes = [window.FirebaseBridge.saveMetaState(uid, carpetasList, Object.keys(starredMap))];
   Object.keys(guardadosMap).forEach(k => {
-    if (guardadosMap[k]._carpeta === nombre) guardadosMap[k]._carpeta = '';
+    if (guardadosMap[k]._carpeta === nombre) {
+      guardadosMap[k]._carpeta = '';
+      writes.push(window.FirebaseBridge.saveTrackedProcess(uid, k, guardadosMap[k]));
+    }
   });
-  localStorage.setItem(STORAGE_SAVED_KEY, JSON.stringify(guardadosMap));
-  renderizarCarpetas();
-  renderizarFlyouts();
-  showToast(`Carpeta "${nombre}" eliminada (los procesos siguen en Mis seguimientos).`);
+  try {
+    await Promise.all(writes);
+    renderizarCarpetas();
+    renderizarFlyouts();
+    showToast(`Carpeta "${nombre}" eliminada.`);
+  } catch (_) {
+    showToast('No se pudo eliminar la carpeta.', 'error');
+  }
 }
 
 function renderizarCarpetas() {
@@ -1787,8 +2012,8 @@ function renderizarCarpetas() {
     grid.innerHTML = `
       <div class="empty-state">
         <svg width="96" height="80" viewBox="0 0 100 84" fill="none" aria-hidden="true">
-          <path d="M8 18C8 13.58 11.58 10 16 10H38L46 20H84C88.42 20 92 23.58 92 28V68C92 72.42 88.42 76 84 76H16C11.58 76 8 72.42 8 68V18Z" fill="#86efac" stroke="#16a34a" stroke-width="2.5"/>
-          <path d="M50 38V58M40 48H60" stroke="#052e16" stroke-width="4" stroke-linecap="round"/>
+          <path d="M8 18C8 13.58 11.58 10 16 10H38L46 20H84C88.42 20 92 23.58 92 28V68C92 72.42 88.42 76 84 76H16C11.58 76 8 72.42 8 68V18Z" fill="#dce6df" stroke="#4b6e5a" stroke-width="2.5"/>
+          <path d="M50 38V58M40 48H60" stroke="#1d2d25" stroke-width="4" stroke-linecap="round"/>
         </svg>
         <h3>Aún no tienes <span>carpetas creadas</span></h3>
         <p>Añade tu primera carpeta para agrupar licitaciones por entidad, región o línea de negocio.</p>
@@ -1805,7 +2030,7 @@ function renderizarCarpetas() {
     return `
       <div class="box-card">
         <div>
-          <h3 style="margin:0; font-size:1rem; color:var(--green-900);">📁 ${escapeHtml(c)}</h3>
+          <h3 style="margin:0; font-size:1rem; color:var(--sage-900);">📁 ${escapeHtml(c)}</h3>
           <p style="color:var(--text-muted); margin:6px 0 0;">${items.length} proceso(s) · <strong>${formatearDineroCompacto(suma)}</strong></p>
         </div>
         <div style="display:flex; gap:8px; padding-top:10px; border-top:1px solid var(--border);">
@@ -1848,12 +2073,12 @@ function abrirAnalisisEntidad(entidad) {
     <div class="cards-grid" style="grid-template-columns:1fr 1fr; margin-bottom:14px;">
       <div class="box-card" style="padding:12px;">
         <span class="strip-label">Procesos en pantalla</span>
-        <strong style="font-size:1.25rem; color:var(--green-800);">${delMismo.length}</strong>
+        <strong style="font-size:1.25rem; color:var(--sage-800);">${delMismo.length}</strong>
         <span style="font-size:0.76rem; color:var(--text-muted);">SECOP II: ${s2} · SECOP I: ${s1}</span>
       </div>
       <div class="box-card" style="padding:12px;">
         <span class="strip-label">Cuantía acumulada</span>
-        <strong style="font-size:1.15rem; color:var(--green-800);">${formatearDineroCompacto(suma)}</strong>
+        <strong style="font-size:1.15rem; color:var(--sage-800);">${formatearDineroCompacto(suma)}</strong>
         <span style="font-size:0.76rem; color:var(--text-muted);">${formatearDinero(suma)}</span>
       </div>
     </div>
@@ -1905,11 +2130,11 @@ function abrirModalNotificaciones() {
   const alertas = obtenerAlertasActivas();
   const body = document.getElementById('notifModalBody');
   if (alertas.length === 0) {
-    body.innerHTML = `<p style="color:var(--text-muted); margin:0;">No hay alertas pendientes. Agrega procesos a <strong>Mis seguimientos</strong> y pulsa <em>Verificar cambios en SECOP</em> para detectar actualizaciones de estado o cierres próximos.</p>`;
+    body.innerHTML = `<p style="color:var(--text-muted); margin:0;">Sin alertas pendientes.</p>`;
   } else {
     body.innerHTML = alertas.map(a => `
       <div class="box-card" style="padding:12px; margin-bottom:10px; gap:4px;">
-        <div style="font-weight:700; color:var(--green-900);">${escapeHtml(a.titulo)}</div>
+        <div style="font-weight:700; color:var(--sage-900);">${escapeHtml(a.titulo)}</div>
         <div style="font-size:0.82rem; color:var(--text-secondary);">${escapeHtml(a.detalle)}</div>
       </div>
     `).join('');
@@ -1944,30 +2169,6 @@ function obtenerAlertasActivas() {
     }
   });
   return alertas;
-}
-
-function abrirModalApiInfo() {
-  document.getElementById('apiInfoBody').innerHTML = `
-    <p style="margin:0 0 10px; color:var(--text-secondary);">
-      Esta plataforma opera con <strong>cero consumo de APIs pagas ($0 COP)</strong>. Conecta directamente desde tu navegador con los conjuntos oficiales de <strong>Datos Abiertos Colombia (datos.gov.co)</strong> publicados por Colombia Compra Eficiente:
-    </p>
-    <div class="cards-grid" style="grid-template-columns:1fr 1fr; margin-bottom:12px;">
-      <div class="box-card" style="padding:12px; gap:4px;">
-        <span class="portal-badge s2">S2</span>
-        <strong>SECOP II (p6dx-8zbt)</strong>
-        <span style="font-size:0.78rem; color:var(--text-muted);">En pantalla: ${ultimaSyncInfo.s2Count} · Último corte: ${ultimaSyncInfo.s2Date ? formatearFechaLicitaciones(ultimaSyncInfo.s2Date) : 'N/D'}</span>
-      </div>
-      <div class="box-card" style="padding:12px; gap:4px;">
-        <span class="portal-badge s1">S1</span>
-        <strong>SECOP I (f789-7hwg)</strong>
-        <span style="font-size:0.78rem; color:var(--text-muted);">En pantalla: ${ultimaSyncInfo.s1Count} · Último corte: ${ultimaSyncInfo.s1Date ? formatearFechaLicitaciones(ultimaSyncInfo.s1Date) : 'N/D'}</span>
-      </div>
-    </div>
-    <p style="margin:0; font-size:0.82rem; color:var(--text-muted); background:var(--brand-tint); padding:10px 12px; border-radius:8px; border:1px solid var(--green-200);">
-      <strong>¿Por qué Datos Abiertos?</strong> Los portales transaccionales directos (<code>community.secop.gov.co</code> y <code>contratos.gov.co</code>) no ofrecen una API pública abierta con acceso directo desde navegador (responden 403/CORS). Datos Abiertos se actualiza casi a diario sin costo. Si necesitas revisar algo publicado en las últimas horas, usa los botones superiores <strong>SECOP II en vivo ↗</strong> y <strong>SECOP I en vivo ↗</strong>.
-    </p>
-  `;
-  document.getElementById('apiInfoModal').showModal();
 }
 
 /* ==========================================================================
@@ -2162,7 +2363,7 @@ function limpiarFormularioPreset() {
   document.getElementById('cfgFija').checked = false;
 }
 
-function guardarPresetPersonalizado() {
+async function guardarPresetPersonalizado() {
   const nombre = document.getElementById('cfgNombre').value.trim();
   if (!nombre) {
     showToast('Ingresa un nombre para tu perfil en el paso 5.', 'warn');
@@ -2171,13 +2372,26 @@ function guardarPresetPersonalizado() {
     return;
   }
 
+  const uid = await ensureSignedIn();
+  if (!uid) return;
+
   const portals = [];
   if (document.getElementById('cfgPortalS2').checked) portals.push('S2');
   if (document.getElementById('cfgPortalS1').checked) portals.push('S1');
   if (portals.length === 0) portals.push('S2', 'S1');
 
   const esFija = document.getElementById('cfgFija').checked;
-  if (esFija) presetsList = presetsList.map(p => ({ ...p, fija: false }));
+  const writes = [];
+  if (esFija) {
+    presetsList = presetsList.map(p => {
+      if (p.fija && p.id !== editingPresetId) {
+        const updated = { ...p, fija: false };
+        writes.push(window.FirebaseBridge.saveSearchProfile(uid, updated));
+        return updated;
+      }
+      return { ...p, fija: false };
+    });
+  }
 
   const nuevoObj = {
     id: editingPresetId || ('preset_' + Date.now()),
@@ -2198,13 +2412,18 @@ function guardarPresetPersonalizado() {
 
   if (editingPresetId) {
     presetsList = presetsList.map(p => p.id === editingPresetId ? nuevoObj : p);
-    showToast(`Perfil "${nombre}" actualizado.`);
   } else {
     presetsList.push(nuevoObj);
-    showToast(`Perfil "${nombre}" creado.`);
+  }
+  writes.push(window.FirebaseBridge.saveSearchProfile(uid, nuevoObj));
+
+  try {
+    await Promise.all(writes);
+    showToast(editingPresetId ? `Perfil "${nombre}" actualizado.` : `Perfil "${nombre}" creado.`);
+  } catch (_) {
+    showToast('No se pudo guardar el perfil.', 'error');
   }
 
-  localStorage.setItem(STORAGE_PRESETS_KEY, JSON.stringify(presetsList));
   cerrarWizardPerfil();
   renderizarBarraPresets();
   renderizarPerfiles();
@@ -2287,34 +2506,52 @@ function aplicarPresetPorId(id) {
   nuevaConsulta();
 }
 
-function toggleFijarPreset(id) {
+async function toggleFijarPreset(id) {
+  const uid = await ensureSignedIn();
+  if (!uid) return;
   presetsList = presetsList.map(p => ({ ...p, fija: p.id === id ? !p.fija : false }));
-  localStorage.setItem(STORAGE_PRESETS_KEY, JSON.stringify(presetsList));
-  renderizarBarraPresets();
-  renderizarPerfiles();
-  renderizarFlyouts();
+  try {
+    await Promise.all(presetsList.map(p => window.FirebaseBridge.saveSearchProfile(uid, p)));
+    renderizarBarraPresets();
+    renderizarPerfiles();
+    renderizarFlyouts();
+  } catch (_) {
+    showToast('No se pudo actualizar el perfil fijo.', 'error');
+  }
 }
 
-function eliminarPreset(id) {
+async function eliminarPreset(id) {
+  const uid = await ensureSignedIn();
+  if (!uid) return;
   presetsList = presetsList.filter(p => p.id !== id);
   if (perfilActivoId === id) {
     perfilActivoId = null;
     document.getElementById('lblActiveProfile').textContent = 'Todos los contratos';
   }
-  localStorage.setItem(STORAGE_PRESETS_KEY, JSON.stringify(presetsList));
-  renderizarBarraPresets();
-  renderizarPerfiles();
-  renderizarFlyouts();
-  showToast('Perfil eliminado.');
+  try {
+    await window.FirebaseBridge.deleteSearchProfile(uid, id);
+    renderizarBarraPresets();
+    renderizarPerfiles();
+    renderizarFlyouts();
+    showToast('Perfil eliminado.');
+  } catch (_) {
+    showToast('No se pudo eliminar el perfil.', 'error');
+  }
 }
 
-function restaurarPresetsDefecto() {
+async function restaurarPresetsDefecto() {
+  const uid = await ensureSignedIn();
+  if (!uid) return;
   presetsList = DEFAULT_PRESETS.map(p => ({ ...p }));
-  localStorage.setItem(STORAGE_PRESETS_KEY, JSON.stringify(presetsList));
-  renderizarBarraPresets();
-  renderizarPerfiles();
-  renderizarFlyouts();
-  showToast('Perfiles de ejemplo restaurados.');
+  try {
+    await Promise.all(presetsList.map(p => window.FirebaseBridge.saveSearchProfile(uid, p)));
+    renderizarBarraPresets();
+    renderizarPerfiles();
+    renderizarFlyouts();
+    showToast('Perfiles de ejemplo restaurados.');
+  } catch (_) {
+    showToast('No se pudieron restaurar los perfiles.', 'error');
+  }
 }
 
 function renderizarPerfiles() {
@@ -2338,7 +2575,7 @@ function renderizarPerfiles() {
       <div class="box-card ${p.fija ? 'pinned' : ''}">
         <div>
           <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px;">
-            <h3 style="margin:0; font-size:0.98rem; color:var(--green-900);">${escapeHtml(p.nombre)}</h3>
+            <h3 style="margin:0; font-size:0.98rem; color:var(--sage-900);">${escapeHtml(p.nombre)}</h3>
             ${p.fija ? '<span class="tag tag-green">📌 Fija</span>' : ''}
           </div>
           ${p.descripcion ? `<p style="margin:6px 0 0; font-size:0.8rem; color:var(--text-muted);">${escapeHtml(p.descripcion)}</p>` : ''}
@@ -2502,31 +2739,36 @@ function compartirProceso(item) {
 }
 
 function aplicarDatosUsuarioUI() {
-  const nombre = (userProfile && userProfile.nombre) ? userProfile.nombre.trim() : 'Mi Cuenta';
+  const signedIn = Boolean(authState.uid);
+  const nombre = signedIn ? (authState.displayName || 'Usuario') : 'Ingresar con Google';
+  const initials = signedIn
+    ? (() => {
+        const parts = nombre.split(/\s+/).filter(Boolean);
+        return parts.length >= 2
+          ? (parts[0][0] + parts[1][0]).toUpperCase()
+          : nombre.slice(0, 2).toUpperCase();
+      })()
+    : 'G';
+
   const lbl = document.getElementById('lblUsuarioTopbar');
   const av  = document.getElementById('userAvatarInitials');
+  const btn = document.getElementById('btnCuentaTopbar');
   if (lbl) lbl.textContent = nombre;
-  if (av) {
-    const parts = nombre.split(/\s+/).filter(Boolean);
-    av.textContent = parts.length >= 2
-      ? (parts[0][0] + parts[1][0]).toUpperCase()
-      : nombre.slice(0, 2).toUpperCase();
-  }
+  if (av) av.textContent = initials;
+  if (btn) btn.title = signedIn ? nombre : 'Ingresar con Google';
+
+  const cardOut = document.getElementById('accountCardSignedOut');
+  const cardIn  = document.getElementById('accountCardSignedIn');
+  const accName = document.getElementById('accountDisplayName');
+  const accAv   = document.getElementById('accountAvatarInitials');
+  if (cardOut) cardOut.style.display = signedIn ? 'none' : 'flex';
+  if (cardIn) cardIn.style.display = signedIn ? 'flex' : 'none';
+  if (accName) accName.textContent = nombre;
+  if (accAv) accAv.textContent = initials;
 }
 
 function cargarAjustesEnFormulario() {
-  document.getElementById('adjNombreUsuario').value = userProfile.nombre || '';
-  document.getElementById('adjCorreoUsuario').value = userProfile.correo || '';
-}
-
-function guardarAjustesUsuario() {
-  userProfile = {
-    nombre: document.getElementById('adjNombreUsuario').value.trim() || 'Mi Cuenta',
-    correo: document.getElementById('adjCorreoUsuario').value.trim()
-  };
-  localStorage.setItem(STORAGE_USER_KEY, JSON.stringify(userProfile));
   aplicarDatosUsuarioUI();
-  showToast('Datos de cuenta local guardados.');
 }
 
 function exportarCSV(origen) {
@@ -2566,9 +2808,8 @@ function exportarCSV(origen) {
 
 function exportarRespaldoJSON() {
   const payload = {
-    version: 2,
+    version: 3,
     fecha: new Date().toISOString(),
-    usuario: userProfile,
     guardados: guardadosMap,
     favoritos: starredMap,
     papelera: trashMap,
@@ -2579,44 +2820,45 @@ function exportarRespaldoJSON() {
   showToast('Respaldo JSON descargado.');
 }
 
-function importarRespaldoJSON(event) {
+async function importarRespaldoJSON(event) {
   const file = event.target.files[0];
   if (!file) return;
+  const uid = await ensureSignedIn();
+  if (!uid) {
+    event.target.value = '';
+    return;
+  }
   const reader = new FileReader();
-  reader.onload = e => {
+  reader.onload = async e => {
     try {
       const data = JSON.parse(e.target.result);
+      const writes = [];
       if (data.guardados && typeof data.guardados === 'object') {
-        guardadosMap = { ...guardadosMap, ...data.guardados };
-        localStorage.setItem(STORAGE_SAVED_KEY, JSON.stringify(guardadosMap));
+        Object.entries(data.guardados).forEach(([k, v]) => {
+          guardadosMap[k] = v;
+          writes.push(window.FirebaseBridge.saveTrackedProcess(uid, k, v));
+        });
       }
       if (data.favoritos && typeof data.favoritos === 'object') {
         starredMap = { ...starredMap, ...data.favoritos };
-        localStorage.setItem(STORAGE_STARRED_KEY, JSON.stringify(starredMap));
       }
       if (data.papelera && typeof data.papelera === 'object') {
-        trashMap = { ...trashMap, ...data.papelera };
-        localStorage.setItem(STORAGE_TRASH_KEY, JSON.stringify(trashMap));
+        Object.entries(data.papelera).forEach(([k, v]) => {
+          trashMap[k] = v;
+          writes.push(window.FirebaseBridge.saveTrashedProcess(uid, k, v));
+        });
       }
       if (Array.isArray(data.carpetas)) {
         carpetasList = Array.from(new Set([...carpetasList, ...data.carpetas]));
-        localStorage.setItem(STORAGE_FOLDERS_KEY, JSON.stringify(carpetasList));
       }
+      writes.push(window.FirebaseBridge.saveMetaState(uid, carpetasList, Object.keys(starredMap)));
       if (Array.isArray(data.perfiles)) {
         presetsList = data.perfiles;
-        localStorage.setItem(STORAGE_PRESETS_KEY, JSON.stringify(presetsList));
+        presetsList.forEach(p => writes.push(window.FirebaseBridge.saveSearchProfile(uid, p)));
       }
-      if (data.usuario && typeof data.usuario === 'object') {
-        userProfile = { ...userProfile, ...data.usuario };
-        localStorage.setItem(STORAGE_USER_KEY, JSON.stringify(userProfile));
-        aplicarDatosUsuarioUI();
-      }
-      actualizarContadores();
-      renderizarBarraPresets();
-      renderizarPerfiles();
-      renderizarCarpetas();
-      renderizarFlyouts();
-      showToast('Respaldo restaurado correctamente.');
+      await Promise.all(writes);
+      refrescarTodasLasVistas();
+      showToast('Respaldo restaurado en tu cuenta.');
     } catch (_) {
       showToast('El archivo seleccionado no es un respaldo JSON válido.', 'error');
     }
