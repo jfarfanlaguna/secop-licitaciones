@@ -1,0 +1,23 @@
+# Secretos y credenciales locales
+.env
+.env.*
+*service-account*.json
+*.pem
+*.key
+
+# Dependencias y compilaciones
+node_modules/
+dist/
+
+# Sistema operativo
+.DS_Store
+Thumbs.db
+
+# Logs y cachés locales
+*.log
+npm-debug.log*
+.cache/
+.vite/
+.firebase/
+firebase-debug.log*
+firestore-debug.log*
