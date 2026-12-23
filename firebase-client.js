@@ -39,7 +39,7 @@ import {
   shortDeterministicHash,
   getBogotaDateISO,
   EMAIL_REGEX
-} from './js/security.js?v=12';
+} from './js/security.js?v=13';
 
 /* ==========================================================================
    CONFIGURACIÓN DIRECTA (sin fetch bloqueante al arranque)
@@ -314,8 +314,12 @@ async function syncDeviceSession(user, explicitClaimSid = '') {
   let localSid = getStoredDeviceSessionId();
   try {
     const snap = await getDoc(ref);
-    const remoteSid = snap.exists() && typeof snap.data()?.activeSessionId === 'string'
-      ? snap.data().activeSessionId.trim()
+    const data = snap.exists() ? snap.data() : null;
+    const remoteSid = data && typeof data.activeSessionId === 'string'
+      ? data.activeSessionId.trim()
+      : '';
+    const remoteName = data && typeof data.displayName === 'string'
+      ? data.displayName
       : '';
 
     if (remoteSid && localSid && remoteSid !== localSid) {
@@ -324,6 +328,10 @@ async function syncDeviceSession(user, explicitClaimSid = '') {
     if (remoteSid && !localSid) {
       // Dispositivo distinto sin ID local pero ya existe sesión activa remota -> exigir nuevo login
       return { displaced: true, sessionId: '', displayName };
+    }
+    if (remoteSid && localSid && remoteSid === localSid && remoteName === displayName) {
+      // Sin cambios: evitar escritura redundante en cada recarga (F5)
+      return { displaced: false, sessionId: localSid, displayName };
     }
 
     if (!localSid) {
@@ -339,6 +347,11 @@ async function syncDeviceSession(user, explicitClaimSid = '') {
     });
     return { displaced: false, sessionId: localSid, displayName };
   } catch (err) {
+    const code = err && typeof err.code === 'string' ? err.code : '';
+    const msg = err && typeof err.message === 'string' ? err.message : '';
+    if (code === 'unavailable' || code === 'failed-precondition' || /offline|network/i.test(msg)) {
+      return { displaced: false, sessionId: localSid, displayName, offline: true };
+    }
     handleFirestoreError(err, OperationType.WRITE, path);
     return { displaced: false, sessionId: localSid, displayName };
   }
@@ -375,16 +388,16 @@ function attachSingleDeviceWatcher(uid, localSessionId, callbacks) {
 /**
  * Verifica permisos administrativos y estado de suscripción sin correos quemados:
  * 1) Lee Custom Claims del token ID (`admin === true`, `activeSub === true`).
- * 2) Si tiene correo verificado, consulta `/siteConfig/admins` verificando pertenencia
- *    explícita del correo en `adminEmails` (corrige bug anterior de snap.exists()).
- * 3) Evalúa suscripción activa vía claim `activeSub` o documento `/subscriptions/{uid}`.
+ * 2) Consulta `/siteConfig/admins` automáticamente SOLO si `hasClaimAdmin === true`
+ *    (evita lecturas PERMISSION_DENIED en cada login de usuarios normales).
+ * 3) Los administradores secundarios se validan bajo demanda con `verifySecondaryAdminAccess()`.
+ * 4) Evalúa suscripción activa vía claim `activeSub` o documento `/subscriptions/{uid}`.
  */
 async function checkAdminStatus(user) {
   if (!user || !user.emailVerified || !user.email) {
     return { isAdmin: false, isPrimaryAdmin: false, adminEmails: [], hasActiveSub: !REQUIRE_ACTIVE_SUB };
   }
 
-  const email = String(user.email).trim().toLowerCase();
   let hasClaimAdmin = false;
   let hasClaimSub = false;
 
@@ -394,27 +407,24 @@ async function checkAdminStatus(user) {
     hasClaimAdmin = claims.admin === true;
     hasClaimSub = claims.activeSub === true;
   } catch {
-    // fallback to document checks below
+    // fallback silencioso
   }
 
-  let isAdmin = hasClaimAdmin;
+  const isAdmin = hasClaimAdmin;
   let adminEmails = [];
 
-  try {
-    const snap = await getDoc(doc(db, 'siteConfig', 'admins'));
-    if (snap.exists()) {
-      const data = snap.data();
-      const list = Array.isArray(data.adminEmails)
-        ? data.adminEmails.map(e => String(e || '').trim().toLowerCase()).filter(Boolean)
-        : [];
-      const isListed = list.includes(email);
-      if (hasClaimAdmin || isListed) {
-        isAdmin = true;
-        adminEmails = list;
+  if (hasClaimAdmin) {
+    try {
+      const snap = await getDoc(doc(db, 'siteConfig', 'admins'));
+      if (snap.exists()) {
+        const data = snap.data();
+        adminEmails = Array.isArray(data.adminEmails)
+          ? data.adminEmails.map(e => String(e || '').trim().toLowerCase()).filter(Boolean)
+          : [];
       }
+    } catch {
+      adminEmails = [];
     }
-  } catch {
-    // PERMISSION_DENIED indica que el usuario no está listado como admin
   }
 
   let hasActiveSub = !REQUIRE_ACTIVE_SUB || isAdmin || hasClaimSub;
@@ -434,6 +444,32 @@ async function checkAdminStatus(user) {
   }
 
   return { isAdmin, isPrimaryAdmin: hasClaimAdmin, adminEmails, hasActiveSub };
+}
+
+/**
+ * Validación bajo demanda para administradores secundarios listados en `/siteConfig/admins`.
+ * Solo se invoca cuando un usuario sin Custom Claim intenta abrir el panel admin (Ctrl+Shift+A).
+ */
+async function verifySecondaryAdminAccess() {
+  if (!currentUser || !currentUser.emailVerified || !currentUser.email) {
+    return { isAdmin: false, adminEmails: [] };
+  }
+  const email = String(currentUser.email).trim().toLowerCase();
+  try {
+    const snap = await getDoc(doc(db, 'siteConfig', 'admins'));
+    if (!snap.exists()) return { isAdmin: false, adminEmails: [] };
+    const data = snap.data();
+    const list = Array.isArray(data.adminEmails)
+      ? data.adminEmails.map(e => String(e || '').trim().toLowerCase()).filter(Boolean)
+      : [];
+    if (list.includes(email)) {
+      return { isAdmin: true, adminEmails: list };
+    }
+    return { isAdmin: false, adminEmails: [] };
+  } catch {
+    // permission-denied o fallo de red: nunca lanzar error ni exponer PII
+    return { isAdmin: false, adminEmails: [] };
+  }
 }
 
 /* ==========================================================================
@@ -1128,6 +1164,7 @@ window.FirebaseBridge = {
   loadSiteConfig,
   saveSiteConfig,
   saveAdminEmails,
+  verifySecondaryAdminAccess,
   subscribeAuth(callbacks) {
     return onAuthStateChanged(auth, user => {
       currentUser = user;
@@ -1135,6 +1172,7 @@ window.FirebaseBridge = {
         setSessionHint(true);
         const immediateName = clampStr(user.displayName || 'Usuario', 100) || 'Usuario';
         const claimSid = pendingClaimSessionId || '';
+        const isExplicitClaim = Boolean(claimSid);
         pendingClaimSessionId = null;
         sessionDisplacedNotified = false;
 
@@ -1143,19 +1181,23 @@ window.FirebaseBridge = {
           uid: user.uid,
           displayName: immediateName,
           isAdmin: false,
+          isPrimaryAdmin: false,
           adminEmails: [],
           hasActiveSub: !REQUIRE_ACTIVE_SUB
         });
 
-        // 2. Conectar listeners en paralelo
-        attachUserListeners(user.uid, callbacks);
+        // 2. En login explícito conectamos listeners al instante; en recarga pasiva esperamos
+        //    confirmación de syncDeviceSession para no leer colecciones si el dispositivo fue desplazado.
+        if (isExplicitClaim) {
+          attachUserListeners(user.uid, callbacks);
+          migrateLegacyMetaIfNeeded(user.uid);
+        }
 
-        // 3. Sincronizar sesión única por dispositivo, migración legacy y checkAdminStatus en paralelo
+        // 3. Validar/reclamar sesión única y resolver permisos/suscripción en paralelo
         Promise.allSettled([
           syncDeviceSession(user, claimSid),
-          migrateLegacyMetaIfNeeded(user.uid),
           checkAdminStatus(user)
-        ]).then(([sessionRes, , accessRes]) => {
+        ]).then(([sessionRes, accessRes]) => {
           if (currentUser !== user) return;
 
           if (sessionRes.status === 'fulfilled' && sessionRes.value) {
@@ -1169,7 +1211,14 @@ window.FirebaseBridge = {
               }
               return;
             }
+            if (!isExplicitClaim) {
+              attachUserListeners(user.uid, callbacks);
+              migrateLegacyMetaIfNeeded(user.uid);
+            }
             attachSingleDeviceWatcher(user.uid, sessionRes.value.sessionId, callbacks);
+          } else if (!isExplicitClaim) {
+            attachUserListeners(user.uid, callbacks);
+            migrateLegacyMetaIfNeeded(user.uid);
           }
 
           if (accessRes.status === 'fulfilled' && typeof callbacks.onAccessResolved === 'function') {

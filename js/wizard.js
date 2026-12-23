@@ -3,9 +3,9 @@
    (Capa 2 · sin dependencia de app.js ni acceso directo a FirebaseBridge)
    ========================================================================== */
 
-import { el, formatCop } from './security.js?v=12';
-import { ECONOMIC_CATEGORIES } from './catalogs.js?v=12';
-import { state } from './state.js?v=12';
+import { el, formatCop } from './security.js?v=13';
+import { ECONOMIC_CATEGORIES } from './catalogs.js?v=13';
+import { state } from './state.js?v=13';
 
 export function construirActividadesWizard() {
   const grid = document.getElementById('wizardActivityGrid');

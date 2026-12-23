@@ -34,7 +34,11 @@ Las consultas directas a la API pública de Socrata (`datos.gov.co`) suelen tard
 2. **Base de datos indexada**: Upsert en **Cloudflare D1** (SQLite con índice FTS5) o **Supabase Postgres** (índices GIN `pg_trgm` sobre `entidad`, `objeto`, `unspsc`, `departamento`, `fecha_publicacion`).
 3. **API de búsqueda ultrarrápida**: Un endpoint ligero (Cloudflare Worker / Edge Function) sirve páginas de 50 resultados en ~50–150 ms con validación de token Firebase Auth y verificación de suscripción activa, dejando a `datos.gov.co` solo como respaldo para el detalle completo bajo demanda.
 
-> **Nota sobre empaquetado (Vite):** El sitio se mantiene en ES Modules nativos sin paso de compilación obligatorio para preservar el despliegue directo e inmediato en GitHub Pages. Si más adelante migras a Cloudflare Pages o deseas minificación/tree-shaking automático de Firebase y hashes de caché en lugar de `?v=12`, conviene introducir Vite en un PR dedicado con flujo de GitHub Actions (`npm run build` → `dist/`).
+> **Nota sobre empaquetado (Vite):** El sitio se mantiene en ES Modules nativos sin paso de compilación obligatorio para preservar el despliegue directo e inmediato en GitHub Pages. Si más adelante migras a Cloudflare Pages o deseas minificación/tree-shaking automático de Firebase y hashes de caché en lugar de `?v=13`, conviene introducir Vite en un PR dedicado con flujo de GitHub Actions (`npm run build` → `dist/`).
+
+## Salida a producción (Go-Live)
+
+Consulta la lista completa de pasos manuales (Cloudflare Pages / Firebase Hosting, despliegue de `firestore.rules`, Custom Claims, restricciones de API key, App Check y activación de suscripciones Wompi/Mercado Pago) en [`docs/PRODUCTION_CHECKLIST.md`](docs/PRODUCTION_CHECKLIST.md).
 
 ## Uso local
 

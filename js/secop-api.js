@@ -15,7 +15,7 @@ import {
   getBogotaDateISO,
   normalizeDiacritics,
   shortDeterministicHash
-} from './security.js?v=12';
+} from './security.js?v=13';
 
 export const API_SECOP_II = 'https://www.datos.gov.co/resource/p6dx-8zbt.json';
 export const API_SECOP_II_CONTRATOS = 'https://www.datos.gov.co/resource/jbjy-vk9h.json';
@@ -91,9 +91,14 @@ const SELECT_SECOP_I_TRACKED = [
 ].join(',');
 
 const controllersByScope = new Map();
+const revalidateControllersByScope = new Map();
 const memoryCache = new Map();
 const dualCursorMap = new Map();
 const prefetchInFlight = new Set();
+const MAX_CONCURRENT_PREFETCHES = 2;
+const PREFETCH_COOLDOWN_MS = 60 * 1000;
+let activePrefetches = 0;
+let prefetchCooldownUntil = 0;
 
 /* ==========================================================================
    SOPORTE OPCIONAL DE SOCRATA APP TOKEN (sin quemar tokens en el repositorio)
@@ -187,6 +192,11 @@ export function abortScope(scope) {
   if (prev) {
     prev.abort('superseded');
     controllersByScope.delete(scope);
+  }
+  const prevBg = revalidateControllersByScope.get(scope);
+  if (prevBg) {
+    prevBg.abort('superseded');
+    revalidateControllersByScope.delete(scope);
   }
 }
 
@@ -462,6 +472,48 @@ function buildAccentInsensitiveLike(column, rawValue, { prefixOnly = false } = {
   return `upper(${column}) like upper('${pattern(clean)}')`;
 }
 
+function buildSecopIIEstadoClause(estado) {
+  const est = String(estado || '').trim().toLowerCase();
+  if (!est) return '';
+  if (est === 'abierto') {
+    return "(upper(fase) like '%PRESENTACION%' OR upper(fase) like '%OFERTA%' OR upper(fase) like '%PUBLICAD%' OR upper(estado_resumen) like '%ABIERTO%' OR upper(estado_de_apertura_del_proceso) like '%ABIERTO%')";
+  }
+  if (est === 'evaluacion') {
+    return "(upper(fase) like '%EVALUAC%' OR upper(fase) like '%CALIFICAC%' OR upper(estado_resumen) like '%EVALUAC%')";
+  }
+  if (est === 'adjudicado') {
+    return "(upper(adjudicado) like 'SI%' OR upper(fase) like '%ADJUDIC%' OR upper(fase) like '%CELEBRAD%' OR upper(estado_resumen) like '%ADJUDIC%')";
+  }
+  if (est === 'cerrado') {
+    return "(upper(fase) like '%CERRAD%' OR upper(fase) like '%TERMINAD%' OR upper(fase) like '%LIQUID%' OR upper(estado_resumen) like '%CERRAD%' OR upper(estado_de_apertura_del_proceso) like '%CERRAD%')";
+  }
+  if (est === 'desierto') {
+    return "(upper(fase) like '%DESIERT%' OR upper(fase) like '%CANCEL%' OR upper(fase) like '%REVOC%' OR upper(fase) like '%ANULAD%' OR upper(estado_resumen) like '%DESIERT%')";
+  }
+  return '';
+}
+
+function buildSecopIEstadoClause(estado) {
+  const est = String(estado || '').trim().toLowerCase();
+  if (!est) return '';
+  if (est === 'abierto') {
+    return "(upper(estado_del_proceso) like '%CONVOCAD%' OR upper(estado_del_proceso) like '%BORRADOR%' OR upper(estado_del_proceso) like '%ABIERTO%' OR upper(estado_del_proceso) like '%PUBLICAD%')";
+  }
+  if (est === 'evaluacion') {
+    return "(upper(estado_del_proceso) like '%EVALUAC%' OR upper(estado_del_proceso) like '%CALIFICAC%')";
+  }
+  if (est === 'adjudicado') {
+    return "(upper(estado_del_proceso) like '%ADJUDIC%' OR upper(estado_del_proceso) like '%CELEBRAD%' OR upper(estado_del_proceso) like '%EJECUC%')";
+  }
+  if (est === 'cerrado') {
+    return "(upper(estado_del_proceso) like '%CERRAD%' OR upper(estado_del_proceso) like '%TERMINAD%' OR upper(estado_del_proceso) like '%LIQUID%' OR upper(estado_del_proceso) like '%FINALIZ%')";
+  }
+  if (est === 'desierto') {
+    return "(upper(estado_del_proceso) like '%DESIERT%' OR upper(estado_del_proceso) like '%CANCEL%' OR upper(estado_del_proceso) like '%REVOC%' OR upper(estado_del_proceso) like '%ANULAD%' OR upper(estado_del_proceso) like '%DESCART%')";
+  }
+  return '';
+}
+
 export function buildSecopIIListUrl(filtros, limit, offset) {
   const params = new URLSearchParams();
   params.append('$select', SELECT_SECOP_II_LIST);
@@ -496,6 +548,9 @@ export function buildSecopIIListUrl(filtros, limit, offset) {
   if (filtros.ciudad) cond.push(buildAccentInsensitiveLike('ciudad_entidad', filtros.ciudad));
   if (filtros.entidad) cond.push(buildAccentInsensitiveLike('entidad', filtros.entidad));
   if (filtros.tipoContrato) cond.push(buildAccentInsensitiveLike('tipo_de_contrato', filtros.tipoContrato));
+  if (filtros.contratista) cond.push(buildAccentInsensitiveLike('nombre_del_proveedor', filtros.contratista));
+  const estadoClause = buildSecopIIEstadoClause(filtros.estado);
+  if (estadoClause) cond.push(estadoClause);
 
   // Optimización SoQL: evitar comodín `%` inicial en códigos UNSPSC numéricos
   if (Array.isArray(filtros.unspscCodes) && filtros.unspscCodes.length > 0) {
@@ -556,6 +611,9 @@ export function buildSecopIListUrl(filtros, limit, offset) {
   if (filtros.ciudad) cond.push(buildAccentInsensitiveLike('municipio_entidad', filtros.ciudad));
   if (filtros.entidad) cond.push(buildAccentInsensitiveLike('nombre_entidad', filtros.entidad));
   if (filtros.tipoContrato) cond.push(buildAccentInsensitiveLike('tipo_de_contrato', filtros.tipoContrato));
+  if (filtros.contratista) cond.push(buildAccentInsensitiveLike('nom_razon_social_contratista', filtros.contratista));
+  const estadoClause = buildSecopIEstadoClause(filtros.estado);
+  if (estadoClause) cond.push(estadoClause);
 
   // Fix FASE 1.2: si UNSPSC tiene > 4 dígitos, filtrar estrictamente por id_clase (no abrir a toda la familia)
   if (Array.isArray(filtros.unspscCodes) && filtros.unspscCodes.length > 0) {
@@ -611,6 +669,9 @@ export async function fetchJsonWithAbort(url, externalSignal, timeoutMs = FETCH_
     });
 
     if (!resp.ok) {
+      if (resp.status === 429) {
+        prefetchCooldownUntil = Date.now() + PREFETCH_COOLDOWN_MS;
+      }
       const err = new Error(
         resp.status === 429
           ? 'Datos Abiertos limitó temporalmente las consultas (HTTP 429). Espera unos segundos e intenta de nuevo.'
@@ -667,6 +728,8 @@ function makeQuerySignature(filtros, portals) {
     entidad: (filtros.entidad || '').trim().toLowerCase(),
     modalidad: filtros.modalidad || 'TODAS',
     tipoContrato: filtros.tipoContrato || '',
+    estado: (filtros.estado || '').trim().toLowerCase(),
+    contratista: (filtros.contratista || '').trim().toLowerCase(),
     unspsc: Array.isArray(filtros.unspscCodes) ? [...filtros.unspscCodes].sort() : [],
     minPrice: String(filtros.minPrice || ''),
     maxPrice: String(filtros.maxPrice || ''),
@@ -873,28 +936,34 @@ export async function fetchContractsPage({
 
         // Stale-While-Revalidate: entregar caché vencido al instante y revalidar en segundo plano
         if (cached.isStale) {
-          const bgSignal = controller.signal;
+          const bgController = new AbortController();
+          revalidateControllersByScope.set(scope, bgController);
           fetchContractsPageNetwork({
             filtros,
             portals,
             safePage,
             querySig,
             cacheKey,
-            signal: bgSignal
+            signal: bgController.signal
           })
             .then(fresh => {
-              if (!bgSignal.aborted && typeof onRevalidated === 'function') {
-                onRevalidated(fresh);
+              if (!bgController.signal.aborted && typeof onRevalidated === 'function') {
+                onRevalidated({ ...fresh, querySig });
               }
             })
-            .catch(() => { /* fallo silencioso en revalidación SWR */ });
+            .catch(() => { /* fallo silencioso en revalidación SWR */ })
+            .finally(() => {
+              if (revalidateControllersByScope.get(scope) === bgController) {
+                revalidateControllersByScope.delete(scope);
+              }
+            });
         }
 
-        return { ...cached.data, fromCache: true, isStale: cached.isStale };
+        return { ...cached.data, fromCache: true, isStale: cached.isStale, querySig };
       }
     }
 
-    return await fetchContractsPageNetwork({
+    const netRes = await fetchContractsPageNetwork({
       filtros,
       portals,
       safePage,
@@ -902,6 +971,7 @@ export async function fetchContractsPage({
       cacheKey,
       signal: controller.signal
     });
+    return { ...netRes, querySig };
   } finally {
     if (controllersByScope.get(scope) === controller) {
       controllersByScope.delete(scope);
@@ -1062,8 +1132,12 @@ export async function fetchContractDetail(portal, id, { forceRefresh = false, on
 
 /**
  * Prefetch ligero del detalle al pasar el cursor / enfocar una fila (sin abortar el modal).
+ * Protegido con concurrencia máxima de 2 solicitudes y enfriamiento temporal ante HTTP 429.
  */
 export function prefetchContractDetail(portal, id) {
+  if (Date.now() < prefetchCooldownUntil) return;
+  if (activePrefetches >= MAX_CONCURRENT_PREFETCHES) return;
+
   const safePortal = portal === 'S1' ? 'S1' : 'S2';
   const cleanId = sanitizeSoqlValue(id, 180, { allowWildcards: true });
   if (!cleanId) return;
@@ -1072,14 +1146,19 @@ export function prefetchContractDetail(portal, id) {
   if (memoryCache.has(cacheKey) || prefetchInFlight.has(cacheKey)) return;
 
   prefetchInFlight.add(cacheKey);
+  activePrefetches++;
   secopIdbCache.get(cacheKey, isValidDetailCache)
     .then(hit => {
       if (hit && !hit.isStale) return null;
+      if (Date.now() < prefetchCooldownUntil) return null;
       return fetchDetailFromNetwork(safePortal, cleanId, id, null)
         .then(result => setCacheEntry(cacheKey, result));
     })
     .catch(() => { /* prefetch silencioso */ })
-    .finally(() => prefetchInFlight.delete(cacheKey));
+    .finally(() => {
+      prefetchInFlight.delete(cacheKey);
+      activePrefetches = Math.max(0, activePrefetches - 1);
+    });
 }
 
 /* ==========================================================================

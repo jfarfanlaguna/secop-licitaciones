@@ -2,7 +2,7 @@
    js/state.js — Estado mutable compartido (Capa 0 · depende solo de catalogs.js)
    ========================================================================== */
 
-import { DEFAULT_PRESETS } from './catalogs.js?v=12';
+import { DEFAULT_PRESETS } from './catalogs.js?v=13';
 
 export const state = {
   guardadosMap: {},
@@ -15,7 +15,8 @@ export const state = {
     displayName: '',
     isAdmin: false,
     isPrimaryAdmin: false,
-    hasActiveSub: true
+    hasActiveSub: true,
+    accessResolved: false
   },
   vistaActual: 'todos',
   itemPendienteCarpeta: null,
@@ -54,7 +55,8 @@ export function resetStateOnSignOut() {
     displayName: '',
     isAdmin: false,
     isPrimaryAdmin: false,
-    hasActiveSub: true
+    hasActiveSub: true,
+    accessResolved: false
   };
   state.guardadosMap = {};
   state.starredMap = {};

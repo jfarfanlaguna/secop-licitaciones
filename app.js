@@ -13,7 +13,7 @@ import {
   formatCop,
   formatCopCompact,
   getBogotaDateISO
-} from './js/security.js?v=12';
+} from './js/security.js?v=13';
 
 import {
   fetchContractsPage,
@@ -25,7 +25,7 @@ import {
   obtenerIdDetalle,
   extraerEnlace,
   clasificarEstado
-} from './js/secop-api.js?v=12';
+} from './js/secop-api.js?v=13';
 
 import {
   applySiteConfigToDOM,
@@ -42,16 +42,16 @@ import {
   resetAdminDirtyState,
   initLandingInteractions,
   getSiteConfig
-} from './js/site-config.js?v=12';
+} from './js/site-config.js?v=13';
 
 import {
   MUNICIPIOS_POR_DEPTO,
   DEFAULT_PRESETS,
   VIEW_TITLES,
   portalLabel
-} from './js/catalogs.js?v=12';
+} from './js/catalogs.js?v=13';
 
-import { state, resetStateOnSignOut } from './js/state.js?v=12';
+import { state, resetStateOnSignOut } from './js/state.js?v=13';
 
 import {
   syncScopeLayoutContainers,
@@ -62,7 +62,7 @@ import {
   getFilteredAndSorted,
   renderTableDOM,
   bindTableDelegation
-} from './js/render-table.js?v=12';
+} from './js/render-table.js?v=13';
 
 import {
   renderCardsDOM,
@@ -74,7 +74,7 @@ import {
   abrirAnalisisUbicacion,
   obtenerAlertasActivas,
   abrirModalNotificaciones
-} from './js/render-crm.js?v=12';
+} from './js/render-crm.js?v=13';
 
 import {
   construirActividadesWizard,
@@ -84,12 +84,12 @@ import {
   cerrarWizardPerfil,
   irPasoWizard,
   readWizardProfileDraft
-} from './js/wizard.js?v=12';
+} from './js/wizard.js?v=13';
 
 import {
   exportarRespaldoJSON,
   importarRespaldoJSON
-} from './js/backup.js?v=12';
+} from './js/backup.js?v=13';
 
 /* ==========================================================================
    ESTADO INTERNO DEL ORQUESTADOR
@@ -99,6 +99,8 @@ let pendingAdminOpen = false;
 let detailModuleRef = null;
 let lastIsMobileViewport = window.innerWidth <= 900;
 let landingPreviewLoaded = false;
+const scopeRequestTokens = { todos: 0, perfiles: 0 };
+const scopeActiveQuerySig = { todos: '', perfiles: '' };
 
 /* ==========================================================================
    UTILIDADES GENERALES (DEBOUNCE, TOASTS, ANUNCIOS ACCESIBLES)
@@ -237,6 +239,13 @@ function renderPapeleraUI() {
    CONTROL DE PORTADA COMERCIAL VS PLATAFORMA PRIVADA + SUSCRIPCIÓN + ADMIN
    ========================================================================== */
 function setAuthGateVisibility(isSignedIn) {
+  const requireSub = Boolean(window.FirebaseBridge && window.FirebaseBridge.REQUIRE_ACTIVE_SUB);
+  if (isSignedIn && requireSub && !state.authState.accessResolved) {
+    // Mantener #authBootLoader visible hasta resolver permisos/suscripción (evita parpadeo de #subGateBanner)
+    document.documentElement.setAttribute('data-auth-pending', 'true');
+    return;
+  }
+
   document.documentElement.removeAttribute('data-auth-pending');
   const landing = document.getElementById('landingView');
   const shell = document.getElementById('appShell');
@@ -249,7 +258,6 @@ function setAuthGateVisibility(isSignedIn) {
   if (skip) skip.setAttribute('href', isSignedIn ? '#mainContent' : '#mainSkipTarget');
   if (!isSignedIn) cargarPreviewPortada(false);
 
-  const requireSub = Boolean(window.FirebaseBridge && window.FirebaseBridge.REQUIRE_ACTIVE_SUB);
   const blockedBySub = isSignedIn && requireSub && !state.authState.hasActiveSub && !state.authState.isAdmin;
 
   if (subBanner) {
@@ -294,6 +302,22 @@ function intentarCerrarAdminModal() {
   modal.close();
 }
 
+async function verificarAdminSecundarioSiAplica() {
+  if (state.authState.isAdmin) return true;
+  if (!window.FirebaseBridge || typeof window.FirebaseBridge.verifySecondaryAdminAccess !== 'function') {
+    return false;
+  }
+  const sec = await window.FirebaseBridge.verifySecondaryAdminAccess();
+  if (sec && sec.isAdmin) {
+    state.authState.isAdmin = true;
+    // Mantener isPrimaryAdmin intacto (false) para que #admSecondaryAdminsCard siga oculto
+    setCurrentAdminEmails(sec.adminEmails || []);
+    aplicarDatosUsuarioUI();
+    return true;
+  }
+  return false;
+}
+
 async function solicitarAccesoAdmin() {
   if (!state.authState.uid) {
     pendingAdminOpen = true;
@@ -302,8 +326,11 @@ async function solicitarAccesoAdmin() {
     return;
   }
   if (!state.authState.isAdmin) {
-    showToast('Acceso reservado únicamente para administradores autorizados.', 'warn');
-    return;
+    const granted = await verificarAdminSecundarioSiAplica();
+    if (!granted) {
+      showToast('Acceso reservado únicamente para administradores autorizados.', 'warn');
+      return;
+    }
   }
   abrirAdminModal();
 }
@@ -376,7 +403,8 @@ function conectarFirebaseBridge() {
         displayName,
         isAdmin: Boolean(isAdmin),
         isPrimaryAdmin: Boolean(isPrimaryAdmin),
-        hasActiveSub: hasActiveSub !== false
+        hasActiveSub: hasActiveSub !== false,
+        accessResolved: false
       };
       setCurrentAdminEmails(adminEmails || []);
       aplicarDatosUsuarioUI();
@@ -384,16 +412,20 @@ function conectarFirebaseBridge() {
       if (!wasSignedIn) showToast(`Bienvenido, ${displayName}`);
       handleHashRoute();
     },
-    onAccessResolved({ isAdmin, isPrimaryAdmin, adminEmails, hasActiveSub }) {
+    async onAccessResolved({ isAdmin, isPrimaryAdmin, adminEmails, hasActiveSub }) {
       state.authState.isAdmin = Boolean(isAdmin);
       state.authState.isPrimaryAdmin = Boolean(isPrimaryAdmin);
       state.authState.hasActiveSub = hasActiveSub !== false;
+      state.authState.accessResolved = true;
       setCurrentAdminEmails(adminEmails || []);
       aplicarDatosUsuarioUI();
       setAuthGateVisibility(true);
 
       if (pendingAdminOpen) {
         pendingAdminOpen = false;
+        if (!state.authState.isAdmin) {
+          await verificarAdminSecundarioSiAplica();
+        }
         if (state.authState.isAdmin) {
           abrirAdminModal();
         } else {
@@ -590,7 +622,7 @@ async function abrirDetalleContrato(itemOrRef, { standalone = false } = {}) {
   }
 
   try {
-    const mod = await import('./js/detail-modal.js?v=12');
+    const mod = await import('./js/detail-modal.js?v=13');
     detailModuleRef = mod;
     await mod.openContractDetail({
       portal,
@@ -717,6 +749,8 @@ async function ejecutarConsultaScope(scope, { forceRefresh = false } = {}) {
   announceSR('Consultando licitaciones en Datos Abiertos...');
 
   const requestedPage = scopeState.page;
+  const reqToken = ++scopeRequestTokens[scope];
+  scopeActiveQuerySig[scope] = '';
 
   try {
     const res = await fetchContractsPage({
@@ -726,12 +760,17 @@ async function ejecutarConsultaScope(scope, { forceRefresh = false } = {}) {
       page: requestedPage,
       forceRefresh,
       onRevalidated: fresh => {
+        if (scopeRequestTokens[scope] !== reqToken) return;
+        if (fresh.querySig && scopeActiveQuerySig[scope] && fresh.querySig !== scopeActiveQuerySig[scope]) return;
         if (scopeState.page !== fresh.page) return;
         scopeState.items = fresh.items;
         scopeState.hasNext = fresh.hasNext;
         renderScopeResults(scope);
       }
     });
+
+    if (scopeRequestTokens[scope] !== reqToken) return;
+    if (res.querySig) scopeActiveQuerySig[scope] = res.querySig;
 
     if (res.cursorResetWarning) {
       scopeState.page = 0;
@@ -1801,7 +1840,7 @@ async function exportarCSVSeguro(origen) {
   }
 
   try {
-    const { exportarRegistrosCSV } = await import('./js/export-csv.js?v=12');
+    const { exportarRegistrosCSV } = await import('./js/export-csv.js?v=13');
     const count = exportarRegistrosCSV(fuente, origen);
     showToast(`Archivo CSV exportado (${count} registros).`);
   } catch (err) {
@@ -2245,6 +2284,12 @@ async function cargarPreviewPortada(forceRefresh = false) {
    ARRANQUE DE LA APLICACIÓN
    ========================================================================== */
 window.addEventListener('firebase-bridge-ready', conectarFirebaseBridge);
+window.addEventListener('auth-boot-timeout', () => {
+  if (!state.authState.uid) {
+    setAuthGateVisibility(false);
+    cargarPreviewPortada(false);
+  }
+});
 
 document.addEventListener('DOMContentLoaded', () => {
   initDialogClosedByFallback();

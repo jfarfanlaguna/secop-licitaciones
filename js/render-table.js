@@ -9,7 +9,7 @@ import {
   formatDateShort,
   formatCop,
   formatCopCompact
-} from './security.js?v=12';
+} from './security.js?v=13';
 
 import {
   PAGE_SIZE,
@@ -20,10 +20,10 @@ import {
   clasificarEstado,
   calcularEtiquetaFrescura,
   calcularDiasHastaCierre
-} from './secop-api.js?v=12';
+} from './secop-api.js?v=13';
 
-import { portalLabel } from './catalogs.js?v=12';
-import { state } from './state.js?v=12';
+import { portalLabel } from './catalogs.js?v=13';
+import { state } from './state.js?v=13';
 
 export function syncScopeLayoutContainers(scope, resolveLayout) {
   const isTodos = scope === 'todos';
@@ -596,15 +596,58 @@ export function bindTableDelegation(tbodyId, scope, actions = {}) {
     actions.onToggleRowSelection?.(chk.dataset.key, chk.checked);
   });
 
-  const triggerPrefetch = e => {
-    const row = e.target.closest('tr.data-row[data-key]');
-    if (!row) return;
-    const item = state.renderedItemsByScope[scope].get(row.dataset.key);
-    if (!item) return;
-    const id = obtenerIdDetalle(item);
-    if (id) prefetchContractDetail(item._portal || 'S2', id);
+  const PREFETCH_INTENT_MS = 280;
+  let pendingPrefetchTimer = null;
+  let pendingPrefetchKey = '';
+
+  const cancelPendingPrefetch = keyToCancel => {
+    if (keyToCancel && pendingPrefetchKey !== keyToCancel) return;
+    if (pendingPrefetchTimer) {
+      clearTimeout(pendingPrefetchTimer);
+      pendingPrefetchTimer = null;
+    }
+    pendingPrefetchKey = '';
   };
 
-  tbody.addEventListener('pointerenter', triggerPrefetch, true);
-  tbody.addEventListener('focusin', triggerPrefetch);
+  const schedulePrefetchForRow = row => {
+    const key = row?.dataset?.key || '';
+    if (!key || key === pendingPrefetchKey) return;
+    cancelPendingPrefetch();
+    pendingPrefetchKey = key;
+    pendingPrefetchTimer = setTimeout(() => {
+      pendingPrefetchTimer = null;
+      const item = state.renderedItemsByScope[scope].get(key);
+      if (!item) return;
+      const id = obtenerIdDetalle(item);
+      if (id) prefetchContractDetail(item._portal || 'S2', id);
+    }, PREFETCH_INTENT_MS);
+  };
+
+  tbody.addEventListener('pointerenter', e => {
+    const row = e.target.closest?.('tr.data-row[data-key]');
+    if (!row) return;
+    if (e.relatedTarget && row.contains(e.relatedTarget)) return;
+    schedulePrefetchForRow(row);
+  }, true);
+
+  tbody.addEventListener('pointerleave', e => {
+    const row = e.target.closest?.('tr.data-row[data-key]');
+    if (!row) return;
+    if (e.relatedTarget && row.contains(e.relatedTarget)) return;
+    cancelPendingPrefetch(row.dataset.key);
+  }, true);
+
+  tbody.addEventListener('focusin', e => {
+    const row = e.target.closest?.('tr.data-row[data-key]');
+    if (!row) return;
+    if (e.relatedTarget && row.contains(e.relatedTarget)) return;
+    schedulePrefetchForRow(row);
+  });
+
+  tbody.addEventListener('focusout', e => {
+    const row = e.target.closest?.('tr.data-row[data-key]');
+    if (!row) return;
+    if (e.relatedTarget && row.contains(e.relatedTarget)) return;
+    cancelPendingPrefetch(row.dataset.key);
+  });
 }
