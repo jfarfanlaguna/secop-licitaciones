@@ -10,22 +10,22 @@ import {
   formatDateBogota,
   formatCop,
   formatCopCompact
-} from './security.js?v=14';
+} from './security.js?v=15';
 
 import {
   obtenerClaveUnica,
   extraerEnlace,
   clasificarEstado,
   calcularDiasHastaCierre
-} from './secop-api.js?v=14';
+} from './secop-api.js?v=15';
 
 import {
   DEFAULT_CHECKLIST,
   KANBAN_STAGES,
   portalLabel
-} from './catalogs.js?v=14';
+} from './catalogs.js?v=15';
 
-import { state } from './state.js?v=14';
+import { state } from './state.js?v=15';
 
 export function renderCardsDOM(lista, contenedorId, esVistaSeguimientos = false, actions = {}) {
   const contenedor = document.getElementById(contenedorId);
@@ -177,14 +177,20 @@ export function renderCardsDOM(lista, contenedorId, esVistaSeguimientos = false,
         el('div', { className: 'btn-row' },
           el('button', { type: 'button', className: 'btn btn-sm btn-outline-green', onClick: () => actions.onOpenDetail?.(item) }, svgUse('doc', { width: 14, height: 14 }), ' Detalle'),
           el('button', { type: 'button', className: 'btn btn-sm', onClick: () => actions.onOpenFolder?.(item) }, svgUse('folder', { width: 14, height: 14 }), ' Carpeta'),
-          el('button', { type: 'button', className: 'btn btn-sm', onClick: () => actions.onToggleTrack?.(item) }, svgUse('track', { width: 14, height: 14 }), estaSeguido ? ' Dejar de seguir' : ' Seguir'),
+          el('button', {
+            type: 'button',
+            className: 'btn btn-sm',
+            title: estaSeguido ? 'Quitar de seguimientos' : 'Agregar a seguimientos',
+            'aria-label': estaSeguido ? 'Quitar de seguimientos' : 'Agregar a seguimientos',
+            onClick: () => actions.onToggleTrack?.(item)
+          }, svgUse('track', { width: 14, height: 14 }), estaSeguido ? ' Siguiendo' : ' Seguir'),
           el('button', { type: 'button', className: 'btn btn-sm', onClick: () => actions.onShare?.(item) }, svgUse('copy', { width: 14, height: 14 }), ' Copiar'),
           el('a', {
             href: directUrl,
             target: '_blank',
             rel: 'noopener noreferrer',
             className: 'btn btn-sm btn-primary'
-          }, svgUse('external', { width: 13, height: 13 }), ` ${portal === 'S1' ? 'SECOP I' : 'SECOP II'}`)
+          }, svgUse('external', { width: 13, height: 13 }), ` ${portalLabel(portal)}`)
         )
       )
     );
@@ -388,7 +394,7 @@ export function abrirAnalisisEntidad(entidad, scope, actions = {}) {
       el('div', { className: 'detail-kpi-box' },
         el('span', { className: 'detail-field-label', text: 'Procesos en página' }),
         el('strong', { className: 'detail-kpi-num', text: String(delMismo.length) }),
-        el('span', { className: 'date-sub', text: `SECOP II: ${s2} · SECOP I: ${s1}` })
+        el('span', { className: 'date-sub', text: `SECOP 2: ${s2} · SECOP 1: ${s1}` })
       ),
       el('div', { className: 'detail-kpi-box' },
         el('span', { className: 'detail-field-label', text: 'Cuantía acumulada' }),
@@ -444,7 +450,7 @@ export function abrirAnalisisUbicacion(depto, ciudad, scope, actions = {}) {
       type: 'button',
       className: 'btn btn-primary',
       text: scope === 'perfiles'
-        ? `Refinar por ${ciudad || depto || 'esta ubicación'}`
+        ? `Filtrar por ${ciudad || depto || 'esta ubicación'}`
         : `Consultar solo en ${depto || 'este departamento'}`,
       onClick: () => {
         document.getElementById('analysisModal').close();

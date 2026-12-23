@@ -34,7 +34,7 @@ Las consultas directas a la API pública de Socrata (`datos.gov.co`) suelen tard
 2. **Base de datos indexada**: Upsert en **Cloudflare D1** (SQLite con índice FTS5) o **Supabase Postgres** (índices GIN `pg_trgm` sobre `entidad`, `objeto`, `unspsc`, `departamento`, `fecha_publicacion`).
 3. **API de búsqueda ultrarrápida**: Un endpoint ligero (Cloudflare Worker / Edge Function) sirve páginas de 50 resultados en ~50–150 ms con validación de token Firebase Auth y verificación de suscripción activa, dejando a `datos.gov.co` solo como respaldo para el detalle completo bajo demanda.
 
-> **Nota sobre empaquetado (Vite):** El sitio se mantiene en ES Modules nativos sin paso de compilación obligatorio para preservar el despliegue directo e inmediato en GitHub Pages. Si más adelante migras a Cloudflare Pages o deseas minificación/tree-shaking automático de Firebase y hashes de caché en lugar de `?v=14`, conviene introducir Vite en un PR dedicado con flujo de GitHub Actions (`npm run build` → `dist/`).
+> **Nota sobre empaquetado (Vite):** El sitio se mantiene en ES Modules nativos sin paso de compilación obligatorio para preservar el despliegue directo e inmediato en GitHub Pages. Si más adelante migras a Cloudflare Pages o deseas minificación/tree-shaking automático de Firebase y hashes de caché en lugar de `?v=15`, conviene introducir Vite en un PR dedicado con flujo de GitHub Actions (`npm run build` → `dist/`). Tampoco se utiliza barra de filtro rápido local *"Filtrar en esta página (50)"* en Contratos ni Perfiles (los filtros viven centralizados en el buscador principal y el panel *Filtros avanzados*).
 
 ## SEO, PWA, tema alternativo y pruebas rápidas
 

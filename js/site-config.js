@@ -7,7 +7,7 @@
      (excepción dinámica documentada: transform / --mx / --my según puntero)
    ========================================================================== */
 
-import { el, formatCop, EMAIL_REGEX } from './security.js?v=14';
+import { el, formatCop, EMAIL_REGEX } from './security.js?v=15';
 
 export const DEFAULT_SITE_CONFIG = Object.freeze({
   brandName: 'SECOP Licitaciones',
@@ -20,7 +20,7 @@ export const DEFAULT_SITE_CONFIG = Object.freeze({
   aboutTitle: 'Sobre nosotros',
   aboutText:
     'Ayudamos a empresas, consultores y contratistas en Colombia a monitorear y gestionar licitaciones de SECOP 1 y SECOP 2 de forma ágil, clara y segura.',
-  stat1Value: 'SECOP I + II',
+  stat1Value: 'SECOP 1 + 2',
   stat1Label: 'Portales oficiales unificados',
   stat2Value: '50 / pág.',
   stat2Label: 'Consulta ágil y detallada',
@@ -58,7 +58,7 @@ Puedes conocer, actualizar, rectificar o solicitar la eliminación de tus datos 
 Al ingresar y utilizar SECOP Licitaciones aceptas estos Términos y Condiciones. Si no estás de acuerdo con alguna disposición, debes abstenerte de usar la plataforma.
 
 2. Naturaleza del servicio y fuente de datos
-SECOP Licitaciones es una herramienta tecnológica de consulta, organización y seguimiento que consume información pública oficial publicada en el portal de Datos Abiertos de Colombia (SECOP I y SECOP II). La veracidad, disponibilidad, cronogramas y documentos definitivos de cada proceso corresponden exclusivamente a la entidad contratante y a Colombia Compra Eficiente. El usuario debe verificar siempre los pliegos y anexos directamente en el portal oficial antes de presentar una oferta.
+SECOP Licitaciones es una herramienta tecnológica de consulta, organización y seguimiento que consume información pública oficial publicada en el portal de Datos Abiertos de Colombia (SECOP 1 y SECOP 2). La veracidad, disponibilidad, cronogramas y documentos definitivos de cada proceso corresponden exclusivamente a la entidad contratante y a Colombia Compra Eficiente. El usuario debe verificar siempre los pliegos y anexos directamente en el portal oficial antes de presentar una oferta.
 
 3. Cuenta de acceso
 El acceso a la plataforma es personal e intransferible mediante cuenta de Google. El usuario es responsable del uso que realice bajo su sesión.

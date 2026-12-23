@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <meta name="description" content="SECOP Licitaciones — Plataforma profesional de búsqueda, perfiles y seguimiento de licitaciones públicas en Colombia (SECOP I y SECOP II).">
+  <meta name="description" content="SECOP Licitaciones — Plataforma profesional de búsqueda, perfiles y seguimiento de licitaciones públicas en Colombia (SECOP 1 y SECOP 2).">
   <meta name="theme-color" content="#4b6e5a">
   <meta name="referrer" content="strict-origin-when-cross-origin">
   <link rel="canonical" href="https://jfarfanlaguna.github.io/secop-licitaciones/">
@@ -12,11 +12,11 @@
   <meta property="og:locale" content="es_CO">
   <meta property="og:site_name" content="SECOP Licitaciones">
   <meta property="og:title" content="SECOP Licitaciones — Monitor de Contratación Pública en Colombia">
-  <meta property="og:description" content="Consulta SECOP I y SECOP II en tiempo real, crea perfiles por actividad UNSPSC y gestiona tus seguimientos en un solo lugar.">
+  <meta property="og:description" content="Consulta SECOP 1 y SECOP 2 en tiempo real, crea perfiles por actividad UNSPSC y gestiona tus seguimientos en un solo lugar.">
   <meta property="og:url" content="https://jfarfanlaguna.github.io/secop-licitaciones/">
   <meta name="twitter:card" content="summary">
   <meta name="twitter:title" content="SECOP Licitaciones — Monitor de Contratación Pública en Colombia">
-  <meta name="twitter:description" content="Búsqueda avanzada, perfiles personalizados y seguimiento CRM de licitaciones en Colombia (SECOP I y II).">
+  <meta name="twitter:description" content="Búsqueda avanzada, perfiles personalizados y seguimiento CRM de licitaciones en Colombia (SECOP 1 y 2).">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://www.gstatic.com https://apis.google.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self' https://www.datos.gov.co https://*.googleapis.com https://*.firebaseio.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com; frame-src https://essential-castle-0m2sj.firebaseapp.com https://accounts.google.com; object-src 'none'; base-uri 'self'; form-action 'self'">
   <title>SECOP Licitaciones — Monitor de Contratación Pública en Colombia</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='15' fill='%23dce6df' stroke='%234b6e5a' stroke-width='2'/%3E%3Ccircle cx='14' cy='14' r='6' fill='none' stroke='%231e2d25' stroke-width='2.6'/%3E%3Cline x1='18.5' y1='18.5' x2='24' y2='24' stroke='%231e2d25' stroke-width='2.6' stroke-linecap='round'/%3E%3C/svg%3E">
@@ -26,8 +26,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=14">
-  <script src="js/boot-hint.js?v=14"></script>
+  <link rel="stylesheet" href="styles.css?v=15">
+  <script src="js/boot-hint.js?v=15"></script>
 </head>
 <body>
   <a href="#mainSkipTarget" class="skip-link">Saltar al contenido principal</a>
@@ -299,10 +299,10 @@
 
       <div class="topbar-right">
         <a href="https://community.secop.gov.co/Public/Tendering/ContractNoticeManagement/Index" target="_blank" rel="noopener noreferrer" class="topbar-link hide-md">
-          SECOP II ↗
+          SECOP 2 ↗
         </a>
         <a href="https://www.contratos.gov.co/consultas/inicioConsulta.do" target="_blank" rel="noopener noreferrer" class="topbar-link hide-md">
-          SECOP I ↗
+          SECOP 1 ↗
         </a>
 
         <button type="button" class="notif-btn" id="btnNotificaciones" aria-label="Alertas y novedades" title="Alertas y novedades">
@@ -388,7 +388,7 @@
 
       <!-- VISTA 1: CONTRATOS (Tabla compacta para 1280px, 50 contratos/pág., sin carga forzada inicial) -->
       <section id="view-todos" class="view-section active" aria-labelledby="heading-todos">
-        <h1 id="heading-todos" class="sr-only">Monitor de licitaciones SECOP I y SECOP II</h1>
+        <h1 id="heading-todos" class="sr-only">Monitor de licitaciones SECOP 1 y SECOP 2</h1>
 
         <div class="toolbar">
           <div class="toolbar-left">
@@ -448,15 +448,6 @@
         </div>
 
         <div class="active-filters-bar" id="activeFiltersBar" hidden aria-label="Filtros activos"></div>
-
-        <div class="local-filter-bar" id="localFilterBarTodos" hidden aria-label="Filtro rápido sobre los resultados cargados">
-          <label class="local-filter-label" for="localQuickFilterTodos">
-            <svg class="ui-icon" aria-hidden="true"><use href="#icon-filter"></use></svg>
-            <span>Filtrar en esta página (50):</span>
-          </label>
-          <input type="search" id="localQuickFilterTodos" class="local-filter-input" placeholder="Filtra al instante por entidad, objeto, referencia o municipio sin relanzar consulta...">
-          <span class="local-filter-hint">Filtro local instantáneo</span>
-        </div>
 
         <div class="bulk-bar" id="bulkActionBar" role="region" aria-label="Acciones masivas">
           <span><strong id="bulkCount">0</strong> seleccionado(s)</span>
@@ -648,7 +639,7 @@
 
         <!-- Estado inicial limpio antes de buscar -->
         <div id="todosInitialState" class="empty-state">
-          <h3>Busca <span>licitaciones</span> en SECOP I y SECOP II</h3>
+          <h3>Busca <span>licitaciones</span> en SECOP 1 y SECOP 2</h3>
           <p>Escribe una palabra clave, entidad o código arriba, aplica filtros avanzados o consulta los 50 procesos más recientes.</p>
           <div class="btn-row">
             <button type="button" class="btn btn-primary" id="btnExplorarRecientes">Consultar últimos 50 procesos</button>
@@ -659,7 +650,7 @@
         <!-- TABLA COMPACTA (Escritorio 1280px+ sin scroll horizontal excesivo) -->
         <div class="table-wrapper" id="tableContainer" tabindex="0" role="region" aria-label="Tabla de procesos" hidden>
           <table class="data-table">
-            <caption class="sr-only">Listado de 50 procesos SECOP I y SECOP II por página</caption>
+            <caption class="sr-only">Listado de 50 procesos SECOP 1 y SECOP 2 por página</caption>
             <thead>
               <tr class="header-titles">
                 <th scope="col" class="col-w-chk">
@@ -915,8 +906,8 @@
           <div class="toolbar">
             <div class="toolbar-left">
               <div class="quick-search">
-                <input type="search" id="perfilSearchInput" aria-label="Buscar dentro del perfil activo" placeholder="Buscar dentro de este perfil...">
-                <button type="button" class="quick-search-btn" id="btnPerfilQuickSearch" aria-label="Buscar en perfil">
+                <input type="search" id="perfilSearchInput" aria-label="Buscar por objeto, entidad o código" placeholder="Buscar por objeto, entidad o código...">
+                <button type="button" class="quick-search-btn" id="btnPerfilQuickSearch" aria-label="Ejecutar búsqueda">
                   <svg class="ui-icon" aria-hidden="true"><use href="#icon-search"></use></svg>
                 </button>
               </div>
@@ -934,7 +925,7 @@
 
               <button type="button" class="btn" id="btnPerfilToggleDrawer" aria-expanded="false" aria-controls="perfilRefineDrawer">
                 <svg class="ui-icon" aria-hidden="true"><use href="#icon-settings"></use></svg>
-                <span>Refinar</span>
+                <span>Filtros</span>
               </button>
             </div>
 
@@ -948,7 +939,7 @@
                 </select>
               </div>
 
-              <button type="button" class="btn" id="btnExportPerfil" title="Exportar CSV de este perfil">
+              <button type="button" class="btn" id="btnExportPerfil" title="Exportar CSV seguro">
                 <svg class="ui-icon" aria-hidden="true"><use href="#icon-download"></use></svg>
                 <span>CSV</span>
               </button>
@@ -963,8 +954,8 @@
 
           <div class="api-drawer" id="perfilRefineDrawer">
             <div class="drawer-title-row">
-              <h2>Refinar búsqueda sobre este perfil</h2>
-              <span class="drawer-hint">No modifica la configuración guardada del perfil</span>
+              <h2>Filtros avanzados</h2>
+              <span class="drawer-hint">Límite fijo: 50 contratos por página · sin editar el perfil</span>
             </div>
             <div class="grid-filters">
               <div class="field">
@@ -973,13 +964,12 @@
               </div>
               <div class="field">
                 <label for="perfilRefCiudad">Municipio</label>
-                <input type="text" id="perfilRefCiudad" list="dlCiudadesPrincipales" placeholder="Sobrescribir municipio...">
+                <input type="text" id="perfilRefCiudad" list="dlCiudadesPrincipales" placeholder="Cualquier municipio">
               </div>
               <div class="field">
                 <label for="perfilRefModalidad">Modalidad</label>
                 <select id="perfilRefModalidad">
-                  <option value="">Según el perfil</option>
-                  <option value="TODAS">Todas</option>
+                  <option value="">Todas</option>
                   <option value="SOLO_OFERTABLES">Solo Ofertables</option>
                   <option value="Mínima cuantía">Mínima Cuantía</option>
                   <option value="Licitación pública">Licitación Pública</option>
@@ -991,7 +981,7 @@
               <div class="field">
                 <label for="perfilRefFecha">Publicación</label>
                 <select id="perfilRefFecha">
-                  <option value="">Según el perfil</option>
+                  <option value="">Todos</option>
                   <option value="7">Últimos 7 días</option>
                   <option value="15">Últimos 15 días</option>
                   <option value="30">Últimos 30 días</option>
@@ -1001,11 +991,11 @@
               </div>
               <div class="field">
                 <label for="perfilRefMinPrice">Cuantía desde (COP)</label>
-                <input type="number" id="perfilRefMinPrice" min="0" step="1000000" placeholder="Según el perfil">
+                <input type="number" id="perfilRefMinPrice" min="0" step="1000000" placeholder="0">
               </div>
               <div class="field">
                 <label for="perfilRefMaxPrice">Cuantía hasta (COP)</label>
-                <input type="number" id="perfilRefMaxPrice" min="0" step="1000000" placeholder="Según el perfil">
+                <input type="number" id="perfilRefMaxPrice" min="0" step="1000000" placeholder="Sin límite">
               </div>
               <div class="field">
                 <label for="perfilRefEstado">Estado</label>
@@ -1024,21 +1014,12 @@
               </div>
             </div>
             <div class="drawer-actions">
-              <button type="button" class="btn" id="btnPerfilLimpiarRef">Limpiar refinamientos</button>
-              <button type="button" class="btn btn-primary" id="btnPerfilAplicarRef">Aplicar</button>
+              <button type="button" class="btn" id="btnPerfilLimpiarRef">Limpiar filtros</button>
+              <button type="button" class="btn btn-primary" id="btnPerfilAplicarRef">Aplicar filtros</button>
             </div>
           </div>
 
-          <div class="active-filters-bar" id="perfilActiveFiltersBar" hidden aria-label="Refinamientos activos del perfil"></div>
-
-          <div class="local-filter-bar" id="localFilterBarPerfil" aria-label="Filtro rápido sobre los resultados cargados del perfil">
-            <label class="local-filter-label" for="localQuickFilterPerfil">
-              <svg class="ui-icon" aria-hidden="true"><use href="#icon-filter"></use></svg>
-              <span>Filtrar en esta página (50):</span>
-            </label>
-            <input type="search" id="localQuickFilterPerfil" class="local-filter-input" placeholder="Filtra al instante dentro de las 50 filas cargadas del perfil...">
-            <span class="local-filter-hint">Filtro local instantáneo</span>
-          </div>
+          <div class="active-filters-bar" id="perfilActiveFiltersBar" hidden aria-label="Filtros activos"></div>
 
           <div class="table-wrapper" id="perfilTableContainer" tabindex="0" role="region" aria-label="Tabla de contratos del perfil">
             <table class="data-table">
@@ -1110,7 +1091,7 @@
                 <option value="Por revisar">Por revisar</option>
                 <option value="Estudiando pliegos">Estudiando pliegos</option>
                 <option value="Preparando oferta">Preparando oferta</option>
-                <option value="Presentada">Oferta presentada</option>
+                <option value="Presentada">Presentada</option>
                 <option value="Adjudicada">Adjudicada</option>
                 <option value="Descartada">Descartada</option>
               </select>
@@ -1298,7 +1279,7 @@
           <option value="Por revisar">Por revisar</option>
           <option value="Estudiando pliegos">Estudiando pliegos</option>
           <option value="Preparando oferta">Preparando oferta</option>
-          <option value="Presentada">Oferta presentada</option>
+          <option value="Presentada">Presentada</option>
           <option value="Adjudicada">Adjudicada</option>
           <option value="Descartada">Descartada</option>
         </select>
@@ -1510,7 +1491,7 @@
 
   <div class="toast-stack" id="toastStack" aria-live="polite" aria-atomic="true"></div>
 
-  <script type="module" src="firebase-client.js?v=14"></script>
-  <script type="module" src="app.js?v=14"></script>
+  <script type="module" src="firebase-client.js?v=15"></script>
+  <script type="module" src="app.js?v=15"></script>
 </body>
 </html>

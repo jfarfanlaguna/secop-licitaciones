@@ -13,7 +13,7 @@ import {
   formatCop,
   formatCopCompact,
   getBogotaDateISO
-} from './js/security.js?v=14';
+} from './js/security.js?v=15';
 
 import {
   fetchContractsPage,
@@ -25,7 +25,7 @@ import {
   obtenerIdDetalle,
   extraerEnlace,
   clasificarEstado
-} from './js/secop-api.js?v=14';
+} from './js/secop-api.js?v=15';
 
 import {
   applySiteConfigToDOM,
@@ -42,16 +42,16 @@ import {
   resetAdminDirtyState,
   initLandingInteractions,
   getSiteConfig
-} from './js/site-config.js?v=14';
+} from './js/site-config.js?v=15';
 
 import {
   MUNICIPIOS_POR_DEPTO,
   DEFAULT_PRESETS,
   VIEW_TITLES,
   portalLabel
-} from './js/catalogs.js?v=14';
+} from './js/catalogs.js?v=15';
 
-import { state, resetStateOnSignOut } from './js/state.js?v=14';
+import { state, resetStateOnSignOut } from './js/state.js?v=15';
 
 import {
   syncScopeLayoutContainers,
@@ -62,7 +62,7 @@ import {
   getFilteredAndSorted,
   renderTableDOM,
   bindTableDelegation
-} from './js/render-table.js?v=14';
+} from './js/render-table.js?v=15';
 
 import {
   renderCardsDOM,
@@ -74,7 +74,7 @@ import {
   abrirAnalisisUbicacion,
   obtenerAlertasActivas,
   abrirModalNotificaciones
-} from './js/render-crm.js?v=14';
+} from './js/render-crm.js?v=15';
 
 import {
   construirActividadesWizard,
@@ -84,12 +84,12 @@ import {
   cerrarWizardPerfil,
   irPasoWizard,
   readWizardProfileDraft
-} from './js/wizard.js?v=14';
+} from './js/wizard.js?v=15';
 
 import {
   exportarRespaldoJSON,
   importarRespaldoJSON
-} from './js/backup.js?v=14';
+} from './js/backup.js?v=15';
 
 /* ==========================================================================
    ESTADO INTERNO DEL ORQUESTADOR
@@ -99,8 +99,16 @@ let pendingAdminOpen = false;
 let detailModuleRef = null;
 let lastIsMobileViewport = window.innerWidth <= 900;
 let landingPreviewLoaded = false;
+let listenerPermDeniedNotified = false;
 const scopeRequestTokens = { todos: 0, perfiles: 0 };
 const scopeActiveQuerySig = { todos: '', perfiles: '' };
+
+function formatFirestoreActionError(err, fallbackMsg) {
+  if (err && err.code === 'permission-denied') {
+    return 'Permiso denegado en Firestore. Verifica que firestore.rules esté publicado en secop-licitaciones-db.';
+  }
+  return fallbackMsg;
+}
 
 /* ==========================================================================
    UTILIDADES GENERALES (DEBOUNCE, TOASTS, ANUNCIOS ACCESIBLES)
@@ -434,8 +442,15 @@ function conectarFirebaseBridge() {
     onSessionDisplaced() {
       showToast('Tu sesión se cerró porque se inició sesión en otro dispositivo. Solo se permite un dispositivo activo a la vez.', 'warn');
     },
+    onListenerError(code) {
+      if (code === 'permission-denied' && !listenerPermDeniedNotified) {
+        listenerPermDeniedNotified = true;
+        showToast('Permiso denegado en Firestore. Verifica que firestore.rules esté publicado en secop-licitaciones-db.', 'error');
+      }
+    },
     onSignedOut() {
       pendingAdminOpen = false;
+      listenerPermDeniedNotified = false;
       resetStateOnSignOut();
       setCurrentAdminEmails([]);
       aplicarDatosUsuarioUI();
@@ -620,7 +635,7 @@ async function abrirDetalleContrato(itemOrRef, { standalone = false } = {}) {
   }
 
   try {
-    const mod = await import('./js/detail-modal.js?v=14');
+    const mod = await import('./js/detail-modal.js?v=15');
     detailModuleRef = mod;
     await mod.openContractDetail({
       portal,
@@ -725,10 +740,8 @@ async function ejecutarConsultaScope(scope, { forceRefresh = false } = {}) {
     state.todosState.hasSearched = true;
     const initEl = document.getElementById('todosInitialState');
     const footEl = document.getElementById('todosPaginationFooter');
-    const localBar = document.getElementById('localFilterBarTodos');
     if (initEl) initEl.hidden = true;
     if (footEl) footEl.hidden = false;
-    if (localBar) localBar.hidden = false;
   }
 
   if (isTodos) {
@@ -819,6 +832,15 @@ function cambiarPaginaScope(scope, delta) {
   if (delta > 0 && !scopeState.hasNext) return;
   scopeState.page = Math.max(0, scopeState.page + delta);
   ejecutarConsultaScope(scope);
+
+  const layout = resolverLayoutScope(scope);
+  const scrollTargetId = scope === 'todos'
+    ? (layout === 'cards' ? 'cardsContainer' : 'tableContainer')
+    : (layout === 'cards' ? 'perfilCardsContainer' : 'perfilTableContainer');
+  const scrollTarget = document.getElementById(scrollTargetId);
+  if (scrollTarget && typeof scrollTarget.scrollTo === 'function') {
+    scrollTarget.scrollTo({ top: 0, behavior: 'smooth' });
+  }
   const anchor = scope === 'todos'
     ? document.getElementById('view-todos')
     : document.getElementById('perfilWorkspace');
@@ -856,10 +878,8 @@ function renderScopeResults(scope) {
   if (isTodos && !state.todosState.hasSearched) {
     const initEl = document.getElementById('todosInitialState');
     const footEl = document.getElementById('todosPaginationFooter');
-    const localBar = document.getElementById('localFilterBarTodos');
     if (initEl) initEl.hidden = false;
     if (footEl) footEl.hidden = true;
-    if (localBar) localBar.hidden = true;
     if (tableCont) tableCont.hidden = true;
     if (cardsCont) cardsCont.hidden = true;
     updatePaginationUI('todos', 0, 0, false);
@@ -887,7 +907,7 @@ function seleccionarPerfilEnVista(profileId) {
   state.perfilState.activeId = p.id;
   state.perfilState.page = 0;
 
-  // Limpiar refinamientos previos al cambiar de perfil
+  // Limpiar filtros previos al cambiar de perfil
   document.getElementById('perfilSearchInput').value = '';
   document.getElementById('perfilRefEntidad').value = '';
   document.getElementById('perfilRefCiudad').value = '';
@@ -895,8 +915,6 @@ function seleccionarPerfilEnVista(profileId) {
   document.getElementById('perfilRefFecha').value = '';
   document.getElementById('perfilRefMinPrice').value = '';
   document.getElementById('perfilRefMaxPrice').value = '';
-  const localPerfil = document.getElementById('localQuickFilterPerfil');
-  if (localPerfil) localPerfil.value = '';
 
   const ws = document.getElementById('perfilWorkspace');
   const titleEl = document.getElementById('perfilActivoTitulo');
@@ -1001,7 +1019,6 @@ function limpiarRefinamientosPerfil() {
   document.getElementById('perfilRefMaxPrice').value = '';
   if (document.getElementById('perfilRefEstado')) document.getElementById('perfilRefEstado').value = '';
   if (document.getElementById('perfilRefContratista')) document.getElementById('perfilRefContratista').value = '';
-  if (document.getElementById('localQuickFilterPerfil')) document.getElementById('localQuickFilterPerfil').value = '';
   document.getElementById('perfilViewFilterMode').value = 'all';
   state.perfilState.page = 0;
   ejecutarConsultaScope('perfiles');
@@ -1124,7 +1141,7 @@ async function toggleSeguimiento(item) {
   try {
     if (hadPrev) {
       delete state.guardadosMap[clave];
-      await window.FirebaseBridge.deleteTrackedProcess(uid, clave);
+      await window.FirebaseBridge.deleteTrackedProcess(uid, clave, prevReg?._docId);
       showToast('Proceso retirado de Mis seguimientos.');
     } else {
       const nuevo = {
@@ -1144,14 +1161,14 @@ async function toggleSeguimiento(item) {
     if (detailModuleRef) {
       detailModuleRef.syncOpenDetailTrackedState(clave, state.guardadosMap[clave] || null);
     }
-  } catch {
+  } catch (err) {
     if (hadPrev) state.guardadosMap[clave] = prevReg;
     else delete state.guardadosMap[clave];
     refrescarTodasLasVistas();
     if (detailModuleRef) {
       detailModuleRef.syncOpenDetailTrackedState(clave, state.guardadosMap[clave] || null);
     }
-    showToast('No se pudo guardar el cambio.', 'error');
+    showToast(formatFirestoreActionError(err, 'No se pudo guardar el cambio.'), 'error');
   }
 }
 
@@ -1175,12 +1192,12 @@ async function toggleFavorito(item) {
       await window.FirebaseBridge.saveStarredProcess(uid, clave);
       showToast('Marcado como favorito.');
     }
-  } catch {
+  } catch (err) {
     if (wasStarred) state.starredMap[clave] = true;
     else delete state.starredMap[clave];
     if (state.vistaActual === 'todos' && state.todosState.hasSearched) renderScopeResults('todos');
     if (state.vistaActual === 'perfiles' && state.perfilState.activeId) renderScopeResults('perfiles');
-    showToast('No se pudo actualizar favoritos.', 'error');
+    showToast(formatFirestoreActionError(err, 'No se pudo actualizar favoritos.'), 'error');
   }
 }
 
@@ -1198,9 +1215,9 @@ async function moverAPapelera(item) {
   actualizarContadores();
 
   try {
-    await window.FirebaseBridge.saveTrashedProcess(uid, clave, reg);
+    await window.FirebaseBridge.saveTrashedProcess(uid, clave, reg, prevTrash?._docId);
     showToast('Proceso enviado a la papelera.');
-  } catch {
+  } catch (err) {
     if (prevTrash) state.trashMap[clave] = prevTrash;
     else delete state.trashMap[clave];
     if (wasSelected) state.selectedKeys.add(clave);
@@ -1209,7 +1226,7 @@ async function moverAPapelera(item) {
     if (state.vistaActual === 'todos' && state.todosState.hasSearched) renderScopeResults('todos');
     if (state.vistaActual === 'perfiles' && state.perfilState.activeId) renderScopeResults('perfiles');
     if (state.vistaActual === 'papelera') renderPapeleraUI();
-    showToast('No se pudo mover a la papelera.', 'error');
+    showToast(formatFirestoreActionError(err, 'No se pudo mover a la papelera.'), 'error');
   }
 }
 
@@ -1219,19 +1236,19 @@ async function restaurarDePapelera(clave) {
   const prevTrash = state.trashMap[clave] ? { ...state.trashMap[clave] } : null;
   delete state.trashMap[clave];
   try {
-    await window.FirebaseBridge.deleteTrashedProcess(uid, clave);
+    await window.FirebaseBridge.deleteTrashedProcess(uid, clave, prevTrash?._docId);
     showToast('Proceso restaurado.');
-  } catch {
+  } catch (err) {
     if (prevTrash) state.trashMap[clave] = prevTrash;
     actualizarContadores();
     renderPapeleraUI();
-    showToast('No se pudo restaurar el proceso.', 'error');
+    showToast(formatFirestoreActionError(err, 'No se pudo restaurar el proceso.'), 'error');
   }
 }
 
 async function vaciarPapelera() {
-  const keys = Object.keys(state.trashMap);
-  if (keys.length === 0) {
+  const entries = Object.entries(state.trashMap);
+  if (entries.length === 0) {
     showToast('La papelera ya está vacía.');
     return;
   }
@@ -1240,13 +1257,16 @@ async function vaciarPapelera() {
   const prevMap = { ...state.trashMap };
   state.trashMap = {};
   try {
-    await window.FirebaseBridge.batchDeleteTrashed(uid, keys);
+    await window.FirebaseBridge.batchDeleteTrashed(
+      uid,
+      entries.map(([key, v]) => ({ key, docId: v?._docId }))
+    );
     showToast('Papelera vaciada.');
-  } catch {
+  } catch (err) {
     state.trashMap = prevMap;
     actualizarContadores();
     renderPapeleraUI();
-    showToast('No se pudo vaciar la papelera.', 'error');
+    showToast(formatFirestoreActionError(err, 'No se pudo vaciar la papelera.'), 'error');
   }
 }
 
@@ -1265,11 +1285,15 @@ function actualizarCRM(clave, campo, valor) {
   const delay = campo === '_notaSeguimiento' ? 450 : 80;
   state.crmSaveTimers[timerKey] = setTimeout(() => {
     if (state.authState.uid && state.guardadosMap[clave]) {
-      window.FirebaseBridge.updateTrackedFields(state.authState.uid, clave, { [campo]: valor })
-        .catch(() => {
-          if (state.guardadosMap[clave]) state.guardadosMap[clave][campo] = prevVal;
-          showToast('No se pudo guardar el cambio.', 'error');
-        });
+      window.FirebaseBridge.updateTrackedFields(
+        state.authState.uid,
+        clave,
+        { [campo]: valor },
+        state.guardadosMap[clave]._docId
+      ).catch(err => {
+        if (state.guardadosMap[clave]) state.guardadosMap[clave][campo] = prevVal;
+        showToast(formatFirestoreActionError(err, 'No se pudo guardar el cambio.'), 'error');
+      });
     }
   }, delay);
 }
@@ -1279,11 +1303,15 @@ function toggleChecklistItem(clave, checkId, checked) {
   const prevChecklist = { ...(state.guardadosMap[clave]._checklist || {}) };
   const nextChecklist = { ...prevChecklist, [checkId]: checked };
   state.guardadosMap[clave]._checklist = nextChecklist;
-  window.FirebaseBridge.updateTrackedFields(state.authState.uid, clave, { _checklist: nextChecklist })
-    .catch(() => {
-      if (state.guardadosMap[clave]) state.guardadosMap[clave]._checklist = prevChecklist;
-      showToast('No se pudo guardar el checklist.', 'error');
-    });
+  window.FirebaseBridge.updateTrackedFields(
+    state.authState.uid,
+    clave,
+    { _checklist: nextChecklist },
+    state.guardadosMap[clave]._docId
+  ).catch(err => {
+    if (state.guardadosMap[clave]) state.guardadosMap[clave]._checklist = prevChecklist;
+    showToast(formatFirestoreActionError(err, 'No se pudo guardar el checklist.'), 'error');
+  });
 }
 
 function renderSeguimientos() {
@@ -1435,6 +1463,13 @@ async function confirmarAsignarCarpeta() {
   const uid = await ensureSignedIn();
   if (!uid) return;
 
+  const btn = document.getElementById('btnConfirmFolderModal');
+  const prevBtnText = btn ? btn.textContent : '';
+  if (btn) {
+    btn.disabled = true;
+    btn.textContent = 'Guardando...';
+  }
+
   const nueva = document.getElementById('txtModalNuevaCarpeta').value.trim();
   let carpetaFinal = document.getElementById('selModalCarpeta').value;
   const estado = document.getElementById('selModalEstado').value;
@@ -1443,6 +1478,7 @@ async function confirmarAsignarCarpeta() {
 
   const prevFolders = [...state.carpetasList];
   const prevGuardados = {};
+  let newFolderPersisted = false;
 
   try {
     if (nueva) {
@@ -1450,6 +1486,7 @@ async function confirmarAsignarCarpeta() {
       if (!state.carpetasList.includes(nueva)) {
         state.carpetasList.push(nueva);
         await window.FirebaseBridge.saveFolder(uid, nueva);
+        newFolderPersisted = true;
       }
     }
 
@@ -1490,7 +1527,7 @@ async function confirmarAsignarCarpeta() {
         _fechaGuardado: (state.guardadosMap[clave] && state.guardadosMap[clave]._fechaGuardado) || getBogotaDateISO()
       };
       state.guardadosMap[clave] = reg;
-      await window.FirebaseBridge.saveTrackedProcess(uid, clave, reg);
+      await window.FirebaseBridge.saveTrackedProcess(uid, clave, reg, prevGuardados[clave]?._docId);
       if (detailModuleRef) {
         detailModuleRef.syncOpenDetailTrackedState(clave, reg);
       }
@@ -1499,14 +1536,21 @@ async function confirmarAsignarCarpeta() {
 
     cerrarModalCarpeta({ force: true });
     // El listener onSnapshot actualiza las vistas automáticamente (sin doble render)
-  } catch {
-    state.carpetasList = prevFolders;
+  } catch (err) {
+    if (!newFolderPersisted) {
+      state.carpetasList = prevFolders;
+    }
     Object.entries(prevGuardados).forEach(([k, v]) => {
       if (v) state.guardadosMap[k] = v;
       else delete state.guardadosMap[k];
     });
     refrescarTodasLasVistas();
-    showToast('No se pudieron guardar los cambios.', 'error');
+    showToast(formatFirestoreActionError(err, 'No se pudieron guardar los cambios.'), 'error');
+  } finally {
+    if (btn) {
+      btn.disabled = false;
+      btn.textContent = prevBtnText || 'Guardar';
+    }
   }
 }
 
@@ -1525,46 +1569,58 @@ async function confirmarCrearCarpeta() {
   }
   const uid = await ensureSignedIn();
   if (!uid) return;
+
+  const btn = document.getElementById('btnConfirmNewFolderModal');
+  const prevBtnText = btn ? btn.textContent : '';
+  if (btn) {
+    btn.disabled = true;
+    btn.textContent = 'Creando...';
+  }
+
   const prevFolders = [...state.carpetasList];
-  if (!state.carpetasList.includes(nombre)) {
-    state.carpetasList.push(nombre);
-    try {
+  try {
+    if (!state.carpetasList.includes(nombre)) {
+      state.carpetasList.push(nombre);
       await window.FirebaseBridge.saveFolder(uid, nombre);
       showToast(`Carpeta "${nombre}" creada.`);
-    } catch {
-      state.carpetasList = prevFolders;
-      renderCarpetasUI();
-      showToast('No se pudo crear la carpeta.', 'error');
-      return;
+    }
+    document.getElementById('newFolderModal').close();
+  } catch (err) {
+    state.carpetasList = prevFolders;
+    renderCarpetasUI();
+    showToast(formatFirestoreActionError(err, 'No se pudo crear la carpeta.'), 'error');
+  } finally {
+    if (btn) {
+      btn.disabled = false;
+      btn.textContent = prevBtnText || 'Crear carpeta';
     }
   }
-  document.getElementById('newFolderModal').close();
 }
 
 async function eliminarCarpeta(nombre) {
   const uid = await ensureSignedIn();
   if (!uid) return;
   const prevFolders = [...state.carpetasList];
-  const affectedKeys = [];
+  const affectedEntries = [];
   Object.keys(state.guardadosMap).forEach(k => {
     if (state.guardadosMap[k]._carpeta === nombre) {
-      affectedKeys.push(k);
+      affectedEntries.push({ key: k, docId: state.guardadosMap[k]._docId });
       state.guardadosMap[k]._carpeta = '';
     }
   });
   state.carpetasList = state.carpetasList.filter(c => c !== nombre);
 
   try {
-    await window.FirebaseBridge.deleteFolderAndUnassign(uid, nombre, affectedKeys);
+    await window.FirebaseBridge.deleteFolderAndUnassign(uid, nombre, affectedEntries);
     showToast(`Carpeta "${nombre}" eliminada.`);
-  } catch {
+  } catch (err) {
     state.carpetasList = prevFolders;
-    affectedKeys.forEach(k => {
-      if (state.guardadosMap[k]) state.guardadosMap[k]._carpeta = nombre;
+    affectedEntries.forEach(({ key }) => {
+      if (state.guardadosMap[key]) state.guardadosMap[key]._carpeta = nombre;
     });
     renderCarpetasUI();
     renderFlyoutCarpetasUI();
-    showToast('No se pudo eliminar la carpeta.', 'error');
+    showToast(formatFirestoreActionError(err, 'No se pudo eliminar la carpeta.'), 'error');
   }
 }
 
@@ -1767,7 +1823,6 @@ function limpiarFiltrosTodos() {
   if (document.getElementById('filtroFuente')) document.getElementById('filtroFuente').value = 'ALL';
   if (document.getElementById('filtroEstado')) document.getElementById('filtroEstado').value = '';
   if (document.getElementById('filtroContratista')) document.getElementById('filtroContratista').value = '';
-  if (document.getElementById('localQuickFilterTodos')) document.getElementById('localQuickFilterTodos').value = '';
   document.getElementById('viewFilterMode').value = 'all';
   state.todosState.page = 0;
   state.todosState.items = [];
@@ -1846,7 +1901,7 @@ async function exportarCSVSeguro(origen) {
   }
 
   try {
-    const { exportarRegistrosCSV } = await import('./js/export-csv.js?v=14');
+    const { exportarRegistrosCSV } = await import('./js/export-csv.js?v=15');
     const count = exportarRegistrosCSV(fuente, origen);
     showToast(`Archivo CSV exportado (${count} registros).`);
   } catch (err) {
@@ -1985,12 +2040,18 @@ function bindEvents() {
 
   document.getElementById('viewFilterMode')?.addEventListener('change', () => renderScopeResults('todos'));
   document.getElementById('layoutMode')?.addEventListener('change', () => renderScopeResults('todos'));
-  const debouncedLocalTodos = debounce(() => renderScopeResults('todos'), 120);
-  document.getElementById('localQuickFilterTodos')?.addEventListener('input', debouncedLocalTodos);
 
   const setTodosDrawerOpen = isOpen => {
     const drawer = document.getElementById('apiDrawer');
     const btn = document.getElementById('btnToggleDrawer');
+    if (!drawer || !btn) return;
+    drawer.classList.toggle('open', Boolean(isOpen));
+    btn.setAttribute('aria-expanded', String(Boolean(isOpen)));
+  };
+
+  const setPerfilDrawerOpen = isOpen => {
+    const drawer = document.getElementById('perfilRefineDrawer');
+    const btn = document.getElementById('btnPerfilToggleDrawer');
     if (!drawer || !btn) return;
     drawer.classList.toggle('open', Boolean(isOpen));
     btn.setAttribute('aria-expanded', String(Boolean(isOpen)));
@@ -2005,9 +2066,13 @@ function bindEvents() {
   document.addEventListener('click', e => {
     const drawer = document.getElementById('apiDrawer');
     const btn = document.getElementById('btnToggleDrawer');
-    if (!drawer || !drawer.classList.contains('open')) return;
-    if (!drawer.contains(e.target) && e.target !== btn && !btn?.contains(e.target)) {
+    if (drawer && drawer.classList.contains('open') && !drawer.contains(e.target) && e.target !== btn && !btn?.contains(e.target)) {
       setTodosDrawerOpen(false);
+    }
+    const pDrawer = document.getElementById('perfilRefineDrawer');
+    const pBtn = document.getElementById('btnPerfilToggleDrawer');
+    if (pDrawer && pDrawer.classList.contains('open') && !pDrawer.contains(e.target) && e.target !== pBtn && !pBtn?.contains(e.target)) {
+      setPerfilDrawerOpen(false);
     }
   });
 
@@ -2016,6 +2081,10 @@ function bindEvents() {
       const drawer = document.getElementById('apiDrawer');
       if (drawer && drawer.classList.contains('open')) {
         setTodosDrawerOpen(false);
+      }
+      const pDrawer = document.getElementById('perfilRefineDrawer');
+      if (pDrawer && pDrawer.classList.contains('open')) {
+        setPerfilDrawerOpen(false);
       }
     }
   });
@@ -2086,17 +2155,18 @@ function bindEvents() {
 
   document.getElementById('perfilViewFilterMode')?.addEventListener('change', () => renderScopeResults('perfiles'));
   document.getElementById('perfilLayoutMode')?.addEventListener('change', () => renderScopeResults('perfiles'));
-  const debouncedLocalPerfil = debounce(() => renderScopeResults('perfiles'), 120);
-  document.getElementById('localQuickFilterPerfil')?.addEventListener('input', debouncedLocalPerfil);
 
-  document.getElementById('btnPerfilToggleDrawer')?.addEventListener('click', () => {
+  document.getElementById('btnPerfilToggleDrawer')?.addEventListener('click', e => {
+    e.stopPropagation();
     const drawer = document.getElementById('perfilRefineDrawer');
-    const btn = document.getElementById('btnPerfilToggleDrawer');
-    const isOpen = drawer.classList.toggle('open');
-    btn.setAttribute('aria-expanded', String(isOpen));
+    setPerfilDrawerOpen(!drawer?.classList.contains('open'));
   });
-  document.getElementById('btnPerfilLimpiarRef')?.addEventListener('click', limpiarRefinamientosPerfil);
+  document.getElementById('btnPerfilLimpiarRef')?.addEventListener('click', () => {
+    limpiarRefinamientosPerfil();
+    setPerfilDrawerOpen(false);
+  });
   document.getElementById('btnPerfilAplicarRef')?.addEventListener('click', () => {
+    setPerfilDrawerOpen(false);
     state.perfilState.page = 0;
     ejecutarConsultaScope('perfiles');
   });

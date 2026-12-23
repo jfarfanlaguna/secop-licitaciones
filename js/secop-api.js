@@ -15,7 +15,7 @@ import {
   getBogotaDateISO,
   normalizeDiacritics,
   shortDeterministicHash
-} from './security.js?v=14';
+} from './security.js?v=15';
 
 export const API_SECOP_II = 'https://www.datos.gov.co/resource/p6dx-8zbt.json';
 export const API_SECOP_II_CONTRATOS = 'https://www.datos.gov.co/resource/jbjy-vk9h.json';
@@ -863,11 +863,11 @@ async function fetchContractsPageNetwork({
   const errors = [];
   if (resS2.status === 'rejected') {
     if (resS2.reason && resS2.reason.isUserAbort) throw resS2.reason;
-    errors.push(`SECOP II: ${resS2.reason ? resS2.reason.message : 'Error de red'}`);
+    errors.push(`SECOP 2: ${resS2.reason ? resS2.reason.message : 'Error de red'}`);
   }
   if (resS1.status === 'rejected') {
     if (resS1.reason && resS1.reason.isUserAbort) throw resS1.reason;
-    errors.push(`SECOP I: ${resS1.reason ? resS1.reason.message : 'Error de red'}`);
+    errors.push(`SECOP 1: ${resS1.reason ? resS1.reason.message : 'Error de red'}`);
   }
 
   if (s2Rows.length === 0 && s1Rows.length === 0 && errors.length > 0) {
@@ -1198,7 +1198,7 @@ export async function fetchTrackedUpdates(entries) {
     });
     appendAppToken(params);
     tasks.push({
-      portal: 'SECOP II',
+      portal: 'SECOP 2',
       promise: fetchJsonWithAbort(`${API_SECOP_II}?${params.toString()}`, null, 14000)
         .then(rows => rows.map(normalizarSecopII))
     });
@@ -1214,7 +1214,7 @@ export async function fetchTrackedUpdates(entries) {
     });
     appendAppToken(params);
     tasks.push({
-      portal: 'SECOP I',
+      portal: 'SECOP 1',
       promise: fetchJsonWithAbort(`${API_SECOP_I}?${params.toString()}`, null, 14000)
         .then(rows => rows.map(normalizarSecopI))
     });

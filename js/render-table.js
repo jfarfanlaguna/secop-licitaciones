@@ -9,7 +9,7 @@ import {
   formatDateShort,
   formatCop,
   formatCopCompact
-} from './security.js?v=14';
+} from './security.js?v=15';
 
 import {
   PAGE_SIZE,
@@ -20,10 +20,10 @@ import {
   clasificarEstado,
   calcularEtiquetaFrescura,
   calcularDiasHastaCierre
-} from './secop-api.js?v=14';
+} from './secop-api.js?v=15';
 
-import { portalLabel } from './catalogs.js?v=14';
-import { state } from './state.js?v=14';
+import { portalLabel } from './catalogs.js?v=15';
+import { state } from './state.js?v=15';
 
 export function syncScopeLayoutContainers(scope, resolveLayout) {
   const isTodos = scope === 'todos';
@@ -266,7 +266,6 @@ export function getFilteredAndSorted(scope) {
   const viewMode = document.getElementById(isTodos ? 'viewFilterMode' : 'perfilViewFilterMode')?.value || 'all';
   const estadoSel = (document.getElementById(isTodos ? 'filtroEstado' : 'perfilRefEstado')?.value || '').toLowerCase();
   const contratistaQ = (document.getElementById(isTodos ? 'filtroContratista' : 'perfilRefContratista')?.value || '').trim().toLowerCase();
-  const localQ = (document.getElementById(isTodos ? 'localQuickFilterTodos' : 'localQuickFilterPerfil')?.value || '').trim().toLowerCase();
 
   const lista = scopeState.items.filter(item => {
     const clave = obtenerClaveUnica(item);
@@ -280,21 +279,6 @@ export function getFilteredAndSorted(scope) {
 
     if (estadoSel && !matchesEstadoFilter(item, estadoSel)) return false;
     if (contratistaQ && !(item.contratista || '').toLowerCase().includes(contratistaQ)) return false;
-    if (localQ) {
-      const haystack = [
-        item.entidad,
-        item.nombre_del_procedimiento,
-        item.descripci_n_del_procedimiento,
-        item.referencia_del_proceso,
-        item.departamento_entidad,
-        item.ciudad_entidad,
-        item.modalidad_de_contratacion,
-        item.tipo_de_contrato,
-        item.contratista,
-        item.codigo_principal_de_categoria
-      ].filter(Boolean).join(' ').toLowerCase();
-      if (!haystack.includes(localQ)) return false;
-    }
     return true;
   });
 

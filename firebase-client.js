@@ -39,7 +39,7 @@ import {
   shortDeterministicHash,
   getBogotaDateISO,
   EMAIL_REGEX
-} from './js/security.js?v=14';
+} from './js/security.js?v=15';
 
 /* ==========================================================================
    CONFIGURACIÓN DIRECTA (sin fetch bloqueante al arranque)
@@ -110,6 +110,16 @@ export function safeDocId(raw) {
   const prefix = cleaned.slice(0, maxPrefix) || 'doc';
   return `${prefix}_${hash}`;
 }
+
+function resolveDocId(rawKey, docIdOverride = '') {
+  if (typeof docIdOverride === 'string' && docIdOverride.trim()) {
+    return docIdOverride.trim();
+  }
+  return safeDocId(rawKey);
+}
+
+const starredDocIdMap = new Map();
+const folderDocIdMap = new Map();
 
 function sanitizeOfficialUrl(url) {
   const s = clampStr(url, 1000);
@@ -196,6 +206,8 @@ function clearListeners() {
     try { u(); } catch { /* noop */ }
   });
   activeUnsubs = [];
+  starredDocIdMap.clear();
+  folderDocIdMap.clear();
 }
 
 /**
@@ -210,6 +222,18 @@ function handleFirestoreError(error, operationType, path) {
   outErr.operationType = operationType;
   outErr.path = path;
   throw outErr;
+}
+
+/**
+ * Variante segura para callbacks de error de `onSnapshot`: registra sin PII y
+ * nunca lanza excepción no capturada dentro del SDK de Firestore.
+ */
+function logFirestoreListenerError(error, path, onListenerError) {
+  const code = error && error.code ? String(error.code) : 'firestore/unknown';
+  console.error('Firestore Listener Error:', JSON.stringify({ code, operationType: OperationType.LIST, path }));
+  if (code === 'permission-denied' && typeof onListenerError === 'function') {
+    onListenerError(code, path);
+  }
 }
 
 /* ==========================================================================
@@ -485,7 +509,7 @@ function buildTrackedPayload(uid, processKey, item) {
 
   return {
     ownerId: uid,
-    processKey: clampStr(processKey, 200),
+    processKey: clampStr(processKey, 200) || 'sin-id',
     portal,
     id_del_proceso: clampStr(item.id_del_proceso, 150),
     referencia_del_proceso: clampStr(item.referencia_del_proceso, 200),
@@ -552,7 +576,7 @@ function buildProfilePayload(uid, profile) {
 function buildTrashPayload(uid, processKey, item) {
   return {
     ownerId: uid,
-    processKey: clampStr(processKey, 200),
+    processKey: clampStr(processKey, 200) || 'sin-id',
     portal: item._portal === 'S1' ? 'S1' : 'S2',
     entidad: clampStr(item.entidad || 'Entidad', 300) || 'Entidad',
     referencia_del_proceso: clampStr(item.referencia_del_proceso, 200),
@@ -565,8 +589,8 @@ function buildTrashPayload(uid, processKey, item) {
 /* ==========================================================================
    OPERACIONES CRUD INDIVIDUALES Y POR LOTES (writeBatch / updateDoc)
    ========================================================================== */
-async function saveTrackedProcess(uid, processKey, item) {
-  const docId = safeDocId(processKey);
+async function saveTrackedProcess(uid, processKey, item, docIdOverride = '') {
+  const docId = resolveDocId(processKey, docIdOverride || item?._docId);
   const path = `users/${uid}/tracked/${docId}`;
   try {
     await setDoc(doc(db, 'users', uid, 'tracked', docId), buildTrackedPayload(uid, processKey, item));
@@ -578,8 +602,8 @@ async function saveTrackedProcess(uid, processKey, item) {
 /**
  * Actualización parcial con updateDoc para CRM (evita reenviar ~30 campos por tecla).
  */
-async function updateTrackedFields(uid, processKey, partial) {
-  const docId = safeDocId(processKey);
+async function updateTrackedFields(uid, processKey, partial, docIdOverride = '') {
+  const docId = resolveDocId(processKey, docIdOverride);
   const path = `users/${uid}/tracked/${docId}`;
   const patch = { updatedAt: serverTimestamp() };
 
@@ -611,8 +635,8 @@ async function updateTrackedFields(uid, processKey, partial) {
   }
 }
 
-async function deleteTrackedProcess(uid, processKey) {
-  const docId = safeDocId(processKey);
+async function deleteTrackedProcess(uid, processKey, docIdOverride = '') {
+  const docId = resolveDocId(processKey, docIdOverride);
   const path = `users/${uid}/tracked/${docId}`;
   try {
     await deleteDoc(doc(db, 'users', uid, 'tracked', docId));
@@ -624,7 +648,7 @@ async function deleteTrackedProcess(uid, processKey) {
 async function batchSaveTracked(uid, entries) {
   const ops = entries.map(([processKey, item]) => ({
     type: 'set',
-    ref: doc(db, 'users', uid, 'tracked', safeDocId(processKey)),
+    ref: doc(db, 'users', uid, 'tracked', resolveDocId(processKey, item?._docId)),
     data: buildTrackedPayload(uid, processKey, item)
   }));
   await commitBatchOperations(ops, `users/${uid}/tracked`);
@@ -663,8 +687,8 @@ async function deleteSearchProfile(uid, profileId) {
   }
 }
 
-async function saveTrashedProcess(uid, processKey, item) {
-  const docId = safeDocId(processKey);
+async function saveTrashedProcess(uid, processKey, item, docIdOverride = '') {
+  const docId = resolveDocId(processKey, docIdOverride || item?._docId);
   const path = `users/${uid}/trash/${docId}`;
   try {
     await setDoc(doc(db, 'users', uid, 'trash', docId), buildTrashPayload(uid, processKey, item));
@@ -676,14 +700,14 @@ async function saveTrashedProcess(uid, processKey, item) {
 async function batchSaveTrashed(uid, entries) {
   const ops = entries.map(([processKey, item]) => ({
     type: 'set',
-    ref: doc(db, 'users', uid, 'trash', safeDocId(processKey)),
+    ref: doc(db, 'users', uid, 'trash', resolveDocId(processKey, item?._docId)),
     data: buildTrashPayload(uid, processKey, item)
   }));
   await commitBatchOperations(ops, `users/${uid}/trash`);
 }
 
-async function deleteTrashedProcess(uid, processKey) {
-  const docId = safeDocId(processKey);
+async function deleteTrashedProcess(uid, processKey, docIdOverride = '') {
+  const docId = resolveDocId(processKey, docIdOverride);
   const path = `users/${uid}/trash/${docId}`;
   try {
     await deleteDoc(doc(db, 'users', uid, 'trash', docId));
@@ -692,11 +716,16 @@ async function deleteTrashedProcess(uid, processKey) {
   }
 }
 
-async function batchDeleteTrashed(uid, keys) {
-  const ops = keys.map(k => ({
-    type: 'delete',
-    ref: doc(db, 'users', uid, 'trash', safeDocId(k))
-  }));
+async function batchDeleteTrashed(uid, itemsOrKeys) {
+  const ops = itemsOrKeys.map(entry => {
+    const docId = typeof entry === 'object' && entry
+      ? resolveDocId(entry.key, entry.docId)
+      : safeDocId(entry);
+    return {
+      type: 'delete',
+      ref: doc(db, 'users', uid, 'trash', docId)
+    };
+  });
   await commitBatchOperations(ops, `users/${uid}/trash`);
 }
 
@@ -704,7 +733,7 @@ async function batchDeleteTrashed(uid, keys) {
 async function saveFolder(uid, folderName) {
   const cleanName = clampStr(folderName, 100);
   if (!cleanName) throw new Error('Nombre de carpeta vacío.');
-  const fid = safeDocId(cleanName.toLowerCase());
+  const fid = resolveDocId(cleanName.toLowerCase(), folderDocIdMap.get(cleanName));
   const path = `users/${uid}/folders/${fid}`;
   try {
     await setDoc(doc(db, 'users', uid, 'folders', fid), {
@@ -719,15 +748,19 @@ async function saveFolder(uid, folderName) {
   return fid;
 }
 
-async function deleteFolderAndUnassign(uid, folderName, affectedTrackedKeys = []) {
-  const fid = safeDocId(String(folderName || '').trim().toLowerCase());
+async function deleteFolderAndUnassign(uid, folderName, affectedTracked = []) {
+  const cleanName = String(folderName || '').trim();
+  const fid = resolveDocId(cleanName.toLowerCase(), folderDocIdMap.get(cleanName));
   const ops = [
     { type: 'delete', ref: doc(db, 'users', uid, 'folders', fid) }
   ];
-  affectedTrackedKeys.forEach(k => {
+  affectedTracked.forEach(entry => {
+    const docId = typeof entry === 'object' && entry
+      ? resolveDocId(entry.key, entry.docId)
+      : safeDocId(entry);
     ops.push({
       type: 'update',
-      ref: doc(db, 'users', uid, 'tracked', safeDocId(k)),
+      ref: doc(db, 'users', uid, 'tracked', docId),
       data: { carpeta: '', updatedAt: serverTimestamp() }
     });
   });
@@ -735,12 +768,12 @@ async function deleteFolderAndUnassign(uid, folderName, affectedTrackedKeys = []
 }
 
 async function saveStarredProcess(uid, processKey) {
-  const docId = safeDocId(processKey);
+  const docId = resolveDocId(processKey, starredDocIdMap.get(processKey));
   const path = `users/${uid}/starred/${docId}`;
   try {
     await setDoc(doc(db, 'users', uid, 'starred', docId), {
       ownerId: uid,
-      processKey: clampStr(processKey, 200),
+      processKey: clampStr(processKey, 200) || 'sin-id',
       updatedAt: serverTimestamp()
     });
   } catch (err) {
@@ -748,8 +781,8 @@ async function saveStarredProcess(uid, processKey) {
   }
 }
 
-async function deleteStarredProcess(uid, processKey) {
-  const docId = safeDocId(processKey);
+async function deleteStarredProcess(uid, processKey, docIdOverride = '') {
+  const docId = resolveDocId(processKey, docIdOverride || starredDocIdMap.get(processKey));
   const path = `users/${uid}/starred/${docId}`;
   try {
     await deleteDoc(doc(db, 'users', uid, 'starred', docId));
@@ -874,6 +907,7 @@ function attachUserListeners(uid, callbacks) {
           const key = data.processKey || d.id;
           map[key] = {
             ...data,
+            _docId: d.id,
             _portal: data.portal || 'S2',
             _estadoSeguimiento: data.estadoSeguimiento || 'Por revisar',
             _notaSeguimiento: data.notaSeguimiento || '',
@@ -886,7 +920,7 @@ function attachUserListeners(uid, callbacks) {
         });
         callbacks.onTracked(map);
       },
-      err => handleFirestoreError(err, OperationType.LIST, `users/${uid}/tracked`)
+      err => logFirestoreListenerError(err, `users/${uid}/tracked`, callbacks.onListenerError)
     )
   );
 
@@ -917,7 +951,7 @@ function attachUserListeners(uid, callbacks) {
         });
         callbacks.onProfiles(list);
       },
-      err => handleFirestoreError(err, OperationType.LIST, `users/${uid}/profiles`)
+      err => logFirestoreListenerError(err, `users/${uid}/profiles`, callbacks.onListenerError)
     )
   );
 
@@ -932,13 +966,14 @@ function attachUserListeners(uid, callbacks) {
           const key = data.processKey || d.id;
           map[key] = {
             ...data,
+            _docId: d.id,
             _portal: data.portal || 'S2',
             _fechaPapelera: data.fechaPapelera || ''
           };
         });
         callbacks.onTrash(map);
       },
-      err => handleFirestoreError(err, OperationType.LIST, `users/${uid}/trash`)
+      err => logFirestoreListenerError(err, `users/${uid}/trash`, callbacks.onListenerError)
     )
   );
 
@@ -948,16 +983,19 @@ function attachUserListeners(uid, callbacks) {
       query(collection(db, 'users', uid, 'folders'), limit(100)),
       snap => {
         const names = [];
+        folderDocIdMap.clear();
         snap.forEach(d => {
           const data = d.data();
           if (data && typeof data.name === 'string' && data.name.trim()) {
-            names.push(data.name.trim());
+            const clean = data.name.trim();
+            names.push(clean);
+            folderDocIdMap.set(clean, d.id);
           }
         });
         names.sort((a, b) => a.localeCompare(b, 'es'));
         callbacks.onFolders(names);
       },
-      err => handleFirestoreError(err, OperationType.LIST, `users/${uid}/folders`)
+      err => logFirestoreListenerError(err, `users/${uid}/folders`, callbacks.onListenerError)
     )
   );
 
@@ -967,14 +1005,16 @@ function attachUserListeners(uid, callbacks) {
       query(collection(db, 'users', uid, 'starred'), limit(500)),
       snap => {
         const map = {};
+        starredDocIdMap.clear();
         snap.forEach(d => {
           const data = d.data();
           const key = data && data.processKey ? data.processKey : d.id;
           map[key] = true;
+          starredDocIdMap.set(key, d.id);
         });
         callbacks.onStarred(map);
       },
-      err => handleFirestoreError(err, OperationType.LIST, `users/${uid}/starred`)
+      err => logFirestoreListenerError(err, `users/${uid}/starred`, callbacks.onListenerError)
     )
   );
 }

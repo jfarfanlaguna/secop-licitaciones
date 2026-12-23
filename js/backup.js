@@ -3,16 +3,27 @@
    (Capa 2 · sin dependencia de app.js ni acceso directo a FirebaseBridge)
    ========================================================================== */
 
-import { getBogotaDateISO } from './security.js?v=14';
-import { state } from './state.js?v=14';
+import { getBogotaDateISO } from './security.js?v=15';
+import { state } from './state.js?v=15';
+
+function stripInternalDocIdMap(map) {
+  const clean = {};
+  Object.entries(map || {}).forEach(([k, v]) => {
+    if (v && typeof v === 'object' && !Array.isArray(v)) {
+      const { _docId, ...rest } = v;
+      clean[k] = rest;
+    }
+  });
+  return clean;
+}
 
 export function exportarRespaldoJSON({ showToast } = {}) {
   const payload = {
     version: 5,
     fecha: new Date().toISOString(),
-    guardados: state.guardadosMap,
+    guardados: stripInternalDocIdMap(state.guardadosMap),
     favoritos: state.starredMap,
-    papelera: state.trashMap,
+    papelera: stripInternalDocIdMap(state.trashMap),
     carpetas: state.carpetasList,
     perfiles: state.presetsList
   };

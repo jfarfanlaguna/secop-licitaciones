@@ -2,8 +2,8 @@
    js/export-csv.js — Exportación CSV con carga diferida y defensa CSV Injection
    ========================================================================== */
 
-import { neutralizeCsvCell, getBogotaDateISO } from './security.js?v=14';
-import { extraerEnlace } from './secop-api.js?v=14';
+import { neutralizeCsvCell, getBogotaDateISO } from './security.js?v=15';
+import { extraerEnlace } from './secop-api.js?v=15';
 
 export function exportarRegistrosCSV(registros, origen = 'contratos') {
   if (!Array.isArray(registros) || registros.length === 0) {
@@ -44,7 +44,7 @@ export function exportarRegistrosCSV(registros, origen = 'contratos') {
     const valorAdjSafe = Number.isFinite(valorAdj) && valorAdj > 0 ? String(Math.round(valorAdj)) : '0';
 
     return [
-      neutralizeCsvCell(r._portal === 'S1' ? 'SECOP I' : 'SECOP II'),
+      neutralizeCsvCell(r._portal === 'S1' ? 'SECOP 1' : 'SECOP 2'),
       neutralizeCsvCell(r.id_del_proceso),
       neutralizeCsvCell(r.referencia_del_proceso),
       neutralizeCsvCell(r.entidad),
