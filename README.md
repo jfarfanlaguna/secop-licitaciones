@@ -4,14 +4,19 @@ Plataforma SaaS estática para búsqueda, perfiles personalizados y seguimiento 
 
 ## Fuentes oficiales de datos (Datos Abiertos Colombia)
 
-- **SECOP II (`S2`)**: [`p6dx-8zbt`](https://www.datos.gov.co/Estad-sticas-Nacionales/SECOP-II-Procesos-de-Contrataci-n/p6dx-8zbt) en `datos.gov.co`.
+- **SECOP II (`S2`)**: [`p6dx-8zbt`](https://www.datos.gov.co/Estad-sticas-Nacionales/SECOP-II-Procesos-de-Contrataci-n/p6dx-8zbt) (procesos) enriquecido bajo demanda con [`jbjy-vk9h`](https://www.datos.gov.co/Gastos-Gubernamentales/SECOP-II-Contratos-Electr-nicos/jbjy-vk9h) (contratos electrónicos) en `datos.gov.co`.
 - **SECOP I (`S1`)**: [`f789-7hwg`](https://www.datos.gov.co/Estad-sticas-Nacionales/SECOP-I-Procesos-de-Compra-P-blica/f789-7hwg) en `datos.gov.co`.
 - **Soporte opcional de Socrata App Token**: Puedes aumentar las cuotas de consulta configurando `window.__SECOP_APP_TOKEN` o `localStorage.setItem('secop_socrata_app_token', 'TU_TOKEN')` (nunca se incluyen tokens privados en el repositorio).
 
 ## Funcionalidades y arquitectura actual
 
-- **Portada comercial y modelo de suscripción**: Plan único mensual y anual (10 meses cobrados en lugar de 12), indicadores editables, sección *Nosotros*, contacto (`lakendew@gmail.com`) y documentos legales (*Política de privacidad*, *Términos y condiciones* y *Política de cookies*) gestionados en vivo desde `/siteConfig/public`.
-- **Acceso autenticado con Google y sincronización en la nube**: Cada usuario almacena de forma privada y aislada sus seguimientos, perfiles de búsqueda, carpetas (`/folders`), favoritos (`/starred`) y papelera (`/trash`) en Cloud Firestore, con persistencia local multi-pestaña (`persistentLocalCache`).
+- **Arquitectura modular en ES Modules nativos (0 build)**:
+  - **Capa 0 (catálogos y estado)**: `js/catalogs.js`, `js/state.js`.
+  - **Capa 1 (seguridad, datos y configuración)**: `js/security.js`, `js/secop-api.js`, `js/site-config.js`, `js/detail-modal.js`, `js/export-csv.js`.
+  - **Capa 2 (renderizado UI y flujos desacoplados)**: `js/render-table.js`, `js/render-crm.js`, `js/wizard.js`, `js/backup.js`.
+  - **Capa 3 (orquestador y puente cloud)**: `app.js`, `firebase-client.js`, `js/boot-hint.js`.
+- **Portada comercial y modelo de suscripción**: Plan único mensual y anual (10 meses cobrados en lugar de 12), vista previa en vivo de procesos recientes, sección *Nosotros*, contacto (`lakendew@gmail.com`) y documentos legales (*Política de privacidad*, *Términos y condiciones* y *Política de cookies*) gestionados en vivo desde `/siteConfig/public`.
+- **Acceso autenticado con Google, sesión única y sincronización en la nube**: Cada usuario almacena de forma privada y aislada sus seguimientos, perfiles de búsqueda, carpetas (`/folders`), favoritos (`/starred`) y papelera (`/trash`) en Cloud Firestore, con persistencia local multi-pestaña (`persistentLocalCache`) y control de **sesión única por dispositivo** (`activeSessionId`).
 - **Estructura lista para suscripción pagada**: Soporte preparado en `firebase-client.js` (`REQUIRE_ACTIVE_SUB`) y `firestore.rules` mediante Custom Claim `activeSub == true` o documento `/subscriptions/{uid}` de solo lectura para el cliente (escritura exclusiva de webhook/backend Wompi o Mercado Pago).
 - **Panel de administración sin contraseñas fijas**: Acceso mediante `Ctrl+Shift+A` o desde *Mi cuenta*, protegido del lado del servidor con Firebase Auth Custom Claim `admin == true` (ver [`scripts/set-admin-claim.mjs`](scripts/set-admin-claim.mjs)) y lista `/siteConfig/admins`.
 - **Rendimiento y caché SWR**:
@@ -29,7 +34,7 @@ Las consultas directas a la API pública de Socrata (`datos.gov.co`) suelen tard
 2. **Base de datos indexada**: Upsert en **Cloudflare D1** (SQLite con índice FTS5) o **Supabase Postgres** (índices GIN `pg_trgm` sobre `entidad`, `objeto`, `unspsc`, `departamento`, `fecha_publicacion`).
 3. **API de búsqueda ultrarrápida**: Un endpoint ligero (Cloudflare Worker / Edge Function) sirve páginas de 50 resultados en ~50–150 ms con validación de token Firebase Auth y verificación de suscripción activa, dejando a `datos.gov.co` solo como respaldo para el detalle completo bajo demanda.
 
-> **Nota sobre empaquetado (Vite):** El sitio se mantiene en ES Modules nativos sin paso de compilación obligatorio para preservar el despliegue directo e inmediato en GitHub Pages. Si más adelante migras a Cloudflare Pages o deseas minificación/tree-shaking automático de Firebase y hashes de caché en lugar de `?v=7`, conviene introducir Vite en un PR dedicado con flujo de GitHub Actions (`npm run build` → `dist/`).
+> **Nota sobre empaquetado (Vite):** El sitio se mantiene en ES Modules nativos sin paso de compilación obligatorio para preservar el despliegue directo e inmediato en GitHub Pages. Si más adelante migras a Cloudflare Pages o deseas minificación/tree-shaking automático de Firebase y hashes de caché en lugar de `?v=12`, conviene introducir Vite en un PR dedicado con flujo de GitHub Actions (`npm run build` → `dist/`).
 
 ## Uso local
 
