@@ -3,8 +3,8 @@
    (Capa 2 · sin dependencia de app.js ni acceso directo a FirebaseBridge)
    ========================================================================== */
 
-import { getBogotaDateISO } from './security.js?v=15';
-import { state } from './state.js?v=15';
+import { getBogotaDateISO } from './security.js?v=16';
+import { state } from './state.js?v=16';
 
 function stripInternalDocIdMap(map) {
   const clean = {};
@@ -17,6 +17,14 @@ function stripInternalDocIdMap(map) {
   return clean;
 }
 
+function stripInternalDocIdList(list) {
+  return (Array.isArray(list) ? list : []).map(item => {
+    if (!item || typeof item !== 'object') return item;
+    const { _docId, ...rest } = item;
+    return rest;
+  });
+}
+
 export function exportarRespaldoJSON({ showToast } = {}) {
   const payload = {
     version: 5,
@@ -25,7 +33,7 @@ export function exportarRespaldoJSON({ showToast } = {}) {
     favoritos: state.starredMap,
     papelera: stripInternalDocIdMap(state.trashMap),
     carpetas: state.carpetasList,
-    perfiles: state.presetsList
+    perfiles: stripInternalDocIdList(state.presetsList)
   };
   const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
   const url = URL.createObjectURL(blob);

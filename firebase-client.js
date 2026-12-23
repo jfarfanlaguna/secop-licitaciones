@@ -35,11 +35,11 @@ import {
 } from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js';
 
 import {
-  validateExternalUrl,
+  sanitizeOfficialUrl,
   shortDeterministicHash,
   getBogotaDateISO,
   EMAIL_REGEX
-} from './js/security.js?v=15';
+} from './js/security.js?v=16';
 
 /* ==========================================================================
    CONFIGURACIÓN DIRECTA (sin fetch bloqueante al arranque)
@@ -120,12 +120,7 @@ function resolveDocId(rawKey, docIdOverride = '') {
 
 const starredDocIdMap = new Map();
 const folderDocIdMap = new Map();
-
-function sanitizeOfficialUrl(url) {
-  const s = clampStr(url, 1000);
-  if (!s) return '';
-  return validateExternalUrl(s, '');
-}
+const profileDocIdMap = new Map();
 
 function sanitizeChecklist(chk) {
   const out = {};
@@ -208,6 +203,7 @@ function clearListeners() {
   activeUnsubs = [];
   starredDocIdMap.clear();
   folderDocIdMap.clear();
+  profileDocIdMap.clear();
 }
 
 /**
@@ -544,7 +540,9 @@ function buildTrackedPayload(uid, processKey, item) {
 }
 
 function buildProfilePayload(uid, profile) {
-  const pid = safeDocId(profile.id || `preset_${Date.now()}`);
+  const rawId = profile && profile.id ? String(profile.id).trim() : '';
+  const existingDocId = (profile && profile._docId) || (rawId && profileDocIdMap.get(rawId)) || '';
+  const pid = resolveDocId(rawId || `preset_${Date.now()}`, existingDocId).slice(0, 80);
   const rawPortals = Array.isArray(profile.portals)
     ? profile.portals.filter(p => p === 'S1' || p === 'S2')
     : ['S2', 'S1'];
@@ -671,14 +669,17 @@ async function batchSaveProfiles(uid, profiles, deleteIds = []) {
     const { pid, payload } = buildProfilePayload(uid, p);
     ops.push({ type: 'set', ref: doc(db, 'users', uid, 'profiles', pid), data: payload });
   });
-  deleteIds.forEach(id => {
-    ops.push({ type: 'delete', ref: doc(db, 'users', uid, 'profiles', safeDocId(id)) });
+  deleteIds.forEach(entry => {
+    const pid = typeof entry === 'object' && entry
+      ? resolveDocId(entry.id, entry.docId || profileDocIdMap.get(entry.id))
+      : resolveDocId(entry, profileDocIdMap.get(entry));
+    ops.push({ type: 'delete', ref: doc(db, 'users', uid, 'profiles', pid) });
   });
   await commitBatchOperations(ops, `users/${uid}/profiles`);
 }
 
-async function deleteSearchProfile(uid, profileId) {
-  const pid = safeDocId(profileId);
+async function deleteSearchProfile(uid, profileId, docIdOverride = '') {
+  const pid = resolveDocId(profileId, docIdOverride || profileDocIdMap.get(profileId));
   const path = `users/${uid}/profiles/${pid}`;
   try {
     await deleteDoc(doc(db, 'users', uid, 'profiles', pid));
@@ -844,7 +845,7 @@ async function batchImportBackup(uid, {
   });
 
   obsoleteProfileIds.forEach(id => {
-    ops.push({ type: 'delete', ref: doc(db, 'users', uid, 'profiles', safeDocId(id)) });
+    ops.push({ type: 'delete', ref: doc(db, 'users', uid, 'profiles', resolveDocId(id, profileDocIdMap.get(id))) });
   });
 
   await commitBatchOperations(ops, `users/${uid}/import`);
@@ -930,10 +931,14 @@ function attachUserListeners(uid, callbacks) {
       query(collection(db, 'users', uid, 'profiles'), limit(100)),
       snap => {
         const list = [];
+        profileDocIdMap.clear();
         snap.forEach(d => {
           const data = d.data();
+          const pid = data.id || d.id;
+          profileDocIdMap.set(pid, d.id);
           list.push({
-            id: data.id || d.id,
+            id: pid,
+            _docId: d.id,
             nombre: data.nombre || 'Perfil',
             descripcion: data.descripcion || '',
             unspsc: data.unspsc || '',

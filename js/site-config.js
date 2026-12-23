@@ -7,7 +7,7 @@
      (excepción dinámica documentada: transform / --mx / --my según puntero)
    ========================================================================== */
 
-import { el, formatCop, EMAIL_REGEX } from './security.js?v=15';
+import { el, formatCop, EMAIL_REGEX } from './security.js?v=16';
 
 export const DEFAULT_SITE_CONFIG = Object.freeze({
   brandName: 'SECOP Licitaciones',

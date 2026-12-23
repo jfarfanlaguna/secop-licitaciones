@@ -113,6 +113,20 @@ export function validateExternalUrl(rawUrl, fallbackUrl = '') {
 }
 
 /**
+ * Valida una URL oficial para persistencia en Firestore: primero normaliza/valida
+ * esquema HTTPS y dominio oficial y LUEGO verifica el tope de longitud (<= maxLen)
+ * tras percent-encoding de `new URL().toString()`. Si excede, devuelve `''`.
+ */
+export function sanitizeOfficialUrl(rawUrl, maxLen = 1000) {
+  if (rawUrl == null) return '';
+  const trimmed = String(rawUrl).trim();
+  if (!trimmed) return '';
+  const validated = validateExternalUrl(trimmed, '');
+  if (!validated || validated.length > maxLen) return '';
+  return validated;
+}
+
+/**
  * Valida un enlace para atributos `href`: permite rutas relativas/hash,
  * URLs del mismo origen (`window.location.origin`), `mailto:` válidos o URLs oficiales externas.
  */

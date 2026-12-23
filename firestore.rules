@@ -193,10 +193,7 @@ service cloud.firestore {
 
     function isAuthenticated() {
       return request.auth != null &&
-        'firebase' in request.auth.token &&
-        request.auth.token.firebase is map &&
-        'sign_in_provider' in request.auth.token.firebase &&
-        request.auth.token.firebase.sign_in_provider == 'google.com';
+        request.auth.token.get(['firebase', 'sign_in_provider'], '') == 'google.com';
     }
 
     function isOwner(userId) {
@@ -286,6 +283,16 @@ service cloud.firestore {
         val.size() <= maxLen;
     }
 
+    // Lightweight string check for optional fields with minLen == 0 (paired with data.get(field, ''))
+    function isStr(val, maxLen) {
+      return val is string && val.size() <= maxLen;
+    }
+
+    // Lightweight number range check for optional non-negative numbers (paired with data.get(field, 0))
+    function isOptNonNegNum(val, maxVal) {
+      return val is number && val >= 0 && val <= maxVal;
+    }
+
     function isValidOptionalString(data, field, minLen, maxLen) {
       return !(field in data) || isValidString(data[field], minLen, maxLen);
     }
@@ -323,9 +330,9 @@ service cloud.firestore {
         url.matches('^https://([a-zA-Z0-9-]+\\.)*(secop\\.gov\\.co|contratos\\.gov\\.co|colombiacompra\\.gov\\.co|datos\\.gov\\.co)(:[0-9]{1,5})?(/.*)?$');
     }
 
-    function isValidOptionalUrl(data, field) {
-      return !(field in data) ||
-        (data[field] is string && (data[field] == '' || isValidUrl(data[field])));
+    // Paired with data.get(field, ''): absent or empty string passes; non-string fails isValidUrl
+    function isValidOptionalUrl(url) {
+      return url == '' || isValidUrl(url);
     }
 
     function isValidPortal(portal) {
@@ -345,7 +352,6 @@ service cloud.firestore {
 
     function isValidChecklist(checklist) {
       return checklist is map &&
-        checklist.keys().size() <= 10 &&
         checklist.keys().hasOnly([
           'previos',
           'pliego',
@@ -354,12 +360,12 @@ service cloud.firestore {
           'economica',
           'cargue'
         ]) &&
-        (!('previos' in checklist) || checklist.previos is bool) &&
-        (!('pliego' in checklist) || checklist.pliego is bool) &&
-        (!('rup' in checklist) || checklist.rup is bool) &&
-        (!('poliza' in checklist) || checklist.poliza is bool) &&
-        (!('economica' in checklist) || checklist.economica is bool) &&
-        (!('cargue' in checklist) || checklist.cargue is bool);
+        checklist.get('previos', true) is bool &&
+        checklist.get('pliego', true) is bool &&
+        checklist.get('rup', true) is bool &&
+        checklist.get('poliza', true) is bool &&
+        checklist.get('economica', true) is bool &&
+        checklist.get('cargue', true) is bool;
     }
 
     // ===============================================================
@@ -367,8 +373,9 @@ service cloud.firestore {
     // ===============================================================
 
     function isValidUserProfile(data, userId) {
-      return data.keys().hasAll(['uid', 'displayName', 'updatedAt']) &&
-        data.keys().hasOnly(['uid', 'displayName', 'activeSessionId', 'updatedAt']) &&
+      let keys = data.keys();
+      return keys.hasAll(['uid', 'displayName', 'updatedAt']) &&
+        keys.hasOnly(['uid', 'displayName', 'activeSessionId', 'updatedAt']) &&
         uidUnchanged(data, userId) &&
         isValidString(data.displayName, 1, 100) &&
         isValidOptionalString(data, 'activeSessionId', 8, 128) &&
@@ -376,7 +383,8 @@ service cloud.firestore {
     }
 
     function isValidTrackedProcess(data, userId) {
-      return data.keys().hasAll([
+      let keys = data.keys();
+      return keys.hasAll([
           'ownerId',
           'processKey',
           'portal',
@@ -385,7 +393,7 @@ service cloud.firestore {
           'estadoSeguimiento',
           'updatedAt'
         ]) &&
-        data.keys().hasOnly([
+        keys.hasOnly([
           'ownerId',
           'processKey',
           'portal',
@@ -422,47 +430,40 @@ service cloud.firestore {
         ownerIdMatches(data, userId) &&
         isValidString(data.processKey, 1, 200) &&
         isValidPortal(data.portal) &&
-        isValidOptionalString(data, 'id_del_proceso', 0, 150) &&
-        isValidOptionalString(data, 'referencia_del_proceso', 0, 200) &&
+        isStr(data.get('id_del_proceso', ''), 150) &&
+        isStr(data.get('referencia_del_proceso', ''), 200) &&
         isValidString(data.entidad, 1, 300) &&
-        isValidOptionalString(data, 'nit_entidad', 0, 50) &&
-        isValidOptionalString(data, 'departamento_entidad', 0, 100) &&
-        isValidOptionalString(data, 'ciudad_entidad', 0, 100) &&
+        isStr(data.get('nit_entidad', ''), 50) &&
+        isStr(data.get('departamento_entidad', ''), 100) &&
+        isStr(data.get('ciudad_entidad', ''), 100) &&
         isValidString(data.nombre_del_procedimiento, 1, 1000) &&
-        isValidOptionalString(data, 'descripci_n_del_procedimiento', 0, 2500) &&
-        isValidOptionalString(data, 'fase', 0, 150) &&
-        isValidOptionalString(data, 'modalidad_de_contratacion', 0, 200) &&
-        isValidOptionalString(data, 'tipo_de_contrato', 0, 150) &&
-        isValidOptionalString(data, 'codigo_principal_de_categoria', 0, 80) &&
-        (!('precio_base' in data) || (
-          data.precio_base is number &&
-          data.precio_base >= 0 &&
-          data.precio_base <= 1000000000000000
-        )) &&
-        isValidOptionalString(data, 'duracion_texto', 0, 100) &&
-        isValidOptionalString(data, 'fecha_de_publicacion_del', 0, 40) &&
-        isValidOptionalString(data, 'fecha_de_ultima_publicaci', 0, 40) &&
-        isValidOptionalString(data, 'fecha_de_recepcion_de', 0, 40) &&
-        isValidOptionalString(data, 'adjudicado', 0, 40) &&
-        (!('valor_adjudicado' in data) || (
-          data.valor_adjudicado is number &&
-          data.valor_adjudicado >= 0 &&
-          data.valor_adjudicado <= 1000000000000000
-        )) &&
-        isValidOptionalString(data, 'contratista', 0, 300) &&
-        isValidOptionalUrl(data, 'url_oficial') &&
+        isStr(data.get('descripci_n_del_procedimiento', ''), 2500) &&
+        isStr(data.get('fase', ''), 150) &&
+        isStr(data.get('modalidad_de_contratacion', ''), 200) &&
+        isStr(data.get('tipo_de_contrato', ''), 150) &&
+        isStr(data.get('codigo_principal_de_categoria', ''), 80) &&
+        isOptNonNegNum(data.get('precio_base', 0), 1000000000000000) &&
+        isStr(data.get('duracion_texto', ''), 100) &&
+        isStr(data.get('fecha_de_publicacion_del', ''), 40) &&
+        isStr(data.get('fecha_de_ultima_publicaci', ''), 40) &&
+        isStr(data.get('fecha_de_recepcion_de', ''), 40) &&
+        isStr(data.get('adjudicado', ''), 40) &&
+        isOptNonNegNum(data.get('valor_adjudicado', 0), 1000000000000000) &&
+        isStr(data.get('contratista', ''), 300) &&
+        isValidOptionalUrl(data.get('url_oficial', '')) &&
         isValidEstadoSeguimiento(data.estadoSeguimiento) &&
-        isValidOptionalString(data, 'notaSeguimiento', 0, 2000) &&
-        isValidOptionalString(data, 'carpeta', 0, 100) &&
-        isValidOptionalString(data, 'fechaRecordatorio', 0, 20) &&
+        isStr(data.get('notaSeguimiento', ''), 2000) &&
+        isStr(data.get('carpeta', ''), 100) &&
+        isStr(data.get('fechaRecordatorio', ''), 20) &&
         (!('checklist' in data) || isValidChecklist(data.checklist)) &&
-        isValidOptionalString(data, 'novedad', 0, 500) &&
-        isValidOptionalString(data, 'fechaGuardado', 0, 20) &&
+        isStr(data.get('novedad', ''), 500) &&
+        isStr(data.get('fechaGuardado', ''), 20) &&
         data.updatedAt == request.time;
     }
 
     function isValidSearchProfile(data, userId, profileId) {
-      return data.keys().hasAll([
+      let keys = data.keys();
+      return keys.hasAll([
           'ownerId',
           'id',
           'nombre',
@@ -470,7 +471,7 @@ service cloud.firestore {
           'fija',
           'updatedAt'
         ]) &&
-        data.keys().hasOnly([
+        keys.hasOnly([
           'ownerId',
           'id',
           'nombre',
@@ -492,33 +493,34 @@ service cloud.firestore {
         isValidString(data.id, 1, 80) &&
         data.id == profileId &&
         isValidString(data.nombre, 1, 120) &&
-        isValidOptionalString(data, 'descripcion', 0, 400) &&
-        isValidOptionalString(data, 'unspsc', 0, 500) &&
-        isValidOptionalString(data, 'query', 0, 200) &&
+        isStr(data.get('descripcion', ''), 400) &&
+        isStr(data.get('unspsc', ''), 500) &&
+        isStr(data.get('query', ''), 200) &&
         data.portals is list &&
         data.portals.size() >= 1 &&
         data.portals.size() <= 4 &&
         data.portals.hasOnly(['S1', 'S2']) &&
-        isValidOptionalString(data, 'depto', 0, 80) &&
-        isValidOptionalString(data, 'ciudad', 0, 80) &&
-        isValidOptionalString(data, 'modalidad', 0, 120) &&
-        isValidOptionalString(data, 'tipo', 0, 80) &&
-        isValidOptionalString(data, 'minPrice', 0, 30) &&
-        isValidOptionalString(data, 'maxPrice', 0, 30) &&
-        isValidOptionalString(data, 'fecha', 0, 10) &&
+        isStr(data.get('depto', ''), 80) &&
+        isStr(data.get('ciudad', ''), 80) &&
+        isStr(data.get('modalidad', ''), 120) &&
+        isStr(data.get('tipo', ''), 80) &&
+        isStr(data.get('minPrice', ''), 30) &&
+        isStr(data.get('maxPrice', ''), 30) &&
+        isStr(data.get('fecha', ''), 10) &&
         data.fija is bool &&
         data.updatedAt == request.time;
     }
 
     function isValidTrashedProcess(data, userId) {
-      return data.keys().hasAll([
+      let keys = data.keys();
+      return keys.hasAll([
           'ownerId',
           'processKey',
           'portal',
           'entidad',
           'updatedAt'
         ]) &&
-        data.keys().hasOnly([
+        keys.hasOnly([
           'ownerId',
           'processKey',
           'portal',
@@ -532,20 +534,21 @@ service cloud.firestore {
         isValidString(data.processKey, 1, 200) &&
         isValidPortal(data.portal) &&
         isValidString(data.entidad, 1, 300) &&
-        isValidOptionalString(data, 'referencia_del_proceso', 0, 200) &&
-        isValidOptionalString(data, 'nombre_del_procedimiento', 0, 500) &&
-        isValidOptionalString(data, 'fechaPapelera', 0, 20) &&
+        isStr(data.get('referencia_del_proceso', ''), 200) &&
+        isStr(data.get('nombre_del_procedimiento', ''), 500) &&
+        isStr(data.get('fechaPapelera', ''), 20) &&
         data.updatedAt == request.time;
     }
 
     function isValidUserFolder(data, userId, folderId) {
-      return data.keys().hasAll([
+      let keys = data.keys();
+      return keys.hasAll([
           'ownerId',
           'id',
           'name',
           'updatedAt'
         ]) &&
-        data.keys().hasOnly([
+        keys.hasOnly([
           'ownerId',
           'id',
           'name',
@@ -559,12 +562,13 @@ service cloud.firestore {
     }
 
     function isValidStarredProcess(data, userId) {
-      return data.keys().hasAll([
+      let keys = data.keys();
+      return keys.hasAll([
           'ownerId',
           'processKey',
           'updatedAt'
         ]) &&
-        data.keys().hasOnly([
+        keys.hasOnly([
           'ownerId',
           'processKey',
           'updatedAt'
@@ -575,7 +579,8 @@ service cloud.firestore {
     }
 
     function isValidSiteConfig(data) {
-      return data.keys().hasAll([
+      let keys = data.keys();
+      return keys.hasAll([
           'brandName',
           'heroTitle',
           'heroSubtitle',
@@ -590,7 +595,7 @@ service cloud.firestore {
           'updatedAt',
           'updatedBy'
         ]) &&
-        data.keys().hasOnly([
+        keys.hasOnly([
           'brandName',
           'heroTitle',
           'heroSubtitle',
@@ -625,14 +630,14 @@ service cloud.firestore {
         isValidEmail(data.contactEmail) &&
         isValidString(data.aboutTitle, 1, 120) &&
         isValidString(data.aboutText, 1, 3000) &&
-        isValidOptionalString(data, 'stat1Value', 0, 40) &&
-        isValidOptionalString(data, 'stat1Label', 0, 80) &&
-        isValidOptionalString(data, 'stat2Value', 0, 40) &&
-        isValidOptionalString(data, 'stat2Label', 0, 80) &&
-        isValidOptionalString(data, 'stat3Value', 0, 40) &&
-        isValidOptionalString(data, 'stat3Label', 0, 80) &&
-        isValidOptionalString(data, 'stat4Value', 0, 40) &&
-        isValidOptionalString(data, 'stat4Label', 0, 80) &&
+        isStr(data.get('stat1Value', ''), 40) &&
+        isStr(data.get('stat1Label', ''), 80) &&
+        isStr(data.get('stat2Value', ''), 40) &&
+        isStr(data.get('stat2Label', ''), 80) &&
+        isStr(data.get('stat3Value', ''), 40) &&
+        isStr(data.get('stat3Label', ''), 80) &&
+        isStr(data.get('stat4Value', ''), 40) &&
+        isStr(data.get('stat4Label', ''), 80) &&
         isValidString(data.privacyPolicy, 1, 20000) &&
         isValidString(data.termsConditions, 1, 20000) &&
         isValidString(data.cookiesPolicy, 1, 20000) &&
@@ -642,12 +647,13 @@ service cloud.firestore {
     }
 
     function isValidAdminAccess(data) {
-      return data.keys().hasAll([
+      let keys = data.keys();
+      return keys.hasAll([
           'adminEmails',
           'updatedAt',
           'updatedBy'
         ]) &&
-        data.keys().hasOnly([
+        keys.hasOnly([
           'adminEmails',
           'updatedAt',
           'updatedBy'
@@ -681,8 +687,8 @@ service cloud.firestore {
         allow update: if isOwner(userId) &&
           isValidTrackedProcess(request.resource.data, userId) &&
           ownerIdNotModified(userId) &&
-          request.resource.data.processKey == resource.data.processKey &&
-          request.resource.data.portal == resource.data.portal;
+          resource.data.get('processKey', request.resource.data.processKey) == request.resource.data.processKey &&
+          resource.data.get('portal', request.resource.data.portal) == request.resource.data.portal;
         allow delete: if isOwner(userId);
       }
 
@@ -693,7 +699,7 @@ service cloud.firestore {
         allow update: if isOwner(userId) &&
           isValidSearchProfile(request.resource.data, userId, profileId) &&
           ownerIdNotModified(userId) &&
-          request.resource.data.id == resource.data.id;
+          resource.data.get('id', profileId) == request.resource.data.id;
         allow delete: if isOwner(userId);
       }
 
@@ -704,8 +710,8 @@ service cloud.firestore {
         allow update: if isOwner(userId) &&
           isValidTrashedProcess(request.resource.data, userId) &&
           ownerIdNotModified(userId) &&
-          request.resource.data.processKey == resource.data.processKey &&
-          request.resource.data.portal == resource.data.portal;
+          resource.data.get('processKey', request.resource.data.processKey) == request.resource.data.processKey &&
+          resource.data.get('portal', request.resource.data.portal) == request.resource.data.portal;
         allow delete: if isOwner(userId);
       }
 
@@ -716,7 +722,7 @@ service cloud.firestore {
         allow update: if isOwner(userId) &&
           isValidUserFolder(request.resource.data, userId, folderId) &&
           ownerIdNotModified(userId) &&
-          request.resource.data.id == resource.data.id;
+          resource.data.get('id', folderId) == request.resource.data.id;
         allow delete: if isOwner(userId);
       }
 
@@ -727,7 +733,7 @@ service cloud.firestore {
         allow update: if isOwner(userId) &&
           isValidStarredProcess(request.resource.data, userId) &&
           ownerIdNotModified(userId) &&
-          request.resource.data.processKey == resource.data.processKey;
+          resource.data.get('processKey', request.resource.data.processKey) == request.resource.data.processKey;
         allow delete: if isOwner(userId);
       }
 

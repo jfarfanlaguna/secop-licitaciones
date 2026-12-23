@@ -13,7 +13,7 @@ import {
   formatCop,
   formatCopCompact,
   getBogotaDateISO
-} from './js/security.js?v=15';
+} from './js/security.js?v=16';
 
 import {
   fetchContractsPage,
@@ -25,7 +25,7 @@ import {
   obtenerIdDetalle,
   extraerEnlace,
   clasificarEstado
-} from './js/secop-api.js?v=15';
+} from './js/secop-api.js?v=16';
 
 import {
   applySiteConfigToDOM,
@@ -42,16 +42,16 @@ import {
   resetAdminDirtyState,
   initLandingInteractions,
   getSiteConfig
-} from './js/site-config.js?v=15';
+} from './js/site-config.js?v=16';
 
 import {
   MUNICIPIOS_POR_DEPTO,
   DEFAULT_PRESETS,
   VIEW_TITLES,
   portalLabel
-} from './js/catalogs.js?v=15';
+} from './js/catalogs.js?v=16';
 
-import { state, resetStateOnSignOut } from './js/state.js?v=15';
+import { state, resetStateOnSignOut } from './js/state.js?v=16';
 
 import {
   syncScopeLayoutContainers,
@@ -62,7 +62,7 @@ import {
   getFilteredAndSorted,
   renderTableDOM,
   bindTableDelegation
-} from './js/render-table.js?v=15';
+} from './js/render-table.js?v=16';
 
 import {
   renderCardsDOM,
@@ -74,7 +74,7 @@ import {
   abrirAnalisisUbicacion,
   obtenerAlertasActivas,
   abrirModalNotificaciones
-} from './js/render-crm.js?v=15';
+} from './js/render-crm.js?v=16';
 
 import {
   construirActividadesWizard,
@@ -84,12 +84,12 @@ import {
   cerrarWizardPerfil,
   irPasoWizard,
   readWizardProfileDraft
-} from './js/wizard.js?v=15';
+} from './js/wizard.js?v=16';
 
 import {
   exportarRespaldoJSON,
   importarRespaldoJSON
-} from './js/backup.js?v=15';
+} from './js/backup.js?v=16';
 
 /* ==========================================================================
    ESTADO INTERNO DEL ORQUESTADOR
@@ -103,9 +103,24 @@ let listenerPermDeniedNotified = false;
 const scopeRequestTokens = { todos: 0, perfiles: 0 };
 const scopeActiveQuerySig = { todos: '', perfiles: '' };
 
+function summarizeFirestorePath(path) {
+  const clean = String(path || '').replace(/^\/+|\/+$/g, '');
+  if (!clean) return 'firestore';
+  const parts = clean.split('/');
+  if (parts[0] === 'users') {
+    return parts[2] || 'users';
+  }
+  if (parts[0] === 'siteConfig') {
+    return parts[1] ? `siteConfig/${parts[1]}` : 'siteConfig';
+  }
+  return parts[0] || 'firestore';
+}
+
 function formatFirestoreActionError(err, fallbackMsg) {
   if (err && err.code === 'permission-denied') {
-    return 'Permiso denegado en Firestore. Verifica que firestore.rules esté publicado en secop-licitaciones-db.';
+    const op = err.operationType ? String(err.operationType) : 'write';
+    const col = summarizeFirestorePath(err.path);
+    return `Permiso denegado en Firestore [${op} · ${col}]. Verifica que firestore.rules esté publicado en secop-licitaciones-db.`;
   }
   return fallbackMsg;
 }
@@ -442,10 +457,11 @@ function conectarFirebaseBridge() {
     onSessionDisplaced() {
       showToast('Tu sesión se cerró porque se inició sesión en otro dispositivo. Solo se permite un dispositivo activo a la vez.', 'warn');
     },
-    onListenerError(code) {
+    onListenerError(code, path) {
       if (code === 'permission-denied' && !listenerPermDeniedNotified) {
         listenerPermDeniedNotified = true;
-        showToast('Permiso denegado en Firestore. Verifica que firestore.rules esté publicado en secop-licitaciones-db.', 'error');
+        const col = summarizeFirestorePath(path);
+        showToast(`Permiso denegado en Firestore [list · ${col}]. Verifica que firestore.rules esté publicado en secop-licitaciones-db.`, 'error');
       }
     },
     onSignedOut() {
@@ -635,7 +651,7 @@ async function abrirDetalleContrato(itemOrRef, { standalone = false } = {}) {
   }
 
   try {
-    const mod = await import('./js/detail-modal.js?v=15');
+    const mod = await import('./js/detail-modal.js?v=16');
     detailModuleRef = mod;
     await mod.openContractDetail({
       portal,
@@ -1052,6 +1068,10 @@ async function guardarPresetPersonalizado() {
   }
 
   if (editingId) {
+    const prevProfile = prevPresets.find(p => p.id === editingId);
+    if (prevProfile && prevProfile._docId) {
+      nuevoObj._docId = prevProfile._docId;
+    }
     state.presetsList = state.presetsList.map(p => (p.id === editingId ? nuevoObj : p));
   } else {
     state.presetsList.push(nuevoObj);
@@ -1063,10 +1083,10 @@ async function guardarPresetPersonalizado() {
     showToast(editingId ? `Perfil "${nuevoObj.nombre}" actualizado.` : `Perfil "${nuevoObj.nombre}" creado.`);
     cerrarWizardPerfil();
     seleccionarPerfilEnVista(nuevoObj.id);
-  } catch {
+  } catch (err) {
     state.presetsList = prevPresets;
     renderizarPerfiles();
-    showToast('No se pudo guardar el perfil.', 'error');
+    showToast(formatFirestoreActionError(err, 'No se pudo guardar el perfil.'), 'error');
   }
 }
 
@@ -1080,10 +1100,10 @@ async function toggleFijarPreset(id) {
   try {
     await window.FirebaseBridge.batchSaveProfiles(uid, changed);
     renderizarPerfiles();
-  } catch {
+  } catch (err) {
     state.presetsList = prevPresets;
     renderizarPerfiles();
-    showToast('No se pudo actualizar el perfil fijo.', 'error');
+    showToast(formatFirestoreActionError(err, 'No se pudo actualizar el perfil fijo.'), 'error');
   }
 }
 
@@ -1091,23 +1111,24 @@ async function eliminarPreset(id) {
   const uid = await ensureSignedIn();
   if (!uid) return;
   const prevPresets = state.presetsList.map(p => ({ ...p }));
+  const target = prevPresets.find(p => p.id === id);
   const prevActiveId = state.perfilState.activeId;
   state.presetsList = state.presetsList.filter(p => p.id !== id);
   if (state.perfilState.activeId === id) {
     state.perfilState.activeId = null;
   }
   try {
-    await window.FirebaseBridge.deleteSearchProfile(uid, id);
+    await window.FirebaseBridge.deleteSearchProfile(uid, id, target?._docId);
     renderizarPerfiles();
     if (state.presetsList.length > 0 && !state.perfilState.activeId) {
       seleccionarPerfilEnVista(state.presetsList[0].id);
     }
     showToast('Perfil eliminado.');
-  } catch {
+  } catch (err) {
     state.presetsList = prevPresets;
     state.perfilState.activeId = prevActiveId;
     renderizarPerfiles();
-    showToast('No se pudo eliminar el perfil.', 'error');
+    showToast(formatFirestoreActionError(err, 'No se pudo eliminar el perfil.'), 'error');
   }
 }
 
@@ -1121,10 +1142,10 @@ async function restaurarPresetsDefecto() {
     renderizarPerfiles();
     if (state.presetsList.length > 0) seleccionarPerfilEnVista(state.presetsList[0].id);
     showToast('Perfiles de ejemplo restaurados.');
-  } catch {
+  } catch (err) {
     state.presetsList = prevPresets;
     renderizarPerfiles();
-    showToast('No se pudieron restaurar los perfiles.', 'error');
+    showToast(formatFirestoreActionError(err, 'No se pudieron restaurar los perfiles.'), 'error');
   }
 }
 
@@ -1901,7 +1922,7 @@ async function exportarCSVSeguro(origen) {
   }
 
   try {
-    const { exportarRegistrosCSV } = await import('./js/export-csv.js?v=15');
+    const { exportarRegistrosCSV } = await import('./js/export-csv.js?v=16');
     const count = exportarRegistrosCSV(fuente, origen);
     showToast(`Archivo CSV exportado (${count} registros).`);
   } catch (err) {

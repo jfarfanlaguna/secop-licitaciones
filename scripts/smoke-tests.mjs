@@ -9,17 +9,18 @@ import assert from 'node:assert/strict';
 import {
   sanitizeSoqlValue,
   validateExternalUrl,
+  sanitizeOfficialUrl,
   neutralizeCsvCell,
   parseSecopDate,
   getBogotaDateISO,
   shortDeterministicHash
-} from '../js/security.js?v=15';
+} from '../js/security.js?v=16';
 
 import {
   mergeTrackedRecord,
   buildSecopIIListUrl,
   buildSecopIListUrl
-} from '../js/secop-api.js?v=15';
+} from '../js/secop-api.js?v=16';
 
 let passed = 0;
 let failed = 0;
@@ -182,6 +183,20 @@ test('buildSecopIListUrl genera cláusulas SoQL seguras para estado, contratista
   assert.ok(where.includes("upper(nom_razon_social_contratista) like upper('%Consultores Andinos%')"), `Falta filtro contratista S1: ${where}`);
   assert.ok(where.includes("upper(estado_del_proceso) like '%CONVOCAD%'"), `Falta filtro estado abierto S1: ${where}`);
   assert.ok(where.includes("id_clase like '811015%'") && !where.includes("id_familia like '811015%'"), `UNSPSC >4 dígitos debe usar solo id_clase: ${where}`);
+});
+
+/* 10. sanitizeOfficialUrl (post-encoding <= 1000 chars + S1::26-9-512794) */
+test('sanitizeOfficialUrl valida <= 1000 chars tras percent-encoding y acepta S1::26-9-512794', () => {
+  const s1Url = 'http://www.contratos.gov.co/consultas/detalleProceso.do?numConstancia=26-9-512794';
+  assert.equal(
+    sanitizeOfficialUrl(s1Url),
+    'https://www.contratos.gov.co/consultas/detalleProceso.do?numConstancia=26-9-512794'
+  );
+  // Raw length = 990 chars, pero al codificar espacios/acentos excede 1000 chars -> debe devolver ''
+  const rawUnder1000 = `https://www.contratos.gov.co/consultas/detalleProceso.do?q=${'á '.repeat(465)}`;
+  assert.ok(rawUnder1000.length <= 1000);
+  assert.equal(sanitizeOfficialUrl(rawUnder1000), '');
+  assert.equal(sanitizeOfficialUrl('https://evil.example.com/secop'), '');
 });
 
 console.log(`\nSmoke tests finalizados: ${passed} aprobadas, ${failed} fallidas.`);
