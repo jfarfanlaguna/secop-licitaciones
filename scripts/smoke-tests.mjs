@@ -1,0 +1,188 @@
+#!/usr/bin/env node
+/* ==========================================================================
+   scripts/smoke-tests.mjs — Pruebas automáticas ligeras (Node puro, 0 deps)
+   Ejecución: node scripts/smoke-tests.mjs
+   ========================================================================== */
+
+import assert from 'node:assert/strict';
+
+import {
+  sanitizeSoqlValue,
+  validateExternalUrl,
+  neutralizeCsvCell,
+  parseSecopDate,
+  getBogotaDateISO,
+  shortDeterministicHash
+} from '../js/security.js?v=14';
+
+import {
+  mergeTrackedRecord,
+  buildSecopIIListUrl,
+  buildSecopIListUrl
+} from '../js/secop-api.js?v=14';
+
+let passed = 0;
+let failed = 0;
+
+function test(name, fn) {
+  try {
+    fn();
+    passed++;
+    console.log(`✓ ${name}`);
+  } catch (err) {
+    failed++;
+    console.error(`✗ ${name}`);
+    console.error(`  ${err.message}`);
+  }
+}
+
+/* 1. sanitizeSoqlValue */
+test('sanitizeSoqlValue escapa comillas, barras invertidas y neutraliza comodines %/_', () => {
+  assert.equal(sanitizeSoqlValue("O'Connor\\test"), "O''Connor\\\\test");
+  const cleaned = sanitizeSoqlValue('100% seguro_ok');
+  assert.ok(!cleaned.includes('%') && !cleaned.includes('_'), `No debe contener % ni _: ${cleaned}`);
+  assert.equal(sanitizeSoqlValue('CO1.PCCNTR.123_45', 80, { allowWildcards: true }), 'CO1.PCCNTR.123_45');
+  assert.equal(sanitizeSoqlValue('a'.repeat(300), 20).length, 20);
+});
+
+/* 2. validateExternalUrl */
+test('validateExternalUrl permite solo HTTPS hacia dominios oficiales y bloquea esquemas/hosts inseguros', () => {
+  const ok1 = 'https://community.secop.gov.co/Public/Tendering/OpportunityDetail/Index?noticeUID=123';
+  const ok2 = 'https://www.contratos.gov.co/consultas/detalleProceso.do?numConstancia=1';
+  const ok3 = 'https://www.datos.gov.co/resource/p6dx-8zbt.json';
+  const ok4 = 'https://colombiacompra.gov.co/secop-ii';
+  assert.equal(validateExternalUrl(ok1, ''), ok1);
+  assert.equal(validateExternalUrl(ok2, ''), ok2);
+  assert.equal(validateExternalUrl(ok3, ''), ok3);
+  assert.equal(validateExternalUrl(ok4, ''), ok4);
+  // SECOP I legacy http:// en dominios oficiales se normaliza a https://
+  assert.equal(validateExternalUrl('http://community.secop.gov.co/test', ''), 'https://community.secop.gov.co/test');
+
+  assert.equal(validateExternalUrl('ftp://community.secop.gov.co/test', ''), '');
+  assert.equal(validateExternalUrl('javascript:alert(1)', ''), '');
+  assert.equal(validateExternalUrl('data:text/html,<script>alert(1)</script>', ''), '');
+  assert.equal(validateExternalUrl('https://evil.example.com/secop.gov.co', ''), '');
+});
+
+/* 3. neutralizeCsvCell */
+test('neutralizeCsvCell neutraliza fórmulas peligrosas (=, +, -, @) y escapa comillas', () => {
+  assert.equal(neutralizeCsvCell('=CMD("calc")'), `"'=CMD(""calc"")"`);
+  assert.equal(neutralizeCsvCell('+1+2'), `"'` + `+1+2"`);
+  assert.equal(neutralizeCsvCell('-SUM(A1:A2)'), `"'-SUM(A1:A2)"`);
+  assert.equal(neutralizeCsvCell('@SUM(1,2)'), `"'@SUM(1,2)"`);
+  assert.equal(neutralizeCsvCell('Alcaldía de "Neiva"'), `"Alcaldía de ""Neiva"""`);
+});
+
+/* 4. parseSecopDate */
+test('parseSecopDate normaliza espacio a T y aplica zona horaria Bogotá (-05:00)', () => {
+  const d1 = parseSecopDate('2026-05-15 14:30:00');
+  assert.ok(d1 instanceof Date && !Number.isNaN(d1.getTime()));
+  assert.equal(d1.toISOString(), '2026-05-15T19:30:00.000Z');
+
+  const d2 = parseSecopDate('2026-05-15T14:30:00');
+  assert.equal(d2.toISOString(), '2026-05-15T19:30:00.000Z');
+
+  assert.equal(parseSecopDate('fecha-invalida'), null);
+});
+
+/* 5. getBogotaDateISO */
+test('getBogotaDateISO devuelve fecha YYYY-MM-DD en zona America/Bogota', () => {
+  // 2026-05-16T02:30:00Z corresponde a 2026-05-15 21:30 en Bogotá (-05:00)
+  const iso = getBogotaDateISO(new Date('2026-05-16T02:30:00.000Z'));
+  assert.equal(iso, '2026-05-15');
+  assert.match(getBogotaDateISO(), /^\d{4}-\d{2}-\d{2}$/);
+});
+
+/* 6. shortDeterministicHash */
+test('shortDeterministicHash es determinístico y distingue cadenas distintas', () => {
+  const h1 = shortDeterministicHash('CO1.PCCNTR.12345');
+  const h2 = shortDeterministicHash('CO1.PCCNTR.12345');
+  const h3 = shortDeterministicHash('CO1.PCCNTR.12346');
+  assert.equal(h1, h2);
+  assert.notEqual(h1, h3);
+  assert.ok(h1.length >= 6);
+});
+
+/* 7. mergeTrackedRecord */
+test('mergeTrackedRecord no sobrescribe nit_entidad, duracion_texto ni valor_adjudicado con vacíos/ceros', () => {
+  const prev = {
+    entidad: 'GOBERNACIÓN DEL HUILA',
+    nit_entidad: '800103913',
+    duracion_texto: '6 Meses',
+    adjudicado: 'Sí',
+    valor_adjudicado: 250000000,
+    fase: 'Presentación de oferta',
+    _notaSeguimiento: 'Revisar póliza'
+  };
+  const fresh = {
+    entidad: 'GOBERNACIÓN DEL HUILA',
+    nit_entidad: '',
+    duracion_texto: '',
+    adjudicado: '',
+    valor_adjudicado: 0,
+    fase: 'Adjudicado',
+    contratista: 'INGENIERÍA HUILA S.A.S.'
+  };
+  const merged = mergeTrackedRecord(prev, fresh);
+  assert.equal(merged.nit_entidad, '800103913');
+  assert.equal(merged.duracion_texto, '6 Meses');
+  assert.equal(merged.adjudicado, 'Sí');
+  assert.equal(merged.valor_adjudicado, 250000000);
+  assert.equal(merged.fase, 'Adjudicado');
+  assert.equal(merged.contratista, 'INGENIERÍA HUILA S.A.S.');
+  assert.equal(merged._notaSeguimiento, 'Revisar póliza');
+});
+
+/* 8. buildSecopIIListUrl */
+test('buildSecopIIListUrl genera cláusulas SoQL seguras para estado, contratista y UNSPSC', () => {
+  const url = buildSecopIIListUrl({
+    q: 'acueducto',
+    depto: 'Huila',
+    ciudad: 'Neiva',
+    entidad: 'Alcaldía',
+    modalidad: 'SOLO_OFERTABLES',
+    tipoContrato: 'Obra',
+    estado: 'adjudicado',
+    contratista: 'Constructora Sur',
+    unspscCodes: ['8110'],
+    minPrice: '10000000',
+    maxPrice: '500000000',
+    diasVentana: '30'
+  }, 50, 0);
+
+  const parsed = new URL(url);
+  const where = parsed.searchParams.get('$where') || '';
+  assert.equal(parsed.origin, 'https://www.datos.gov.co');
+  assert.ok(where.includes("upper(nombre_del_proveedor) like upper('%Constructora Sur%')"), `Falta filtro contratista S2: ${where}`);
+  assert.ok(where.includes("upper(adjudicado) like 'SI%'"), `Falta filtro estado adjudicado S2: ${where}`);
+  assert.ok(where.includes("codigo_principal_de_categoria like 'V1.8110%'"), `Falta filtro UNSPSC S2: ${where}`);
+  assert.ok(where.includes('precio_base >= 10000000') && where.includes('precio_base <= 500000000'));
+});
+
+/* 9. buildSecopIListUrl */
+test('buildSecopIListUrl genera cláusulas SoQL seguras para estado, contratista e id_clase (>4 dígitos)', () => {
+  const url = buildSecopIListUrl({
+    q: 'interventoria',
+    depto: 'Huila',
+    ciudad: '',
+    entidad: '',
+    modalidad: 'TODAS',
+    tipoContrato: '',
+    estado: 'abierto',
+    contratista: 'Consultores Andinos',
+    unspscCodes: ['811015'],
+    minPrice: '',
+    maxPrice: '',
+    diasVentana: '30'
+  }, 50, 0);
+
+  const parsed = new URL(url);
+  const where = parsed.searchParams.get('$where') || '';
+  assert.equal(parsed.origin, 'https://www.datos.gov.co');
+  assert.ok(where.includes("upper(nom_razon_social_contratista) like upper('%Consultores Andinos%')"), `Falta filtro contratista S1: ${where}`);
+  assert.ok(where.includes("upper(estado_del_proceso) like '%CONVOCAD%'"), `Falta filtro estado abierto S1: ${where}`);
+  assert.ok(where.includes("id_clase like '811015%'") && !where.includes("id_familia like '811015%'"), `UNSPSC >4 dígitos debe usar solo id_clase: ${where}`);
+});
+
+console.log(`\nSmoke tests finalizados: ${passed} aprobadas, ${failed} fallidas.`);
+process.exit(failed ? 1 : 0);

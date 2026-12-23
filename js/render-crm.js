@@ -10,22 +10,22 @@ import {
   formatDateBogota,
   formatCop,
   formatCopCompact
-} from './security.js?v=13';
+} from './security.js?v=14';
 
 import {
   obtenerClaveUnica,
   extraerEnlace,
   clasificarEstado,
   calcularDiasHastaCierre
-} from './secop-api.js?v=13';
+} from './secop-api.js?v=14';
 
 import {
   DEFAULT_CHECKLIST,
   KANBAN_STAGES,
   portalLabel
-} from './catalogs.js?v=13';
+} from './catalogs.js?v=14';
 
-import { state } from './state.js?v=13';
+import { state } from './state.js?v=14';
 
 export function renderCardsDOM(lista, contenedorId, esVistaSeguimientos = false, actions = {}) {
   const contenedor = document.getElementById(contenedorId);
@@ -211,7 +211,7 @@ export function renderKanbanSeguimientos(lista, actions = {}) {
     );
 
     if (items.length === 0) {
-      col.appendChild(el('p', { className: 'box-card-desc', style: { textAlign: 'center', padding: '12px 0' }, text: 'Sin procesos en esta etapa' }));
+      col.appendChild(el('p', { className: 'box-card-desc kanban-empty-msg', text: 'Sin procesos en esta etapa' }));
     } else {
       items.forEach(it => {
         const clave = obtenerClaveUnica(it);
@@ -227,18 +227,17 @@ export function renderKanbanSeguimientos(lista, actions = {}) {
           el('div', { className: 'kanban-card' },
             el('div', { className: 'card-head-row' },
               el('span', { className: `portal-badge ${portal === 'S1' ? 's1' : 's2'} badge-xs`, text: portalLabel(portal) }),
-              el('strong', { style: { fontSize: '0.8rem', color: 'var(--sage-800)' }, text: formatCopCompact(it.precio_base) })
+              el('strong', { className: 'kanban-price', text: formatCopCompact(it.precio_base) })
             ),
             el('button', {
               type: 'button',
-              className: 'card-title-btn',
-              style: { fontSize: '0.8rem' },
+              className: 'card-title-btn kanban-title-btn',
               text: titleTxt,
               onClick: () => actions.onOpenDetail?.(it)
             }),
             el('div', { className: 'date-sub', text: it.entidad || '' }),
             it._carpeta
-              ? el('span', { className: 'tag tag-green', style: { width: 'fit-content' } }, svgUse('folder', { width: 12, height: 12 }), ` ${it._carpeta}`)
+              ? el('span', { className: 'tag tag-green kanban-folder-tag' }, svgUse('folder', { width: 12, height: 12 }), ` ${it._carpeta}`)
               : null,
             selStage
           )
@@ -298,7 +297,7 @@ export function renderizarFlyoutCarpetas(actions = {}) {
 
   const guardados = Object.values(state.guardadosMap);
   if (state.carpetasList.length === 0) {
-    body.appendChild(el('p', { className: 'box-card-desc', style: { padding: '12px' }, text: 'Sin carpetas todavía.' }));
+    body.appendChild(el('p', { className: 'box-card-desc flyout-empty-msg', text: 'Sin carpetas todavía.' }));
     return;
   }
 
@@ -318,7 +317,7 @@ export function renderizarFlyoutCarpetas(actions = {}) {
         el('div', { className: 'flyout-item-title' }, svgUse('folder', { width: 14, height: 14 }), ` ${c}`),
         el('div', { className: 'flyout-item-sub', text: `${cnt} proceso(s)` })
       ),
-      el('span', { style: { color: 'var(--brand-accent)', fontWeight: '700' }, text: '›' })
+      el('span', { className: 'flyout-chevron', text: '›' })
       )
     );
   });
@@ -348,11 +347,11 @@ export function renderPapelera(actions = {}) {
       el('div', { className: 'card-item' },
         el('div', { className: 'card-head-row' },
           el('div', null,
-            el('span', { className: `portal-badge ${portal === 'S1' ? 's1' : 's2'}`, style: { marginRight: '6px' }, text: portalLabel(portal) }),
+            el('span', { className: `portal-badge ${portal === 'S1' ? 's1' : 's2'} trash-portal-badge`, text: portalLabel(portal) }),
             el('strong', { text: it.entidad || 'N/D' }),
             document.createTextNode(' · '),
             el('span', { className: 'code-cell', text: it.referencia_del_proceso || '' }),
-            el('div', { className: 'card-meta-line', style: { marginTop: '4px' }, text: it.nombre_del_procedimiento || '' })
+            el('div', { className: 'card-meta-line trash-meta-line', text: it.nombre_del_procedimiento || '' })
           ),
           el('button', {
             type: 'button',
@@ -379,13 +378,13 @@ export function abrirAnalisisEntidad(entidad, scope, actions = {}) {
   body.textContent = '';
 
   body.appendChild(
-    el('p', { style: { margin: '0 0 10px' } },
+    el('p', { className: 'analysis-lead' },
       el('strong', { text: 'Entidad: ' }),
       document.createTextNode(entidad)
     )
   );
   body.appendChild(
-    el('div', { className: 'detail-kpi-grid', style: { marginBottom: '14px' } },
+    el('div', { className: 'detail-kpi-grid analysis-kpi-grid' },
       el('div', { className: 'detail-kpi-box' },
         el('span', { className: 'detail-field-label', text: 'Procesos en página' }),
         el('strong', { className: 'detail-kpi-num', text: String(delMismo.length) }),
@@ -422,20 +421,20 @@ export function abrirAnalisisUbicacion(depto, ciudad, scope, actions = {}) {
   body.textContent = '';
 
   body.appendChild(
-    el('p', { style: { margin: '0 0 8px', display: 'flex', alignItems: 'center', gap: '6px' } },
+    el('p', { className: 'analysis-loc-head' },
       svgUse('loc', { width: 15, height: 15 }),
       el('strong', { text: 'Ubicación:' }),
       document.createTextNode(`${depto || 'Colombia'}${ciudad ? ` · ${ciudad}` : ''}`)
     )
   );
   body.appendChild(
-    el('p', { style: { margin: '0 0 6px' } },
+    el('p', { className: 'analysis-stat-line' },
       document.createTextNode('• Procesos visibles en este departamento: '),
       el('strong', { text: String(mismos.length) })
     )
   );
   body.appendChild(
-    el('p', { style: { margin: '0 0 14px' } },
+    el('p', { className: 'analysis-stat-last' },
       document.createTextNode('• Cuantía total visible: '),
       el('strong', { text: formatCop(suma) })
     )
@@ -498,8 +497,8 @@ export function abrirModalNotificaciones() {
   } else {
     alertas.forEach(a => {
       body.appendChild(
-        el('div', { className: 'box-card', style: { padding: '12px', marginBottom: '10px', gap: '4px' } },
-          el('div', { style: { fontWeight: '700', color: 'var(--sage-900)', display: 'flex', alignItems: 'center', gap: '6px' } },
+        el('div', { className: 'box-card notif-card' },
+          el('div', { className: 'notif-card-title' },
             svgUse(a.icon || 'bell', { width: 15, height: 15 }),
             document.createTextNode(a.titulo)
           ),

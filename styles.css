@@ -75,6 +75,59 @@
   --shadow-lg: 0 20px 44px rgba(29, 45, 37, 0.16);
 }
 
+/* Tema alternativo corporativo (opt-in vía <html data-theme="corporate">)
+   Paleta: #AB2917, #FF4310, #000000, #222222, #ACACAC.
+   Los tokens semánticos (--status-*, --danger-*, --amber-*) se conservan
+   reservados para estados de proceso y alertas sin conflicto visual. */
+[data-theme="corporate"] {
+  --sage-50: #fafafa;
+  --sage-100: #f2f2f2;
+  --sage-200: #e0e0e0;
+  --sage-300: #cccccc;
+  --sage-400: #acacac;
+  --sage-500: #ff4310;
+  --sage-600: #ab2917;
+  --sage-700: #8c2011;
+  --sage-800: #222222;
+  --sage-900: #000000;
+
+  --brand-header-bg: #222222;
+  --brand-header-border: #000000;
+  --brand-header-ink: #ffffff;
+  --brand-pill-bg: #f2f2f2;
+  --brand-pill-hover: #e4e4e4;
+  --brand-tint: #f8f6f6;
+  --brand-tint-strong: #f3e6e4;
+  --brand-accent: #ab2917;
+  --brand-accent-hover: #8c2011;
+  --brand-btn-bg: #ab2917;
+  --brand-btn-hover: #8c2011;
+  --brand-btn-ink: #ffffff;
+
+  --portal-s2-bg: #222222;
+  --portal-s2-ink: #ffffff;
+  --portal-s1-bg: #ededed;
+  --portal-s1-ink: #222222;
+
+  --bg-page: #f5f5f5;
+  --surface: #ffffff;
+  --surface-subtle: #fafafa;
+  --border: #dcdcdc;
+  --border-strong: #acacac;
+  --text-main: #000000;
+  --text-secondary: #222222;
+  --text-muted: #595959;
+
+  --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.05);
+  --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.07);
+  --shadow-md: 0 8px 24px rgba(0, 0, 0, 0.11);
+  --shadow-lg: 0 20px 44px rgba(0, 0, 0, 0.18);
+}
+
+[hidden] {
+  display: none !important;
+}
+
 *, *::before, *::after {
   box-sizing: border-box;
 }
@@ -1306,13 +1359,6 @@ button, input, select, textarea {
   opacity: 0.7;
 }
 
-.data-table thead tr.header-filters th {
-  background: var(--surface);
-  padding: 5px 4px;
-  border-bottom: 1.5px solid var(--sage-200);
-  border-right: 1px solid #eef2ef;
-}
-
 .col-filter {
   width: 100%;
   padding: 4px 6px;
@@ -1637,19 +1683,6 @@ tbody tr.data-row:hover td {
 .contractor-cell.awarded {
   color: var(--text-main);
   font-weight: 600;
-}
-
-/* Barra de acciones por fila */
-.row-actions-bar {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding-left: 36px;
-  flex-wrap: wrap;
-}
-
-.row-actions-bar.no-indent {
-  padding-left: 6px;
 }
 
 .btn-docs {
@@ -3957,3 +3990,195 @@ dialog.dialog-wide {
     padding: 22px 18px;
   }
 }
+
+/* ==========================================================================
+   FASE 3 — CLASES UTILITARIAS (0 ESTILOS INLINE), FILTRO LOCAL Y PÁGINA 404
+   ========================================================================== */
+.btn-row-centered {
+  justify-content: center;
+  margin-top: 14px;
+}
+
+.btn-retry-inline {
+  margin-left: 8px;
+}
+
+.toast.is-leaving {
+  opacity: 0;
+  transform: translateY(6px);
+  transition: opacity 0.2s, transform 0.2s;
+}
+
+.hero-live-table tr.is-live-row:focus-visible {
+  outline: 2px solid var(--brand-accent);
+  outline-offset: -2px;
+  background: var(--brand-tint);
+}
+
+/* Barra compacta de filtro rápido local (sobre las 50 filas cargadas) */
+.local-filter-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 7px 12px;
+  background: var(--surface-subtle);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  margin-bottom: 8px;
+  flex-shrink: 0;
+}
+
+.local-filter-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+
+.local-filter-input {
+  flex: 1 1 240px;
+  min-width: 180px;
+  max-width: 420px;
+  padding: 5px 10px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  font-size: 0.82rem;
+  color: var(--text-main);
+  background: var(--surface);
+}
+
+.local-filter-input:focus {
+  outline: none;
+  border-color: var(--brand-accent);
+  box-shadow: 0 0 0 2px rgba(75, 110, 90, 0.14);
+}
+
+.local-filter-hint {
+  font-size: 0.74rem;
+  color: var(--text-muted);
+}
+
+/* Clases extraídas de render-crm.js y wizard.js */
+.kanban-empty-msg {
+  text-align: center;
+  padding: 12px 0;
+}
+
+.kanban-price {
+  font-size: 0.8rem;
+  color: var(--sage-800);
+}
+
+.kanban-title-btn {
+  font-size: 0.8rem;
+}
+
+.kanban-folder-tag {
+  width: fit-content;
+}
+
+.flyout-empty-msg {
+  padding: 12px;
+}
+
+.flyout-chevron {
+  color: var(--brand-accent);
+  font-weight: 700;
+}
+
+.trash-portal-badge {
+  margin-right: 6px;
+}
+
+.trash-meta-line {
+  margin-top: 4px;
+}
+
+.analysis-lead {
+  margin: 0 0 10px;
+}
+
+.analysis-kpi-grid {
+  margin-bottom: 14px;
+}
+
+.analysis-loc-head {
+  margin: 0 0 8px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.analysis-stat-line {
+  margin: 0 0 6px;
+}
+
+.analysis-stat-last {
+  margin: 0 0 14px;
+}
+
+.notif-card {
+  padding: 12px;
+  margin-bottom: 10px;
+  gap: 4px;
+}
+
+.notif-card-title {
+  font-weight: 700;
+  color: var(--sage-900);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.wiz-sub-label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.wiz-summary-list {
+  margin: 6px 0 0;
+  padding-left: 18px;
+}
+
+/* Página estática 404.html */
+.error-page-body {
+  margin: 0;
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: var(--bg-page);
+  color: var(--text-main);
+  font-family: 'Inter', system-ui, -apple-system, sans-serif;
+}
+
+.error-page-card {
+  width: 100%;
+  max-width: 480px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 32px 28px;
+  text-align: center;
+  box-shadow: var(--shadow-md);
+}
+
+.error-page-title {
+  margin: 14px 0 10px;
+  font-size: 1.5rem;
+  color: var(--sage-900);
+}
+
+.error-page-desc {
+  margin: 0 0 18px;
+  color: var(--text-secondary);
+  line-height: 1.55;
+}
+

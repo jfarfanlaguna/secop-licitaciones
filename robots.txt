@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://jfarfanlaguna.github.io/secop-licitaciones/sitemap.xml

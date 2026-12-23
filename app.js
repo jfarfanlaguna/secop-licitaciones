@@ -13,7 +13,7 @@ import {
   formatCop,
   formatCopCompact,
   getBogotaDateISO
-} from './js/security.js?v=13';
+} from './js/security.js?v=14';
 
 import {
   fetchContractsPage,
@@ -25,7 +25,7 @@ import {
   obtenerIdDetalle,
   extraerEnlace,
   clasificarEstado
-} from './js/secop-api.js?v=13';
+} from './js/secop-api.js?v=14';
 
 import {
   applySiteConfigToDOM,
@@ -42,16 +42,16 @@ import {
   resetAdminDirtyState,
   initLandingInteractions,
   getSiteConfig
-} from './js/site-config.js?v=13';
+} from './js/site-config.js?v=14';
 
 import {
   MUNICIPIOS_POR_DEPTO,
   DEFAULT_PRESETS,
   VIEW_TITLES,
   portalLabel
-} from './js/catalogs.js?v=13';
+} from './js/catalogs.js?v=14';
 
-import { state, resetStateOnSignOut } from './js/state.js?v=13';
+import { state, resetStateOnSignOut } from './js/state.js?v=14';
 
 import {
   syncScopeLayoutContainers,
@@ -62,7 +62,7 @@ import {
   getFilteredAndSorted,
   renderTableDOM,
   bindTableDelegation
-} from './js/render-table.js?v=13';
+} from './js/render-table.js?v=14';
 
 import {
   renderCardsDOM,
@@ -74,7 +74,7 @@ import {
   abrirAnalisisUbicacion,
   obtenerAlertasActivas,
   abrirModalNotificaciones
-} from './js/render-crm.js?v=13';
+} from './js/render-crm.js?v=14';
 
 import {
   construirActividadesWizard,
@@ -84,12 +84,12 @@ import {
   cerrarWizardPerfil,
   irPasoWizard,
   readWizardProfileDraft
-} from './js/wizard.js?v=13';
+} from './js/wizard.js?v=14';
 
 import {
   exportarRespaldoJSON,
   importarRespaldoJSON
-} from './js/backup.js?v=13';
+} from './js/backup.js?v=14';
 
 /* ==========================================================================
    ESTADO INTERNO DEL ORQUESTADOR
@@ -131,9 +131,7 @@ function showToast(msg, type = 'ok') {
   });
   stack.appendChild(toast);
   setTimeout(() => {
-    toast.style.opacity = '0';
-    toast.style.transform = 'translateY(6px)';
-    toast.style.transition = 'opacity 0.2s, transform 0.2s';
+    toast.classList.add('is-leaving');
     setTimeout(() => toast.remove(), 220);
   }, 3400);
 }
@@ -622,7 +620,7 @@ async function abrirDetalleContrato(itemOrRef, { standalone = false } = {}) {
   }
 
   try {
-    const mod = await import('./js/detail-modal.js?v=13');
+    const mod = await import('./js/detail-modal.js?v=14');
     detailModuleRef = mod;
     await mod.openContractDetail({
       portal,
@@ -727,8 +725,10 @@ async function ejecutarConsultaScope(scope, { forceRefresh = false } = {}) {
     state.todosState.hasSearched = true;
     const initEl = document.getElementById('todosInitialState');
     const footEl = document.getElementById('todosPaginationFooter');
+    const localBar = document.getElementById('localFilterBarTodos');
     if (initEl) initEl.hidden = true;
     if (footEl) footEl.hidden = false;
+    if (localBar) localBar.hidden = false;
   }
 
   if (isTodos) {
@@ -856,8 +856,10 @@ function renderScopeResults(scope) {
   if (isTodos && !state.todosState.hasSearched) {
     const initEl = document.getElementById('todosInitialState');
     const footEl = document.getElementById('todosPaginationFooter');
+    const localBar = document.getElementById('localFilterBarTodos');
     if (initEl) initEl.hidden = false;
     if (footEl) footEl.hidden = true;
+    if (localBar) localBar.hidden = true;
     if (tableCont) tableCont.hidden = true;
     if (cardsCont) cardsCont.hidden = true;
     updatePaginationUI('todos', 0, 0, false);
@@ -893,6 +895,8 @@ function seleccionarPerfilEnVista(profileId) {
   document.getElementById('perfilRefFecha').value = '';
   document.getElementById('perfilRefMinPrice').value = '';
   document.getElementById('perfilRefMaxPrice').value = '';
+  const localPerfil = document.getElementById('localQuickFilterPerfil');
+  if (localPerfil) localPerfil.value = '';
 
   const ws = document.getElementById('perfilWorkspace');
   const titleEl = document.getElementById('perfilActivoTitulo');
@@ -997,6 +1001,7 @@ function limpiarRefinamientosPerfil() {
   document.getElementById('perfilRefMaxPrice').value = '';
   if (document.getElementById('perfilRefEstado')) document.getElementById('perfilRefEstado').value = '';
   if (document.getElementById('perfilRefContratista')) document.getElementById('perfilRefContratista').value = '';
+  if (document.getElementById('localQuickFilterPerfil')) document.getElementById('localQuickFilterPerfil').value = '';
   document.getElementById('perfilViewFilterMode').value = 'all';
   state.perfilState.page = 0;
   ejecutarConsultaScope('perfiles');
@@ -1762,6 +1767,7 @@ function limpiarFiltrosTodos() {
   if (document.getElementById('filtroFuente')) document.getElementById('filtroFuente').value = 'ALL';
   if (document.getElementById('filtroEstado')) document.getElementById('filtroEstado').value = '';
   if (document.getElementById('filtroContratista')) document.getElementById('filtroContratista').value = '';
+  if (document.getElementById('localQuickFilterTodos')) document.getElementById('localQuickFilterTodos').value = '';
   document.getElementById('viewFilterMode').value = 'all';
   state.todosState.page = 0;
   state.todosState.items = [];
@@ -1840,7 +1846,7 @@ async function exportarCSVSeguro(origen) {
   }
 
   try {
-    const { exportarRegistrosCSV } = await import('./js/export-csv.js?v=13');
+    const { exportarRegistrosCSV } = await import('./js/export-csv.js?v=14');
     const count = exportarRegistrosCSV(fuente, origen);
     showToast(`Archivo CSV exportado (${count} registros).`);
   } catch (err) {
@@ -1979,6 +1985,8 @@ function bindEvents() {
 
   document.getElementById('viewFilterMode')?.addEventListener('change', () => renderScopeResults('todos'));
   document.getElementById('layoutMode')?.addEventListener('change', () => renderScopeResults('todos'));
+  const debouncedLocalTodos = debounce(() => renderScopeResults('todos'), 120);
+  document.getElementById('localQuickFilterTodos')?.addEventListener('input', debouncedLocalTodos);
 
   const setTodosDrawerOpen = isOpen => {
     const drawer = document.getElementById('apiDrawer');
@@ -2078,6 +2086,8 @@ function bindEvents() {
 
   document.getElementById('perfilViewFilterMode')?.addEventListener('change', () => renderScopeResults('perfiles'));
   document.getElementById('perfilLayoutMode')?.addEventListener('change', () => renderScopeResults('perfiles'));
+  const debouncedLocalPerfil = debounce(() => renderScopeResults('perfiles'), 120);
+  document.getElementById('localQuickFilterPerfil')?.addEventListener('input', debouncedLocalPerfil);
 
   document.getElementById('btnPerfilToggleDrawer')?.addEventListener('click', () => {
     const drawer = document.getElementById('perfilRefineDrawer');
@@ -2197,8 +2207,17 @@ function renderLandingPreviewRows(items, fetchedAt) {
 
     const tr = el('tr', {
       className: 'is-live-row',
+      tabIndex: 0,
+      role: 'button',
+      'aria-label': `Ingresar con Google para ver el proceso de ${item.entidad || 'Entidad pública'}: ${objText.slice(0, 80)}`,
       title: 'Ingresa con Google para ver el detalle completo y filtrar',
-      onClick: iniciarSesionGoogle
+      onClick: iniciarSesionGoogle,
+      onKeydown: e => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          iniciarSesionGoogle();
+        }
+      }
     },
     el('td', null,
       el('span', { className: `portal-badge ${portal === 'S1' ? 's1' : 's2'} badge-xs`, text: portalLabel(portal) })

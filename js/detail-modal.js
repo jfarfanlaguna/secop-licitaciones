@@ -12,7 +12,7 @@ import {
   validateExternalUrl,
   formatDateBogota,
   formatCop
-} from './security.js?v=13';
+} from './security.js?v=14';
 import {
   fetchContractDetail,
   extraerEnlace,
@@ -20,7 +20,7 @@ import {
   obtenerClaveUnica,
   obtenerIdDetalle,
   abortScope
-} from './secop-api.js?v=13';
+} from './secop-api.js?v=14';
 
 const EMPTY_VALUE = '';
 
@@ -981,7 +981,7 @@ export async function openContractDetail({
   }
   if (newTabLink) {
     newTabLink.setAttribute('href', relativeHashHref);
-    newTabLink.style.display = currentStandaloneMode ? 'none' : 'inline-flex';
+    newTabLink.hidden = currentStandaloneMode;
   }
   if (closeFootBtn) {
     closeFootBtn.textContent = currentStandaloneMode ? '← Volver al listado' : 'Cerrar';

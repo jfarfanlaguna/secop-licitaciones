@@ -3,9 +3,9 @@
    (Capa 2 · sin dependencia de app.js ni acceso directo a FirebaseBridge)
    ========================================================================== */
 
-import { el, formatCop } from './security.js?v=13';
-import { ECONOMIC_CATEGORIES } from './catalogs.js?v=13';
-import { state } from './state.js?v=13';
+import { el, formatCop } from './security.js?v=14';
+import { ECONOMIC_CATEGORIES } from './catalogs.js?v=14';
+import { state } from './state.js?v=14';
 
 export function construirActividadesWizard() {
   const grid = document.getElementById('wizardActivityGrid');
@@ -39,7 +39,7 @@ export function construirActividadesWizard() {
           className: 'activity-sub-item',
           dataset: { search: `${it.label} ${it.unspsc}`.toLowerCase() }
         },
-        el('span', { style: { display: 'flex', alignItems: 'center', gap: '8px' } },
+        el('span', { className: 'wiz-sub-label' },
           el('input', {
             type: 'checkbox',
             className: 'wiz-unspsc-chk',
@@ -69,10 +69,10 @@ export function filtrarActividadesWizard() {
     let anyMatch = !q || (catEl.dataset.catName || '').includes(q);
     items.forEach(itemEl => {
       const match = !q || (itemEl.dataset.search || '').includes(q);
-      itemEl.style.display = match ? 'flex' : 'none';
+      itemEl.hidden = !match;
       if (match) anyMatch = true;
     });
-    catEl.style.display = anyMatch ? 'block' : 'none';
+    catEl.hidden = !anyMatch;
     if (q && anyMatch) catEl.classList.add('open');
   });
 }
@@ -189,7 +189,7 @@ export function actualizarResumenWizard() {
   ];
 
   box.appendChild(el('strong', { text: 'Resumen del perfil:' }));
-  const ul = el('ul', { style: { margin: '6px 0 0', paddingLeft: '18px' } },
+  const ul = el('ul', { className: 'wiz-summary-list' },
     ...lines.map(line => el('li', { text: line }))
   );
   box.appendChild(ul);

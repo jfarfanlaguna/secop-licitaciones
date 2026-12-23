@@ -4,9 +4,10 @@
    - Validación explícita con errores visibles (sin clamping ni descartes silenciosos)
    - Modal lector de Política de Privacidad, Términos y Condiciones y Política de Cookies
    - Efecto interactivo 3D con throttle via requestAnimationFrame
+     (excepción dinámica documentada: transform / --mx / --my según puntero)
    ========================================================================== */
 
-import { el, formatCop, EMAIL_REGEX } from './security.js?v=13';
+import { el, formatCop, EMAIL_REGEX } from './security.js?v=14';
 
 export const DEFAULT_SITE_CONFIG = Object.freeze({
   brandName: 'SECOP Licitaciones',

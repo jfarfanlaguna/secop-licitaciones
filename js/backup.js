@@ -3,8 +3,8 @@
    (Capa 2 · sin dependencia de app.js ni acceso directo a FirebaseBridge)
    ========================================================================== */
 
-import { getBogotaDateISO } from './security.js?v=13';
-import { state } from './state.js?v=13';
+import { getBogotaDateISO } from './security.js?v=14';
+import { state } from './state.js?v=14';
 
 export function exportarRespaldoJSON({ showToast } = {}) {
   const payload = {

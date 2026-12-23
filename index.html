@@ -4,7 +4,19 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <meta name="description" content="SECOP Licitaciones — Plataforma profesional de búsqueda, perfiles y seguimiento de licitaciones públicas en Colombia (SECOP I y SECOP II).">
+  <meta name="theme-color" content="#4b6e5a">
   <meta name="referrer" content="strict-origin-when-cross-origin">
+  <link rel="canonical" href="https://jfarfanlaguna.github.io/secop-licitaciones/">
+  <link rel="manifest" href="manifest.webmanifest">
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="es_CO">
+  <meta property="og:site_name" content="SECOP Licitaciones">
+  <meta property="og:title" content="SECOP Licitaciones — Monitor de Contratación Pública en Colombia">
+  <meta property="og:description" content="Consulta SECOP I y SECOP II en tiempo real, crea perfiles por actividad UNSPSC y gestiona tus seguimientos en un solo lugar.">
+  <meta property="og:url" content="https://jfarfanlaguna.github.io/secop-licitaciones/">
+  <meta name="twitter:card" content="summary">
+  <meta name="twitter:title" content="SECOP Licitaciones — Monitor de Contratación Pública en Colombia">
+  <meta name="twitter:description" content="Búsqueda avanzada, perfiles personalizados y seguimiento CRM de licitaciones en Colombia (SECOP I y II).">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://www.gstatic.com https://apis.google.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self' https://www.datos.gov.co https://*.googleapis.com https://*.firebaseio.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com; frame-src https://essential-castle-0m2sj.firebaseapp.com https://accounts.google.com; object-src 'none'; base-uri 'self'; form-action 'self'">
   <title>SECOP Licitaciones — Monitor de Contratación Pública en Colombia</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='15' fill='%23dce6df' stroke='%234b6e5a' stroke-width='2'/%3E%3Ccircle cx='14' cy='14' r='6' fill='none' stroke='%231e2d25' stroke-width='2.6'/%3E%3Cline x1='18.5' y1='18.5' x2='24' y2='24' stroke='%231e2d25' stroke-width='2.6' stroke-linecap='round'/%3E%3C/svg%3E">
@@ -14,8 +26,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=13">
-  <script src="js/boot-hint.js?v=13"></script>
+  <link rel="stylesheet" href="styles.css?v=14">
+  <script src="js/boot-hint.js?v=14"></script>
 </head>
 <body>
   <a href="#mainSkipTarget" class="skip-link">Saltar al contenido principal</a>
@@ -368,7 +380,7 @@
       <div id="subGateBanner" class="sub-gate-banner" role="region" aria-label="Suscripción requerida" hidden>
         <h2>Activa tu suscripción para acceder</h2>
         <p>Tu cuenta de Google está autenticada, pero aún no registra una suscripción activa. Escríbenos para activar tu acceso mensual o anual.</p>
-        <div class="btn-row" style="justify-content:center; margin-top:14px;">
+        <div class="btn-row btn-row-centered">
           <a id="subGateContactLink" href="mailto:lakendew@gmail.com" class="btn btn-primary">Activar suscripción</a>
           <button type="button" class="btn" id="btnSubGateSignOut">Cerrar sesión</button>
         </div>
@@ -436,6 +448,15 @@
         </div>
 
         <div class="active-filters-bar" id="activeFiltersBar" hidden aria-label="Filtros activos"></div>
+
+        <div class="local-filter-bar" id="localFilterBarTodos" hidden aria-label="Filtro rápido sobre los resultados cargados">
+          <label class="local-filter-label" for="localQuickFilterTodos">
+            <svg class="ui-icon" aria-hidden="true"><use href="#icon-filter"></use></svg>
+            <span>Filtrar en esta página (50):</span>
+          </label>
+          <input type="search" id="localQuickFilterTodos" class="local-filter-input" placeholder="Filtra al instante por entidad, objeto, referencia o municipio sin relanzar consulta...">
+          <span class="local-filter-hint">Filtro local instantáneo</span>
+        </div>
 
         <div class="bulk-bar" id="bulkActionBar" role="region" aria-label="Acciones masivas">
           <span><strong id="bulkCount">0</strong> seleccionado(s)</span>
@@ -1010,6 +1031,15 @@
 
           <div class="active-filters-bar" id="perfilActiveFiltersBar" hidden aria-label="Refinamientos activos del perfil"></div>
 
+          <div class="local-filter-bar" id="localFilterBarPerfil" aria-label="Filtro rápido sobre los resultados cargados del perfil">
+            <label class="local-filter-label" for="localQuickFilterPerfil">
+              <svg class="ui-icon" aria-hidden="true"><use href="#icon-filter"></use></svg>
+              <span>Filtrar en esta página (50):</span>
+            </label>
+            <input type="search" id="localQuickFilterPerfil" class="local-filter-input" placeholder="Filtra al instante dentro de las 50 filas cargadas del perfil...">
+            <span class="local-filter-hint">Filtro local instantáneo</span>
+          </div>
+
           <div class="table-wrapper" id="perfilTableContainer" tabindex="0" role="region" aria-label="Tabla de contratos del perfil">
             <table class="data-table">
               <caption class="sr-only">Contratos encontrados para el perfil activo (50 por página)</caption>
@@ -1182,7 +1212,7 @@
             <div>
               <h3 class="box-card-title">Administración de la plataforma</h3>
               <p class="box-card-desc">
-                Edita tarifas mensuales y anuales, indicadores de portada, correo de contacto, textos y documentos legales sin modificar código.
+                Edita tarifas mensuales y anuales, correo de contacto, textos de marca y documentos legales sin modificar código.
               </p>
             </div>
             <div class="btn-row">
@@ -1480,7 +1510,7 @@
 
   <div class="toast-stack" id="toastStack" aria-live="polite" aria-atomic="true"></div>
 
-  <script type="module" src="firebase-client.js?v=13"></script>
-  <script type="module" src="app.js?v=13"></script>
+  <script type="module" src="firebase-client.js?v=14"></script>
+  <script type="module" src="app.js?v=14"></script>
 </body>
 </html>
