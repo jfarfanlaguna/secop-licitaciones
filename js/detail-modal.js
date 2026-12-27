@@ -12,7 +12,7 @@ import {
   validateExternalUrl,
   formatDateBogota,
   formatCop
-} from './security.js?v=16';
+} from './security.js?v=17';
 import {
   fetchContractDetail,
   extraerEnlace,
@@ -20,7 +20,7 @@ import {
   obtenerClaveUnica,
   obtenerIdDetalle,
   abortScope
-} from './secop-api.js?v=16';
+} from './secop-api.js?v=17';
 
 const EMPTY_VALUE = '';
 
@@ -320,7 +320,6 @@ function renderFullDetailContent(container, detail, actions) {
   const clave = obtenerClaveUnica(normalized);
   const trackedReg = actions.getTracked(clave);
   const isTracked = Boolean(trackedReg);
-  const isStarred = Boolean(actions.isStarred(clave));
 
   const shownKeys = new Set();
   const useVal = (...keys) => {
@@ -343,7 +342,7 @@ function renderFullDetailContent(container, detail, actions) {
     className: 'fresh-pill is-stage',
     hidden: !isTracked,
     text: isTracked
-      ? `En seguimiento · ${trackedReg._estadoSeguimiento || 'Por revisar'}${trackedReg._carpeta ? ` · ${trackedReg._carpeta}` : ''}`
+      ? `En seguimiento · ${trackedReg._estadoSeguimiento || 'Por revisar'}`
       : ''
   });
 
@@ -624,7 +623,7 @@ function renderFullDetailContent(container, detail, actions) {
     trackBtn.className = `btn ${nowTracked ? 'btn-outline-green' : 'btn-primary'}`;
     trackedBadge.hidden = !nowTracked;
     if (nowTracked) {
-      trackedBadge.textContent = `En seguimiento · ${reg._estadoSeguimiento || 'Por revisar'}${reg._carpeta ? ` · ${reg._carpeta}` : ''}`;
+      trackedBadge.textContent = `En seguimiento · ${reg._estadoSeguimiento || 'Por revisar'}`;
     }
   };
 
@@ -636,24 +635,6 @@ function renderFullDetailContent(container, detail, actions) {
     await actions.onToggleTrack(normalized);
     syncTrackedUI(actions.getTracked(clave));
   });
-
-  const starBtn = el('button', {
-    type: 'button',
-    className: 'btn'
-  });
-  setBtnIconLabel(starBtn, 'star', isStarred ? 'Quitar favorito' : 'Marcar favorito');
-  starBtn.addEventListener('click', async () => {
-    await actions.onToggleStar(normalized);
-    const nowStarred = Boolean(actions.isStarred(clave));
-    setBtnIconLabel(starBtn, 'star', nowStarred ? 'Quitar favorito' : 'Marcar favorito');
-  });
-
-  const folderBtn = el('button', {
-    type: 'button',
-    className: 'btn',
-    onClick: () => actions.onOpenFolder(normalized)
-  });
-  setBtnIconLabel(folderBtn, 'folder', 'Asignar carpeta y nota');
 
   const copyLinkBtn = el('button', {
     type: 'button',
@@ -692,8 +673,6 @@ function renderFullDetailContent(container, detail, actions) {
         className: 'btn btn-outline-green'
       }, svgUse('external', { width: 14, height: 14 }), ' Abrir detalle en nueva pestaña'),
       trackBtn,
-      starBtn,
-      folderBtn,
       copyLinkBtn,
       copyNumBtn
     )

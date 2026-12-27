@@ -7,7 +7,7 @@
      (excepción dinámica documentada: transform / --mx / --my según puntero)
    ========================================================================== */
 
-import { el, formatCop, EMAIL_REGEX } from './security.js?v=16';
+import { el, formatCop, EMAIL_REGEX } from './security.js?v=17';
 
 export const DEFAULT_SITE_CONFIG = Object.freeze({
   brandName: 'SECOP Licitaciones',
@@ -36,16 +36,16 @@ export const DEFAULT_SITE_CONFIG = Object.freeze({
 SECOP Licitaciones, con correo de contacto lakendew@gmail.com, actúa como responsable del tratamiento de los datos personales recolectados a través de esta plataforma, en cumplimiento de la Ley 1581 de 2012 y el Decreto 1377 de 2013 de la República de Colombia.
 
 2. Datos recolectados
-Para el acceso mediante cuenta de Google, la plataforma solicita y almacena únicamente el identificador técnico de sesión y el nombre visible asociado a tu cuenta de Google. Los perfiles de búsqueda, carpetas, notas y procesos en seguimiento que registres son almacenados de forma estrictamente privada y aislada por usuario.
+Para el acceso mediante cuenta de Google, la plataforma solicita y almacena únicamente el identificador técnico de sesión y el nombre visible asociado a tu cuenta de Google. Los perfiles de búsqueda, notas y procesos en seguimiento que registres son almacenados de forma estrictamente privada y aislada por usuario.
 
 3. Finalidad del tratamiento
 Los datos se utilizan exclusivamente para:
 - Autenticar de manera segura tu acceso a la plataforma.
-- Guardar y sincronizar tus seguimientos, carpetas, notas y perfiles de búsqueda.
+- Guardar y sincronizar tus seguimientos, notas y perfiles de búsqueda.
 - Atender solicitudes de soporte, información o suscripción enviadas al correo de contacto.
 
 4. Seguridad y confidencialidad
-Cada usuario solo puede consultar, modificar y eliminar sus propios registros. Ningún otro usuario tiene acceso a tus notas, carpetas ni perfiles guardados. No vendemos ni compartimos tu información con terceros.
+Cada usuario solo puede consultar, modificar y eliminar sus propios registros. Ningún otro usuario tiene acceso a tus notas, seguimientos ni perfiles guardados. No vendemos ni compartimos tu información con terceros.
 
 5. Derechos del titular (Habeas Data)
 Puedes conocer, actualizar, rectificar o solicitar la eliminación de tus datos personales escribiendo a lakendew@gmail.com.`,

@@ -1,5 +1,5 @@
 /* ==========================================================================
-   js/render-crm.js — Tarjetas, Kanban, carpetas, papelera, análisis y alertas
+   js/render-crm.js — Tarjetas, Kanban, papelera, análisis y alertas
    (Capa 2 · sin dependencia de app.js ni acceso directo a FirebaseBridge)
    ========================================================================== */
 
@@ -10,22 +10,22 @@ import {
   formatDateBogota,
   formatCop,
   formatCopCompact
-} from './security.js?v=16';
+} from './security.js?v=17';
 
 import {
   obtenerClaveUnica,
   extraerEnlace,
   clasificarEstado,
   calcularDiasHastaCierre
-} from './secop-api.js?v=16';
+} from './secop-api.js?v=17';
 
 import {
   DEFAULT_CHECKLIST,
   KANBAN_STAGES,
   portalLabel
-} from './catalogs.js?v=16';
+} from './catalogs.js?v=17';
 
-import { state } from './state.js?v=16';
+import { state } from './state.js?v=17';
 
 export function renderCardsDOM(lista, contenedorId, esVistaSeguimientos = false, actions = {}) {
   const contenedor = document.getElementById(contenedorId);
@@ -122,14 +122,6 @@ export function renderCardsDOM(lista, contenedorId, esVistaSeguimientos = false,
         onChange: e => actions.onUpdateCRM?.(clave, '_estadoSeguimiento', e.target.value)
       }, KANBAN_STAGES.map(st => el('option', { value: st, selected: (reg._estadoSeguimiento || 'Por revisar') === st, text: st })));
 
-      const folderSel = el('select', {
-        'aria-label': 'Carpeta',
-        onChange: e => actions.onUpdateCRM?.(clave, '_carpeta', e.target.value)
-      },
-      el('option', { value: '', text: 'Sin carpeta' }),
-      ...state.carpetasList.map(c => el('option', { value: c, selected: reg._carpeta === c, text: c }))
-      );
-
       const recInput = el('input', {
         type: 'date',
         'aria-label': 'Fecha de recordatorio',
@@ -148,7 +140,6 @@ export function renderCardsDOM(lista, contenedorId, esVistaSeguimientos = false,
       card.appendChild(
         el('div', { className: 'crm-bar' },
           el('div', null, el('label', { text: 'Etapa' }), stageSel),
-          el('div', null, el('label', { text: 'Carpeta' }), folderSel),
           el('div', null, el('label', { text: 'Recordatorio' }), recInput),
           el('div', null, el('label', { text: 'Notas' }), noteInput)
         )
@@ -176,7 +167,6 @@ export function renderCardsDOM(lista, contenedorId, esVistaSeguimientos = false,
         el('strong', { className: 'card-price', text: formatCop(item.precio_base) }),
         el('div', { className: 'btn-row' },
           el('button', { type: 'button', className: 'btn btn-sm btn-outline-green', onClick: () => actions.onOpenDetail?.(item) }, svgUse('doc', { width: 14, height: 14 }), ' Detalle'),
-          el('button', { type: 'button', className: 'btn btn-sm', onClick: () => actions.onOpenFolder?.(item) }, svgUse('folder', { width: 14, height: 14 }), ' Carpeta'),
           el('button', {
             type: 'button',
             className: 'btn btn-sm',
@@ -242,9 +232,6 @@ export function renderKanbanSeguimientos(lista, actions = {}) {
               onClick: () => actions.onOpenDetail?.(it)
             }),
             el('div', { className: 'date-sub', text: it.entidad || '' }),
-            it._carpeta
-              ? el('span', { className: 'tag tag-green kanban-folder-tag' }, svgUse('folder', { width: 12, height: 12 }), ` ${it._carpeta}`)
-              : null,
             selStage
           )
         );
@@ -254,80 +241,6 @@ export function renderKanbanSeguimientos(lista, actions = {}) {
   });
 
   cont.appendChild(board);
-}
-
-export function renderizarCarpetas(actions = {}) {
-  const grid = document.getElementById('gridCarpetas');
-  if (!grid) return;
-  grid.textContent = '';
-
-  const guardados = Object.values(state.guardadosMap);
-  if (state.carpetasList.length === 0) {
-    grid.appendChild(
-      el('div', { className: 'empty-state' },
-        el('h3', null, 'Aún no tienes ', el('span', { text: 'carpetas creadas' })),
-        el('p', { text: 'Añade tu primera carpeta para agrupar licitaciones por entidad, región o línea de negocio.' }),
-        el('button', { type: 'button', className: 'btn btn-primary', text: '+ Crear primera carpeta', onClick: () => actions.onOpenNewFolder?.() })
-      )
-    );
-    return;
-  }
-
-  const wrap = el('div', { className: 'cards-grid' });
-  state.carpetasList.forEach(c => {
-    const items = guardados.filter(g => g._carpeta === c);
-    const suma = items.reduce((acc, it) => acc + (parseFloat(it.precio_base) || 0), 0);
-    wrap.appendChild(
-      el('div', { className: 'box-card' },
-        el('div', null,
-          el('h3', { className: 'box-card-title' }, svgUse('folder', { width: 16, height: 16 }), ` ${c}`),
-          el('p', { className: 'box-card-desc' },
-            document.createTextNode(`${items.length} proceso(s) · `),
-            el('strong', { text: formatCopCompact(suma) })
-          )
-        ),
-        el('div', { className: 'box-card-actions' },
-          el('button', { type: 'button', className: 'btn btn-primary btn-sm', text: 'Ver procesos', onClick: () => actions.onOpenFolderInTracked?.(c) }),
-          el('button', { type: 'button', className: 'btn btn-danger btn-sm', text: 'Eliminar', onClick: () => actions.onDeleteFolder?.(c) })
-        )
-      )
-    );
-  });
-  grid.appendChild(wrap);
-}
-
-export function renderizarFlyoutCarpetas(actions = {}) {
-  const body = document.getElementById('flyoutCarpetasBody');
-  if (!body) return;
-  body.textContent = '';
-
-  const guardados = Object.values(state.guardadosMap);
-  if (state.carpetasList.length === 0) {
-    body.appendChild(el('p', { className: 'box-card-desc flyout-empty-msg', text: 'Sin carpetas todavía.' }));
-    return;
-  }
-
-  const frag = document.createDocumentFragment();
-  state.carpetasList.forEach(c => {
-    const cnt = guardados.filter(g => g._carpeta === c).length;
-    frag.appendChild(
-      el('button', {
-        type: 'button',
-        className: 'flyout-item',
-        onClick: () => {
-          actions.onOpenFolderInTracked?.(c);
-          actions.onCloseFlyouts?.();
-        }
-      },
-      el('div', null,
-        el('div', { className: 'flyout-item-title' }, svgUse('folder', { width: 14, height: 14 }), ` ${c}`),
-        el('div', { className: 'flyout-item-sub', text: `${cnt} proceso(s)` })
-      ),
-      el('span', { className: 'flyout-chevron', text: '›' })
-      )
-    );
-  });
-  body.appendChild(frag);
 }
 
 export function renderPapelera(actions = {}) {

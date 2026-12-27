@@ -9,7 +9,7 @@ import {
   formatDateShort,
   formatCop,
   formatCopCompact
-} from './security.js?v=16';
+} from './security.js?v=17';
 
 import {
   PAGE_SIZE,
@@ -20,10 +20,10 @@ import {
   clasificarEstado,
   calcularEtiquetaFrescura,
   calcularDiasHastaCierre
-} from './secop-api.js?v=16';
+} from './secop-api.js?v=17';
 
-import { portalLabel } from './catalogs.js?v=16';
-import { state } from './state.js?v=16';
+import { portalLabel } from './catalogs.js?v=17';
+import { state } from './state.js?v=17';
 
 export function syncScopeLayoutContainers(scope, resolveLayout) {
   const isTodos = scope === 'todos';
@@ -273,7 +273,6 @@ export function getFilteredAndSorted(scope) {
 
     const reg = state.guardadosMap[clave];
     if (viewMode === 'tracked' && !reg) return false;
-    if (viewMode === 'starred' && !state.starredMap[clave]) return false;
     if (viewMode === 'with_notes' && !(reg && reg._notaSeguimiento)) return false;
     if (viewMode === 'open' && clasificarEstado(item).cls !== 'open') return false;
 
@@ -327,7 +326,6 @@ export function renderTableDOM(lista, scope) {
 
     const reg = state.guardadosMap[clave];
     const estaSeguido = Boolean(reg);
-    const esFavorito = Boolean(state.starredMap[clave]);
     const isChecked = state.selectedKeys.has(clave);
     const portal = item._portal || 'S2';
     const directUrl = extraerEnlace(item);
@@ -349,7 +347,7 @@ export function renderTableDOM(lista, scope) {
     const detailHashHref = `#/contrato/${encodeURIComponent(portal)}/${encodeURIComponent(obtenerIdDetalle(item))}`;
 
     const tr = el('tr', {
-      className: `data-row is-clickable${estaSeguido ? ' is-tracked' : ''}${esFavorito ? ' is-favorite' : ''}`,
+      className: `data-row is-clickable${estaSeguido ? ' is-tracked' : ''}`,
       dataset: { key: clave, scope }
     });
 
@@ -439,28 +437,10 @@ export function renderTableDOM(lista, scope) {
 
       el('button', {
         type: 'button',
-        className: `icon-action${esFavorito ? ' is-starred' : ''}`,
-        title: esFavorito ? 'Quitar de favoritos' : 'Marcar como favorito',
-        'aria-label': esFavorito ? 'Quitar de favoritos' : 'Marcar como favorito',
-        dataset: { action: 'star', key: clave }
-      }, svgUse('star', { width: 14, height: 14 })),
-
-      el('button', {
-        type: 'button',
         className: `icon-action${estaSeguido ? ' is-tracked' : ''}`,
         title: estaSeguido ? 'Quitar de seguimientos' : 'Agregar a seguimientos',
         dataset: { action: 'track', key: clave }
       }, svgUse('track', { width: 14, height: 14 }), el('span', { text: estaSeguido ? 'Siguiendo' : 'Seguir' })),
-
-      el('button', {
-        type: 'button',
-        className: `icon-action${estaSeguido && (reg._carpeta || reg._notaSeguimiento) ? ' has-data' : ''}`,
-        title: 'Carpeta y nota',
-        'aria-label': 'Asignar carpeta y nota',
-        dataset: { action: 'folder', key: clave }
-      },
-      svgUse('folder', { width: 14, height: 14 }),
-      estaSeguido && reg._carpeta ? el('span', { text: reg._carpeta }) : null),
 
       el('button', {
         type: 'button',
@@ -572,9 +552,7 @@ export function bindTableDelegation(tbodyId, scope, actions = {}) {
       if (!item) return;
 
       if (action === 'detail') actions.onOpenDetail?.(item);
-      else if (action === 'star') actions.onToggleStar?.(item);
       else if (action === 'track') actions.onToggleTrack?.(item);
-      else if (action === 'folder') actions.onOpenFolder?.(item);
       else if (action === 'copy') actions.onShare?.(item);
       else if (action === 'trash') actions.onTrash?.(item);
       else if (action === 'analysis-entity') actions.onAnalysisEntity?.(item.entidad, scope);

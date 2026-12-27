@@ -26,8 +26,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=16">
-  <script src="js/boot-hint.js?v=16"></script>
+  <link rel="stylesheet" href="styles.css?v=17">
+  <script src="js/boot-hint.js?v=17"></script>
 </head>
 <body>
   <a href="#mainSkipTarget" class="skip-link">Saltar al contenido principal</a>
@@ -38,12 +38,10 @@
     <symbol id="icon-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></symbol>
     <symbol id="icon-filter" viewBox="0 0 24 24"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/></symbol>
     <symbol id="icon-settings" viewBox="0 0 24 24"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></symbol>
-    <symbol id="icon-star" viewBox="0 0 24 24"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></symbol>
     <symbol id="icon-track" viewBox="0 0 24 24"><path d="M4.9 19.1C1 15.2 1 8.8 4.9 4.9"/><path d="M7.8 16.2c-2.3-2.3-2.3-6.1 0-8.5"/><circle cx="12" cy="12" r="2"/><path d="M16.2 7.8c2.3 2.3 2.3 6.1 0 8.5"/><path d="M19.1 4.9C23 8.8 23 15.1 19.1 19"/></symbol>
     <symbol id="icon-trash" viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/></symbol>
     <symbol id="icon-note" viewBox="0 0 24 24"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></symbol>
     <symbol id="icon-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></symbol>
-    <symbol id="icon-folder" viewBox="0 0 24 24"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></symbol>
     <symbol id="icon-external" viewBox="0 0 24 24"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></symbol>
     <symbol id="icon-doc" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></symbol>
     <symbol id="icon-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></symbol>
@@ -182,7 +180,7 @@
             <article class="feature-card">
               <div class="feature-icon" aria-hidden="true"><svg class="ui-icon" width="20" height="20"><use href="#icon-track"></use></svg></div>
               <h3>Seguimiento y exportación</h3>
-              <p>Organiza carpetas, etapas Kanban, recordatorios y exporta reportes listos para Excel.</p>
+              <p>Organiza etapas Kanban, notas, recordatorios y exporta reportes listos para Excel.</p>
             </article>
           </div>
         </div>
@@ -219,7 +217,7 @@
             <ul class="pricing-checklist">
               <li>Búsqueda unificada en SECOP 1 y SECOP 2 con detalle completo</li>
               <li>Perfiles ilimitados por UNSPSC, departamento y cuantía</li>
-              <li>Seguimiento privado, carpetas, tablero Kanban y exportación CSV</li>
+              <li>Seguimiento privado, tablero Kanban, recordatorios y exportación CSV</li>
               <li>Acceso adaptable desde computador o celular</li>
             </ul>
 
@@ -340,14 +338,6 @@
         </button>
       </div>
 
-      <div class="side-group">
-        <button type="button" class="side-item" id="nav-carpetas" data-view="carpetas">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
-          <span>Carpetas</span>
-        </button>
-        <button type="button" class="side-expand-btn" id="btnFlyoutCarpetas" title="Ver carpetas" aria-label="Desplegar carpetas">»</button>
-      </div>
-
       <div class="side-group side-group-desktop-only side-group-bottom-start">
         <button type="button" class="side-item" id="nav-papelera" data-view="papelera">
           <span class="side-badge muted" id="badgePapelera">0</span>
@@ -363,17 +353,6 @@
         </button>
       </div>
     </nav>
-
-    <aside class="flyout-drawer" id="flyoutCarpetas" aria-label="Carpetas">
-      <div class="flyout-header">
-        <h2>Carpetas</h2>
-        <button type="button" class="btn-clear-col" id="btnCloseFlyoutCarpetas" aria-label="Cerrar carpetas">✕</button>
-      </div>
-      <div class="flyout-body" id="flyoutCarpetasBody"></div>
-      <div class="flyout-footer">
-        <button type="button" class="btn btn-primary btn-full" id="btnFlyoutNewCarpeta">+ Nueva carpeta</button>
-      </div>
-    </aside>
 
     <main class="main" id="mainContent" tabindex="-1">
       <!-- Bloqueo de suscripción (activo únicamente cuando REQUIRE_ACTIVE_SUB = true) -->
@@ -404,7 +383,6 @@
               <select id="viewFilterMode" class="ctrl-select">
                 <option value="all">Todos</option>
                 <option value="tracked">En seguimiento</option>
-                <option value="starred">Favoritos</option>
                 <option value="open">Abiertos</option>
                 <option value="with_notes">Con notas</option>
               </select>
@@ -424,7 +402,6 @@
             <div class="ctrl-group">
               <label for="layoutMode">Vista:</label>
               <select id="layoutMode" class="ctrl-select">
-                <option value="auto" selected>Automática</option>
                 <option value="table">Tabla</option>
                 <option value="cards">Tarjetas</option>
               </select>
@@ -453,7 +430,6 @@
           <span><strong id="bulkCount">0</strong> seleccionado(s)</span>
           <div class="btn-row">
             <button type="button" class="btn btn-sm btn-primary" id="btnBulkSeguir">Seguir</button>
-            <button type="button" class="btn btn-sm" id="btnBulkCarpeta">Carpeta</button>
             <button type="button" class="btn btn-sm btn-danger" id="btnBulkPapelera">Papelera</button>
             <button type="button" class="btn btn-sm" id="btnBulkCancelar">Cancelar</button>
           </div>
@@ -917,7 +893,6 @@
                 <select id="perfilViewFilterMode" class="ctrl-select">
                   <option value="all">Todos</option>
                   <option value="tracked">En seguimiento</option>
-                  <option value="starred">Favoritos</option>
                   <option value="open">Abiertos</option>
                   <option value="with_notes">Con notas</option>
                 </select>
@@ -933,7 +908,6 @@
               <div class="ctrl-group">
                 <label for="perfilLayoutMode">Vista:</label>
                 <select id="perfilLayoutMode" class="ctrl-select">
-                  <option value="auto" selected>Automática</option>
                   <option value="table">Tabla</option>
                   <option value="cards">Tarjetas</option>
                 </select>
@@ -1081,10 +1055,6 @@
         <div class="toolbar">
           <div class="toolbar-left">
             <div class="ctrl-group">
-              <label for="filtroSegCarpeta">Carpeta:</label>
-              <select id="filtroSegCarpeta" class="ctrl-select"></select>
-            </div>
-            <div class="ctrl-group">
               <label for="filtroSegEstado">Etapa:</label>
               <select id="filtroSegEstado" class="ctrl-select">
                 <option value="">Todas</option>
@@ -1113,16 +1083,7 @@
         <div id="contenedorSeguimientos"></div>
       </section>
 
-      <!-- VISTA 4: CARPETAS -->
-      <section id="view-carpetas" class="view-section" aria-labelledby="heading-carpetas">
-        <div class="page-header">
-          <h2 id="heading-carpetas">Carpetas</h2>
-          <button type="button" class="btn btn-primary" id="btnNuevaCarpeta">+ Nueva carpeta</button>
-        </div>
-        <div id="gridCarpetas"></div>
-      </section>
-
-      <!-- VISTA 5: PAPELERA -->
+      <!-- VISTA 4: PAPELERA -->
       <section id="view-papelera" class="view-section" aria-labelledby="heading-papelera">
         <div class="page-header">
           <h2 id="heading-papelera">Papelera</h2>
@@ -1131,7 +1092,7 @@
         <div id="contenedorPapelera"></div>
       </section>
 
-      <!-- VISTA 6: CUENTA, PAPELERA MÓVIL, RESPALDO Y ACCESO ADMINISTRADOR -->
+      <!-- VISTA 5: CUENTA, PAPELERA MÓVIL, RESPALDO Y ACCESO ADMINISTRADOR -->
       <section id="view-ajustes" class="view-section" aria-labelledby="heading-ajustes">
         <div class="page-header">
           <h2 id="heading-ajustes">Mi cuenta</h2>
@@ -1173,7 +1134,7 @@
             <div>
               <h3 class="box-card-title">Respaldo</h3>
               <p class="box-card-desc">
-                Exporta o restaura tus seguimientos, carpetas y perfiles en archivo JSON.
+                Exporta o restaura tus seguimientos y perfiles en archivo JSON.
               </p>
             </div>
             <div class="btn-row">
@@ -1258,74 +1219,7 @@
     </div>
   </dialog>
 
-  <!-- Modal 2: Seguimiento, Carpeta y Nota -->
-  <dialog id="folderModal" closedby="any" aria-labelledby="folderModalTitle">
-    <div class="dialog-head">
-      <h1 id="folderModalTitle">Seguimiento y carpeta</h1>
-      <button type="button" class="dialog-close-btn" id="btnCloseFolderModal" aria-label="Cerrar">✕</button>
-    </div>
-    <div class="dialog-body">
-      <div id="folderModalEmptyState" class="modal-empty-folder" hidden>
-        <svg width="64" height="52" viewBox="0 0 80 64" fill="none" aria-hidden="true">
-          <path d="M6 12C6 8.686 8.686 6 12 6H29L35 14H68C71.314 14 74 16.686 74 20V52C74 55.314 71.314 58 68 58H12C8.686 58 6 55.314 6 52V12Z" fill="#dce6df" stroke="#4b6e5a" stroke-width="2"/>
-          <path d="M40 28V44M32 36H48" stroke="#1e2d25" stroke-width="3" stroke-linecap="round"/>
-        </svg>
-        <p class="modal-empty-folder-title">Crea tu primera carpeta abajo</p>
-      </div>
-
-      <div class="field field-gap">
-        <label for="selModalEstado">Etapa</label>
-        <select id="selModalEstado">
-          <option value="Por revisar">Por revisar</option>
-          <option value="Estudiando pliegos">Estudiando pliegos</option>
-          <option value="Preparando oferta">Preparando oferta</option>
-          <option value="Presentada">Presentada</option>
-          <option value="Adjudicada">Adjudicada</option>
-          <option value="Descartada">Descartada</option>
-        </select>
-      </div>
-      <div class="field field-gap">
-        <label for="selModalCarpeta">Carpeta</label>
-        <select id="selModalCarpeta"></select>
-      </div>
-      <div class="field field-gap">
-        <label for="txtModalNuevaCarpeta">Nueva carpeta (opcional)</label>
-        <input type="text" id="txtModalNuevaCarpeta" placeholder="Nombre de carpeta...">
-      </div>
-      <div class="field field-gap">
-        <label for="txtModalFechaRecordatorio">Recordatorio (opcional)</label>
-        <input type="date" id="txtModalFechaRecordatorio">
-      </div>
-      <div class="field">
-        <label for="txtModalNota">Nota</label>
-        <textarea id="txtModalNota" rows="3" placeholder="Plazos, visita técnica, requisitos..."></textarea>
-      </div>
-    </div>
-    <div class="dialog-foot">
-      <button type="button" class="btn" id="btnCancelFolderModal">Cancelar</button>
-      <button type="button" class="btn btn-primary" id="btnConfirmFolderModal">Guardar</button>
-    </div>
-  </dialog>
-
-  <!-- Modal 3: Nueva Carpeta -->
-  <dialog id="newFolderModal" closedby="any" aria-labelledby="newFolderModalTitle">
-    <div class="dialog-head">
-      <h1 id="newFolderModalTitle">Nueva carpeta</h1>
-      <button type="button" class="dialog-close-btn" id="btnCloseNewFolderModal" aria-label="Cerrar">✕</button>
-    </div>
-    <div class="dialog-body">
-      <div class="field">
-        <label for="txtNombreCarpetaNueva">Nombre *</label>
-        <input type="text" id="txtNombreCarpetaNueva" placeholder="Ej: Consultorías 2026">
-      </div>
-    </div>
-    <div class="dialog-foot">
-      <button type="button" class="btn" id="btnCancelNewFolderModal">Cancelar</button>
-      <button type="button" class="btn btn-primary" id="btnConfirmNewFolderModal">Crear</button>
-    </div>
-  </dialog>
-
-  <!-- Modal 4: Análisis -->
+  <!-- Modal 2: Análisis -->
   <dialog id="analysisModal" closedby="any" aria-labelledby="analysisTitle">
     <div class="dialog-head">
       <h1 id="analysisTitle">Análisis</h1>
@@ -1491,7 +1385,7 @@
 
   <div class="toast-stack" id="toastStack" aria-live="polite" aria-atomic="true"></div>
 
-  <script type="module" src="firebase-client.js?v=16"></script>
-  <script type="module" src="app.js?v=16"></script>
+  <script type="module" src="firebase-client.js?v=17"></script>
+  <script type="module" src="app.js?v=17"></script>
 </body>
 </html>

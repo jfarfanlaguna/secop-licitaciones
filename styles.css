@@ -482,7 +482,7 @@ button, input, select, textarea {
 }
 
 /* ==========================================================================
-   SIDEBAR ESTRECHA + FLYOUT DE CARPETAS
+   SIDEBAR ESTRECHA
    ========================================================================== */
 .sidebar {
   position: fixed;
@@ -582,117 +582,6 @@ button, input, select, textarea {
   background: #edf0ee;
   border-color: #d5dcd8;
   color: var(--text-secondary);
-}
-
-.side-expand-btn {
-  position: absolute;
-  top: 5px;
-  right: 2px;
-  width: 20px;
-  height: 20px;
-  border-radius: 4px;
-  border: none;
-  background: transparent;
-  color: var(--text-muted);
-  font-size: 0.68rem;
-  font-weight: 800;
-  cursor: pointer;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  padding: 0;
-}
-
-.side-expand-btn:hover {
-  background: var(--sage-200);
-  color: var(--sage-900);
-}
-
-.flyout-drawer {
-  position: fixed;
-  top: var(--topbar-h);
-  left: var(--sidebar-w);
-  bottom: 0;
-  width: 280px;
-  background: var(--surface);
-  border-right: 1px solid var(--border);
-  box-shadow: var(--shadow-md);
-  z-index: 34;
-  display: none;
-  flex-direction: column;
-  animation: slideRight 0.16s ease;
-}
-
-.flyout-drawer.open {
-  display: flex;
-}
-
-@keyframes slideRight {
-  from { opacity: 0; transform: translateX(-10px); }
-  to { opacity: 1; transform: translateX(0); }
-}
-
-.flyout-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 13px 16px;
-  background: var(--brand-tint);
-  border-bottom: 1px solid var(--border);
-}
-
-.flyout-header h2 {
-  font-size: 0.94rem;
-  font-weight: 700;
-  color: var(--sage-900);
-  margin: 0;
-}
-
-.flyout-body {
-  padding: 10px;
-  overflow-y: auto;
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.flyout-item {
-  width: 100%;
-  text-align: left;
-  padding: 10px 12px;
-  border-radius: var(--radius-sm);
-  border: 1px solid var(--border);
-  background: var(--surface);
-  cursor: pointer;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 8px;
-  transition: background 0.15s, border-color 0.15s;
-}
-
-.flyout-item:hover, .flyout-item.active {
-  background: var(--brand-tint);
-  border-color: var(--sage-300);
-}
-
-.flyout-item-title {
-  font-weight: 700;
-  font-size: 0.85rem;
-  color: var(--text-main);
-}
-
-.flyout-item-sub {
-  font-size: 0.74rem;
-  color: var(--text-muted);
-  margin-top: 2px;
-}
-
-.flyout-footer {
-  padding: 12px;
-  border-top: 1px solid var(--border);
-  background: var(--surface-subtle);
 }
 
 /* ==========================================================================
@@ -1421,14 +1310,6 @@ tbody tr.data-row.is-tracked td:first-child {
   box-shadow: inset 3.5px 0 0 var(--sage-500);
 }
 
-tbody tr.data-row.is-favorite td:first-child {
-  box-shadow: inset 3.5px 0 0 #c7a03c;
-}
-
-tbody tr.data-row.is-tracked.is-favorite td:first-child {
-  box-shadow: inset 4px 0 0 var(--sage-600);
-}
-
 tbody tr.data-row:hover td {
   background: var(--brand-tint);
 }
@@ -1745,17 +1626,6 @@ tbody tr.data-row:hover td {
   color: var(--sage-900);
 }
 
-.icon-action.is-starred {
-  color: #8a6914;
-  background: #f9f2dc;
-  border-color: #e6d39c;
-}
-
-.icon-action.is-starred svg {
-  fill: #d4a634;
-  stroke: #8a6914;
-}
-
 .icon-action.is-tracked {
   color: var(--sage-900);
   background: var(--sage-200);
@@ -1811,7 +1681,7 @@ tbody tr.data-row:hover td {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .skel-line, .view-section, .flyout-drawer, .toast, .loader {
+  .skel-line, .view-section, .toast, .loader {
     animation: none;
   }
 }
@@ -1856,7 +1726,7 @@ tbody tr.data-row:hover td {
 }
 
 /* ==========================================================================
-   VISTAS TARJETAS, KANBAN, CARPETAS, PERFILES, CUENTA Y WIZARD
+   VISTAS TARJETAS, KANBAN, PERFILES, CUENTA Y WIZARD
    ========================================================================== */
 .page-header {
   display: flex;
@@ -2608,17 +2478,6 @@ dialog::backdrop {
   flex-wrap: wrap;
 }
 
-.modal-empty-folder {
-  text-align: center;
-  padding: 8px 0 14px;
-}
-
-.modal-empty-folder-title {
-  margin: 6px 0 0;
-  font-weight: 600;
-  color: var(--sage-900);
-}
-
 .analysis-body {
   line-height: 1.6;
 }
@@ -3096,16 +2955,6 @@ dialog::backdrop {
     min-width: 16px;
     height: 16px;
     font-size: 0.62rem;
-  }
-
-  .side-expand-btn {
-    display: none;
-  }
-
-  .flyout-drawer {
-    left: 0;
-    width: min(88vw, 310px);
-    bottom: 60px;
   }
 
   .app-shell {
@@ -4050,19 +3899,6 @@ dialog.dialog-wide {
 
 .kanban-title-btn {
   font-size: 0.8rem;
-}
-
-.kanban-folder-tag {
-  width: fit-content;
-}
-
-.flyout-empty-msg {
-  padding: 12px;
-}
-
-.flyout-chevron {
-  color: var(--brand-accent);
-  font-weight: 700;
 }
 
 .trash-portal-badge {

@@ -14,13 +14,13 @@ import {
   parseSecopDate,
   getBogotaDateISO,
   shortDeterministicHash
-} from '../js/security.js?v=16';
+} from '../js/security.js?v=17';
 
 import {
   mergeTrackedRecord,
   buildSecopIIListUrl,
   buildSecopIListUrl
-} from '../js/secop-api.js?v=16';
+} from '../js/secop-api.js?v=17';
 
 let passed = 0;
 let failed = 0;

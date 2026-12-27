@@ -2,14 +2,12 @@
    js/state.js — Estado mutable compartido (Capa 0 · depende solo de catalogs.js)
    ========================================================================== */
 
-import { DEFAULT_PRESETS } from './catalogs.js?v=16';
+import { DEFAULT_PRESETS } from './catalogs.js?v=17';
 
 export const state = {
   guardadosMap: {},
-  starredMap: {},
   trashMap: {},
   presetsList: DEFAULT_PRESETS.map(p => ({ ...p })),
-  carpetasList: [],
   authState: {
     uid: null,
     displayName: '',
@@ -19,9 +17,6 @@ export const state = {
     accessResolved: false
   },
   vistaActual: 'todos',
-  itemPendienteCarpeta: null,
-  bulkCarpetaMode: false,
-  folderModalInitialSnapshot: '',
   selectedKeys: new Set(),
   renderedItemsByScope: {
     todos: new Map(),
@@ -59,9 +54,7 @@ export function resetStateOnSignOut() {
     accessResolved: false
   };
   state.guardadosMap = {};
-  state.starredMap = {};
   state.trashMap = {};
-  state.carpetasList = [];
   state.presetsList = DEFAULT_PRESETS.map(p => ({ ...p }));
   state.perfilState.activeId = null;
   state.perfilState.items = [];
@@ -74,9 +67,6 @@ export function resetStateOnSignOut() {
   state.selectedKeys.clear();
   state.renderedItemsByScope.todos.clear();
   state.renderedItemsByScope.perfiles.clear();
-  state.itemPendienteCarpeta = null;
-  state.bulkCarpetaMode = false;
-  state.folderModalInitialSnapshot = '';
   state.wizardStep = 1;
   state.editingPresetId = null;
   state.wizardSelectedUnspsc.clear();

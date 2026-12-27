@@ -15,7 +15,7 @@ import {
   getBogotaDateISO,
   normalizeDiacritics,
   shortDeterministicHash
-} from './security.js?v=16';
+} from './security.js?v=17';
 
 export const API_SECOP_II = 'https://www.datos.gov.co/resource/p6dx-8zbt.json';
 export const API_SECOP_II_CONTRATOS = 'https://www.datos.gov.co/resource/jbjy-vk9h.json';
@@ -441,7 +441,6 @@ export function mergeTrackedRecord(prev, fresh) {
   merged._portal = prev._portal || fresh._portal || 'S2';
   merged._estadoSeguimiento = prev._estadoSeguimiento;
   merged._notaSeguimiento = prev._notaSeguimiento;
-  merged._carpeta = prev._carpeta;
   merged._fechaRecordatorio = prev._fechaRecordatorio;
   merged._checklist = prev._checklist;
   merged._fechaGuardado = prev._fechaGuardado;

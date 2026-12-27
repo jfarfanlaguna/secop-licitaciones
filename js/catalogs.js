@@ -141,7 +141,7 @@ export const MUNICIPIOS_POR_DEPTO = {
 };
 
 export const DEFAULT_PRESETS = [
-  { id: 'p1', nombre: 'Huila: Ingeniería y Consultoría', descripcion: 'Procesos ofertables de ingeniería en Huila (SECOP I y II)', depto: 'Huila', ciudad: '', query: '', unspsc: '8110', modalidad: 'SOLO_OFERTABLES', tipo: '', minPrice: '', maxPrice: '', fecha: '30', portals: ['S2', 'S1'], fija: false },
+  { id: 'p1', nombre: 'Huila: Ingeniería y Consultoría', descripcion: 'Procesos ofertables de ingeniería en Huila (SECOP 1 y 2)', depto: 'Huila', ciudad: '', query: '', unspsc: '8110', modalidad: 'SOLO_OFERTABLES', tipo: '', minPrice: '', maxPrice: '', fecha: '30', portals: ['S2', 'S1'], fija: false },
   { id: 'p2', nombre: 'Huila: Ambiental e Hídrico', descripcion: 'Gestión ambiental, protección y recursos hídricos', depto: 'Huila', ciudad: '', query: '', unspsc: '7710, 7711, 7017', modalidad: 'SOLO_OFERTABLES', tipo: '', minPrice: '', maxPrice: '', fecha: '30', portals: ['S2', 'S1'], fija: false },
   { id: 'p3', nombre: 'Huila: Obras Civiles', descripcion: 'Contratos de obra pública en Huila', depto: 'Huila', ciudad: '', query: '', unspsc: '', modalidad: 'SOLO_OFERTABLES', tipo: 'Obra', minPrice: '', maxPrice: '', fecha: '30', portals: ['S2', 'S1'], fija: false },
   { id: 'p4', nombre: 'Huila: Mínima Cuantía', descripcion: 'Oportunidades ágiles de mínima cuantía', depto: 'Huila', ciudad: '', query: '', unspsc: '', modalidad: 'Mínima cuantía', tipo: '', minPrice: '', maxPrice: '', fecha: '30', portals: ['S2', 'S1'], fija: false }
@@ -151,7 +151,6 @@ export const VIEW_TITLES = {
   todos: 'Contratos | SECOP Licitaciones',
   perfiles: 'Perfiles | SECOP Licitaciones',
   seguimientos: 'Mis seguimientos | SECOP Licitaciones',
-  carpetas: 'Carpetas | SECOP Licitaciones',
   papelera: 'Papelera | SECOP Licitaciones',
   ajustes: 'Mi cuenta | SECOP Licitaciones'
 };

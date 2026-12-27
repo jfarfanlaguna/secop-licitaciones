@@ -3,7 +3,7 @@
    - Inicialización directa sin fetch bloqueante + persistencia local multi-tab
    - Sin correos admin quemados: Custom Claim `admin == true` + /siteConfig/admins
    - Estructura lista para suscripción pagada (Custom Claim `activeSub` o /subscriptions/{uid})
-   - Subcolecciones normalizadas: /folders/{id} y /starred/{id} (con migración automática)
+   - Subcolecciones activas por usuario: /tracked, /profiles y /trash
    - writeBatch en bloques de hasta 500 ops + updateDoc parcial para CRM
    - Logs sin PII (solo code, operationType y path)
    ========================================================================== */
@@ -39,7 +39,7 @@ import {
   shortDeterministicHash,
   getBogotaDateISO,
   EMAIL_REGEX
-} from './js/security.js?v=16';
+} from './js/security.js?v=17';
 
 /* ==========================================================================
    CONFIGURACIÓN DIRECTA (sin fetch bloqueante al arranque)
@@ -118,8 +118,6 @@ function resolveDocId(rawKey, docIdOverride = '') {
   return safeDocId(rawKey);
 }
 
-const starredDocIdMap = new Map();
-const folderDocIdMap = new Map();
 const profileDocIdMap = new Map();
 
 function sanitizeChecklist(chk) {
@@ -201,8 +199,6 @@ function clearListeners() {
     try { u(); } catch { /* noop */ }
   });
   activeUnsubs = [];
-  starredDocIdMap.clear();
-  folderDocIdMap.clear();
   profileDocIdMap.clear();
 }
 
@@ -530,7 +526,6 @@ function buildTrackedPayload(uid, processKey, item) {
     url_oficial: sanitizeOfficialUrl(item.url_oficial || (item.urlproceso && item.urlproceso.url) || ''),
     estadoSeguimiento: stage,
     notaSeguimiento: clampStr(item._notaSeguimiento, 2000),
-    carpeta: clampStr(item._carpeta, 100),
     fechaRecordatorio: clampStr(item._fechaRecordatorio, 20),
     checklist: sanitizeChecklist(item._checklist),
     novedad: clampStr(item._novedad, 500),
@@ -612,9 +607,6 @@ async function updateTrackedFields(uid, processKey, partial, docIdOverride = '')
   }
   if ('_notaSeguimiento' in partial) {
     patch.notaSeguimiento = clampStr(partial._notaSeguimiento, 2000);
-  }
-  if ('_carpeta' in partial) {
-    patch.carpeta = clampStr(partial._carpeta, 100);
   }
   if ('_fechaRecordatorio' in partial) {
     patch.fechaRecordatorio = clampStr(partial._fechaRecordatorio, 20);
@@ -730,73 +722,9 @@ async function batchDeleteTrashed(uid, itemsOrKeys) {
   await commitBatchOperations(ops, `users/${uid}/trash`);
 }
 
-/* --- Subcolecciones normalizadas: /folders/{folderId} y /starred/{docId} --- */
-async function saveFolder(uid, folderName) {
-  const cleanName = clampStr(folderName, 100);
-  if (!cleanName) throw new Error('Nombre de carpeta vacío.');
-  const fid = resolveDocId(cleanName.toLowerCase(), folderDocIdMap.get(cleanName));
-  const path = `users/${uid}/folders/${fid}`;
-  try {
-    await setDoc(doc(db, 'users', uid, 'folders', fid), {
-      ownerId: uid,
-      id: fid,
-      name: cleanName,
-      updatedAt: serverTimestamp()
-    });
-  } catch (err) {
-    handleFirestoreError(err, OperationType.WRITE, path);
-  }
-  return fid;
-}
-
-async function deleteFolderAndUnassign(uid, folderName, affectedTracked = []) {
-  const cleanName = String(folderName || '').trim();
-  const fid = resolveDocId(cleanName.toLowerCase(), folderDocIdMap.get(cleanName));
-  const ops = [
-    { type: 'delete', ref: doc(db, 'users', uid, 'folders', fid) }
-  ];
-  affectedTracked.forEach(entry => {
-    const docId = typeof entry === 'object' && entry
-      ? resolveDocId(entry.key, entry.docId)
-      : safeDocId(entry);
-    ops.push({
-      type: 'update',
-      ref: doc(db, 'users', uid, 'tracked', docId),
-      data: { carpeta: '', updatedAt: serverTimestamp() }
-    });
-  });
-  await commitBatchOperations(ops, `users/${uid}/folders/${fid}`);
-}
-
-async function saveStarredProcess(uid, processKey) {
-  const docId = resolveDocId(processKey, starredDocIdMap.get(processKey));
-  const path = `users/${uid}/starred/${docId}`;
-  try {
-    await setDoc(doc(db, 'users', uid, 'starred', docId), {
-      ownerId: uid,
-      processKey: clampStr(processKey, 200) || 'sin-id',
-      updatedAt: serverTimestamp()
-    });
-  } catch (err) {
-    handleFirestoreError(err, OperationType.WRITE, path);
-  }
-}
-
-async function deleteStarredProcess(uid, processKey, docIdOverride = '') {
-  const docId = resolveDocId(processKey, docIdOverride || starredDocIdMap.get(processKey));
-  const path = `users/${uid}/starred/${docId}`;
-  try {
-    await deleteDoc(doc(db, 'users', uid, 'starred', docId));
-  } catch (err) {
-    handleFirestoreError(err, OperationType.DELETE, path);
-  }
-}
-
 async function batchImportBackup(uid, {
   trackedEntries = [],
   trashEntries = [],
-  folderNames = [],
-  starredKeys = [],
   profiles = [],
   obsoleteProfileIds = []
 }) {
@@ -818,27 +746,6 @@ async function batchImportBackup(uid, {
     });
   });
 
-  folderNames.forEach(name => {
-    const clean = clampStr(name, 100);
-    if (!clean) return;
-    const fid = safeDocId(clean.toLowerCase());
-    ops.push({
-      type: 'set',
-      ref: doc(db, 'users', uid, 'folders', fid),
-      data: { ownerId: uid, id: fid, name: clean, updatedAt: serverTimestamp() }
-    });
-  });
-
-  starredKeys.forEach(k => {
-    const cleanKey = clampStr(k, 200);
-    if (!cleanKey) return;
-    ops.push({
-      type: 'set',
-      ref: doc(db, 'users', uid, 'starred', safeDocId(cleanKey)),
-      data: { ownerId: uid, processKey: cleanKey, updatedAt: serverTimestamp() }
-    });
-  });
-
   profiles.forEach(p => {
     const { pid, payload } = buildProfilePayload(uid, p);
     ops.push({ type: 'set', ref: doc(db, 'users', uid, 'profiles', pid), data: payload });
@@ -851,48 +758,8 @@ async function batchImportBackup(uid, {
   await commitBatchOperations(ops, `users/${uid}/import`);
 }
 
-/**
- * Migración transparente y única desde el documento heredado `users/{uid}/meta/state`
- * hacia las subcolecciones normalizadas `/folders` y `/starred`.
- */
-async function migrateLegacyMetaIfNeeded(uid) {
-  const legacyRef = doc(db, 'users', uid, 'meta', 'state');
-  try {
-    const snap = await getDoc(legacyRef);
-    if (!snap.exists()) return;
-    const data = snap.data() || {};
-    const folders = Array.isArray(data.folders) ? data.folders.slice(0, 100) : [];
-    const starredKeys = Array.isArray(data.starredKeys) ? data.starredKeys.slice(0, 500) : [];
-
-    const ops = [];
-    folders.forEach(f => {
-      const clean = clampStr(f, 100);
-      if (!clean) return;
-      const fid = safeDocId(clean.toLowerCase());
-      ops.push({
-        type: 'set',
-        ref: doc(db, 'users', uid, 'folders', fid),
-        data: { ownerId: uid, id: fid, name: clean, updatedAt: serverTimestamp() }
-      });
-    });
-    starredKeys.forEach(k => {
-      const clean = clampStr(k, 200);
-      if (!clean) return;
-      ops.push({
-        type: 'set',
-        ref: doc(db, 'users', uid, 'starred', safeDocId(clean)),
-        data: { ownerId: uid, processKey: clean, updatedAt: serverTimestamp() }
-      });
-    });
-    ops.push({ type: 'delete', ref: legacyRef });
-    await commitBatchOperations(ops, `users/${uid}/meta/migration`);
-  } catch {
-    // Si no existe o no requiere migración, ignorar de forma segura
-  }
-}
-
 /* ==========================================================================
-   LISTENERS DE USUARIO CON LÍMITES RAZONABLES (SIN getDocFromServer REDUNDANTE)
+   LISTENERS DE USUARIO (SOLO COLECCIONES ACTIVAS: tracked, profiles, trash)
    ========================================================================== */
 function attachUserListeners(uid, callbacks) {
   clearListeners();
@@ -912,7 +779,6 @@ function attachUserListeners(uid, callbacks) {
             _portal: data.portal || 'S2',
             _estadoSeguimiento: data.estadoSeguimiento || 'Por revisar',
             _notaSeguimiento: data.notaSeguimiento || '',
-            _carpeta: data.carpeta || '',
             _fechaRecordatorio: data.fechaRecordatorio || '',
             _checklist: data.checklist || {},
             _novedad: data.novedad || '',
@@ -979,47 +845,6 @@ function attachUserListeners(uid, callbacks) {
         callbacks.onTrash(map);
       },
       err => logFirestoreListenerError(err, `users/${uid}/trash`, callbacks.onListenerError)
-    )
-  );
-
-  // 4. Folders subcollection (limit 100)
-  activeUnsubs.push(
-    onSnapshot(
-      query(collection(db, 'users', uid, 'folders'), limit(100)),
-      snap => {
-        const names = [];
-        folderDocIdMap.clear();
-        snap.forEach(d => {
-          const data = d.data();
-          if (data && typeof data.name === 'string' && data.name.trim()) {
-            const clean = data.name.trim();
-            names.push(clean);
-            folderDocIdMap.set(clean, d.id);
-          }
-        });
-        names.sort((a, b) => a.localeCompare(b, 'es'));
-        callbacks.onFolders(names);
-      },
-      err => logFirestoreListenerError(err, `users/${uid}/folders`, callbacks.onListenerError)
-    )
-  );
-
-  // 5. Starred subcollection (limit 500)
-  activeUnsubs.push(
-    onSnapshot(
-      query(collection(db, 'users', uid, 'starred'), limit(500)),
-      snap => {
-        const map = {};
-        starredDocIdMap.clear();
-        snap.forEach(d => {
-          const data = d.data();
-          const key = data && data.processKey ? data.processKey : d.id;
-          map[key] = true;
-          starredDocIdMap.set(key, d.id);
-        });
-        callbacks.onStarred(map);
-      },
-      err => logFirestoreListenerError(err, `users/${uid}/starred`, callbacks.onListenerError)
     )
   );
 }
@@ -1201,10 +1026,6 @@ window.FirebaseBridge = {
   batchSaveTrashed,
   deleteTrashedProcess,
   batchDeleteTrashed,
-  saveFolder,
-  deleteFolderAndUnassign,
-  saveStarredProcess,
-  deleteStarredProcess,
   batchImportBackup,
   loadSiteConfig,
   saveSiteConfig,
@@ -1235,7 +1056,6 @@ window.FirebaseBridge = {
         //    confirmación de syncDeviceSession para no leer colecciones si el dispositivo fue desplazado.
         if (isExplicitClaim) {
           attachUserListeners(user.uid, callbacks);
-          migrateLegacyMetaIfNeeded(user.uid);
         }
 
         // 3. Validar/reclamar sesión única y resolver permisos/suscripción en paralelo
@@ -1258,12 +1078,10 @@ window.FirebaseBridge = {
             }
             if (!isExplicitClaim) {
               attachUserListeners(user.uid, callbacks);
-              migrateLegacyMetaIfNeeded(user.uid);
             }
             attachSingleDeviceWatcher(user.uid, sessionRes.value.sessionId, callbacks);
           } else if (!isExplicitClaim) {
             attachUserListeners(user.uid, callbacks);
-            migrateLegacyMetaIfNeeded(user.uid);
           }
 
           if (accessRes.status === 'fulfilled' && typeof callbacks.onAccessResolved === 'function') {

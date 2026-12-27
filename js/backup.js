@@ -3,14 +3,14 @@
    (Capa 2 · sin dependencia de app.js ni acceso directo a FirebaseBridge)
    ========================================================================== */
 
-import { getBogotaDateISO } from './security.js?v=16';
-import { state } from './state.js?v=16';
+import { getBogotaDateISO } from './security.js?v=17';
+import { state } from './state.js?v=17';
 
-function stripInternalDocIdMap(map) {
+function stripInternalFieldsMap(map) {
   const clean = {};
   Object.entries(map || {}).forEach(([k, v]) => {
     if (v && typeof v === 'object' && !Array.isArray(v)) {
-      const { _docId, ...rest } = v;
+      const { _docId, _carpeta, carpeta, ...rest } = v;
       clean[k] = rest;
     }
   });
@@ -27,12 +27,10 @@ function stripInternalDocIdList(list) {
 
 export function exportarRespaldoJSON({ showToast } = {}) {
   const payload = {
-    version: 5,
+    version: 6,
     fecha: new Date().toISOString(),
-    guardados: stripInternalDocIdMap(state.guardadosMap),
-    favoritos: state.starredMap,
-    papelera: stripInternalDocIdMap(state.trashMap),
-    carpetas: state.carpetasList,
+    guardados: stripInternalFieldsMap(state.guardadosMap),
+    papelera: stripInternalFieldsMap(state.trashMap),
     perfiles: stripInternalDocIdList(state.presetsList)
   };
   const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
@@ -67,9 +65,7 @@ export async function importarRespaldoJSON(
   const reader = new FileReader();
   reader.onload = async e => {
     const prevGuardados = { ...state.guardadosMap };
-    const prevStarred = { ...state.starredMap };
     const prevTrash = { ...state.trashMap };
-    const prevCarpetas = [...state.carpetasList];
     const prevPresets = [...state.presetsList];
 
     try {
@@ -78,11 +74,13 @@ export async function importarRespaldoJSON(
         throw new Error('Estructura JSON inválida.');
       }
 
+      // Compatibilidad retroactiva: campos legados (data.carpetas, data.favoritos, _carpeta) se descartan silenciosamente.
       const trackedEntries = [];
       if (data.guardados && typeof data.guardados === 'object' && !Array.isArray(data.guardados)) {
         Object.entries(data.guardados).forEach(([k, v]) => {
           if (typeof k === 'string' && k.trim() && v && typeof v === 'object' && !Array.isArray(v)) {
-            trackedEntries.push([k.trim().slice(0, 200), v]);
+            const { _carpeta, carpeta, _docId, ...cleanTracked } = v;
+            trackedEntries.push([k.trim().slice(0, 200), cleanTracked]);
           }
         });
       }
@@ -94,34 +92,13 @@ export async function importarRespaldoJSON(
       if (data.papelera && typeof data.papelera === 'object' && !Array.isArray(data.papelera)) {
         Object.entries(data.papelera).forEach(([k, v]) => {
           if (typeof k === 'string' && k.trim() && v && typeof v === 'object' && !Array.isArray(v)) {
-            trashEntries.push([k.trim().slice(0, 200), v]);
+            const { _docId, ...cleanTrash } = v;
+            trashEntries.push([k.trim().slice(0, 200), cleanTrash]);
           }
         });
       }
       if (trashEntries.length > 300) {
         throw new Error('El respaldo supera el límite de 300 procesos en papelera.');
-      }
-
-      const folderSet = new Set(state.carpetasList);
-      if (Array.isArray(data.carpetas)) {
-        data.carpetas.forEach(c => {
-          if (typeof c === 'string' && c.trim()) folderSet.add(c.trim().slice(0, 100));
-        });
-      }
-      const nextFolders = Array.from(folderSet);
-      if (nextFolders.length > 100) {
-        throw new Error('El respaldo supera el límite de 100 carpetas.');
-      }
-
-      const starredSet = new Set(Object.keys(state.starredMap));
-      if (data.favoritos && typeof data.favoritos === 'object' && !Array.isArray(data.favoritos)) {
-        Object.entries(data.favoritos).forEach(([k, v]) => {
-          if (v && typeof k === 'string' && k.trim()) starredSet.add(k.trim().slice(0, 200));
-        });
-      }
-      const nextStarredKeys = Array.from(starredSet);
-      if (nextStarredKeys.length > 500) {
-        throw new Error('El respaldo supera el límite de 500 favoritos.');
       }
 
       let nextProfiles = [];
@@ -148,15 +125,11 @@ export async function importarRespaldoJSON(
       // Aplicar optimistamente en memoria antes del batch
       trackedEntries.forEach(([k, v]) => { state.guardadosMap[k] = v; });
       trashEntries.forEach(([k, v]) => { state.trashMap[k] = v; });
-      state.carpetasList = nextFolders;
-      nextStarredKeys.forEach(k => { state.starredMap[k] = true; });
       if (nextProfiles.length > 0) state.presetsList = nextProfiles;
 
       await onCommitImport?.(uid, {
         trackedEntries,
         trashEntries,
-        folderNames: nextFolders,
-        starredKeys: nextStarredKeys,
         profiles: nextProfiles,
         obsoleteProfileIds
       });
@@ -165,9 +138,7 @@ export async function importarRespaldoJSON(
       showToast?.('Respaldo validado y restaurado en tu cuenta.');
     } catch (err) {
       state.guardadosMap = prevGuardados;
-      state.starredMap = prevStarred;
       state.trashMap = prevTrash;
-      state.carpetasList = prevCarpetas;
       state.presetsList = prevPresets;
       onRefreshAll?.();
       showToast?.(err?.message || 'El archivo seleccionado no es un respaldo JSON válido.', 'error');
