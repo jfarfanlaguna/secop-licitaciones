@@ -84,3 +84,10 @@ Actualmente `REQUIRE_ACTIVE_SUB = false` en `firebase-client.js` para permitir p
 3. **Activar la bandera en cliente:**
    - Cambia `export const REQUIRE_ACTIVE_SUB = true;` en `firebase-client.js`, incrementa el cache-busting (`?v=...`) y publica.
    - Con `accessResolved` activo, el loader `#authBootLoader` se mantiene hasta confirmar el estado de suscripción, evitando cualquier parpadeo de `#subGateBanner`.
+
+---
+
+## 8. Cambio a dominio propio (SEO y vistas previas sociales)
+Cuando conectes un dominio personalizado en lugar de `https://jfarfanlaguna.github.io/secop-licitaciones/`, actualiza las URLs absolutas en:
+- `index.html`: `<link rel="canonical">`, `og:url`, `og:image` (`https://<tu-dominio>/assets/og-image.png`) y `twitter:image`.
+- `robots.txt` (`Sitemap:`) y `sitemap.xml` (`<loc>`).

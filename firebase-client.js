@@ -28,6 +28,7 @@ import {
   setDoc,
   updateDoc,
   deleteDoc,
+  deleteField,
   writeBatch,
   onSnapshot,
   serverTimestamp,
@@ -39,7 +40,7 @@ import {
   shortDeterministicHash,
   getBogotaDateISO,
   EMAIL_REGEX
-} from './js/security.js?v=17';
+} from './js/security.js?v=18';
 
 /* ==========================================================================
    CONFIGURACIÓN DIRECTA (sin fetch bloqueante al arranque)
@@ -297,9 +298,24 @@ async function signInWithGoogle() {
 
 async function signOutGoogle() {
   pendingClaimSessionId = null;
+  const uid = auth.currentUser ? auth.currentUser.uid : null;
   clearListeners();
   setSessionHint(false);
-  await signOut(auth);
+  if (uid) {
+    try {
+      await updateDoc(doc(db, 'users', uid), {
+        activeSessionId: deleteField(),
+        updatedAt: serverTimestamp()
+      });
+    } catch {
+      // No bloquear cierre de sesión si no hay red o el documento aún no existe
+    }
+  }
+  try {
+    await signOut(auth);
+  } finally {
+    setStoredDeviceSessionId('');
+  }
 }
 
 /**

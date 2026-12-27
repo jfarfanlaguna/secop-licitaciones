@@ -12,8 +12,9 @@ import {
   formatDateBogota,
   formatCop,
   formatCopCompact,
-  getBogotaDateISO
-} from './js/security.js?v=17';
+  getBogotaDateISO,
+  validatePriceRange
+} from './js/security.js?v=18';
 
 import {
   fetchContractsPage,
@@ -25,7 +26,7 @@ import {
   obtenerIdDetalle,
   extraerEnlace,
   clasificarEstado
-} from './js/secop-api.js?v=17';
+} from './js/secop-api.js?v=18';
 
 import {
   applySiteConfigToDOM,
@@ -42,16 +43,16 @@ import {
   resetAdminDirtyState,
   initLandingInteractions,
   getSiteConfig
-} from './js/site-config.js?v=17';
+} from './js/site-config.js?v=18';
 
 import {
   MUNICIPIOS_POR_DEPTO,
   DEFAULT_PRESETS,
   VIEW_TITLES,
   portalLabel
-} from './js/catalogs.js?v=17';
+} from './js/catalogs.js?v=18';
 
-import { state, resetStateOnSignOut } from './js/state.js?v=17';
+import { state, resetStateOnSignOut } from './js/state.js?v=18';
 
 import {
   syncScopeLayoutContainers,
@@ -62,7 +63,7 @@ import {
   getFilteredAndSorted,
   renderTableDOM,
   bindTableDelegation
-} from './js/render-table.js?v=17';
+} from './js/render-table.js?v=18';
 
 import {
   renderCardsDOM,
@@ -72,7 +73,7 @@ import {
   abrirAnalisisUbicacion,
   obtenerAlertasActivas,
   abrirModalNotificaciones
-} from './js/render-crm.js?v=17';
+} from './js/render-crm.js?v=18';
 
 import {
   construirActividadesWizard,
@@ -82,12 +83,12 @@ import {
   cerrarWizardPerfil,
   irPasoWizard,
   readWizardProfileDraft
-} from './js/wizard.js?v=17';
+} from './js/wizard.js?v=18';
 
 import {
   exportarRespaldoJSON,
   importarRespaldoJSON
-} from './js/backup.js?v=17';
+} from './js/backup.js?v=18';
 
 /* ==========================================================================
    ESTADO INTERNO DEL ORQUESTADOR
@@ -291,11 +292,80 @@ function abrirAdminModal() {
   document.getElementById('adminModal')?.showModal();
 }
 
-function intentarCerrarAdminModal() {
+function confirmAction({
+  title = 'Confirmar acción',
+  message = '¿Deseas continuar?',
+  detail = '',
+  confirmText = 'Confirmar',
+  cancelText = 'Cancelar',
+  danger = true
+} = {}) {
+  const modal = document.getElementById('confirmModal');
+  const titleEl = document.getElementById('confirmModalTitle');
+  const msgEl = document.getElementById('confirmModalMsg');
+  const detailEl = document.getElementById('confirmModalDetail');
+  const btnCancel = document.getElementById('btnCancelConfirmModal');
+  const btnClose = document.getElementById('btnCloseConfirmModal');
+  const btnAccept = document.getElementById('btnAcceptConfirmModal');
+
+  if (!modal || !titleEl || !msgEl || !btnCancel || !btnAccept) {
+    return Promise.resolve(false);
+  }
+  if (modal.open) modal.close();
+
+  titleEl.textContent = title;
+  msgEl.textContent = message;
+  if (detailEl) {
+    detailEl.textContent = detail || '';
+    detailEl.hidden = !detail;
+  }
+  btnCancel.textContent = cancelText;
+  btnAccept.textContent = confirmText;
+  btnAccept.classList.toggle('btn-danger', Boolean(danger));
+  btnAccept.classList.toggle('btn-primary', !danger);
+
+  return new Promise(resolve => {
+    let settled = false;
+    const finish = result => {
+      if (settled) return;
+      settled = true;
+      btnAccept.removeEventListener('click', onAccept);
+      btnCancel.removeEventListener('click', onCancel);
+      btnClose?.removeEventListener('click', onCancel);
+      modal.removeEventListener('cancel', onNativeCancel);
+      modal.removeEventListener('close', onClose);
+      if (modal.open) modal.close();
+      resolve(result);
+    };
+    const onAccept = () => finish(true);
+    const onCancel = () => finish(false);
+    const onNativeCancel = e => {
+      e.preventDefault();
+      finish(false);
+    };
+    const onClose = () => finish(false);
+
+    btnAccept.addEventListener('click', onAccept);
+    btnCancel.addEventListener('click', onCancel);
+    btnClose?.addEventListener('click', onCancel);
+    modal.addEventListener('cancel', onNativeCancel);
+    modal.addEventListener('close', onClose);
+    modal.showModal();
+    btnCancel.focus();
+  });
+}
+
+async function intentarCerrarAdminModal() {
   const modal = document.getElementById('adminModal');
   if (!modal || !modal.open) return;
   if (isAdminFormDirty()) {
-    const ok = window.confirm('Tienes cambios sin guardar en el panel de administración. ¿Deseas cerrar y descartarlos?');
+    const ok = await confirmAction({
+      title: 'Cambios sin guardar',
+      message: 'Tienes cambios sin guardar en el panel de administración. ¿Deseas cerrar y descartarlos?',
+      confirmText: 'Descartar cambios',
+      cancelText: 'Seguir editando',
+      danger: true
+    });
     if (!ok) return;
   }
   clearAdminFormErrors();
@@ -597,7 +667,7 @@ async function abrirDetalleContrato(itemOrRef, { standalone = false } = {}) {
   }
 
   try {
-    const mod = await import('./js/detail-modal.js?v=17');
+    const mod = await import('./js/detail-modal.js?v=18');
     detailModuleRef = mod;
     await mod.openContractDetail({
       portal,
@@ -693,6 +763,12 @@ async function ejecutarConsultaScope(scope, { forceRefresh = false } = {}) {
   const scopeState = isTodos ? state.todosState : state.perfilState;
   const filtros = isTodos ? getTodosFiltros() : getPerfilFiltros();
   if (!filtros) return;
+
+  const priceCheck = validatePriceRange(filtros.minPrice, filtros.maxPrice);
+  if (!priceCheck.valid) {
+    showToast(priceCheck.error, 'error');
+    return;
+  }
 
   const portals = isTodos && filtros.fuente === 'S2'
     ? { s2: true, s1: false }
@@ -1110,8 +1186,17 @@ async function toggleFijarPreset(id) {
 async function eliminarPreset(id) {
   const uid = await ensureSignedIn();
   if (!uid) return;
+  const target = state.presetsList.find(p => p.id === id);
+  const confirmed = await confirmAction({
+    title: 'Eliminar perfil',
+    message: `¿Deseas eliminar definitivamente el perfil "${target ? target.nombre : id}"?`,
+    detail: 'Esta acción no se puede deshacer y el perfil desaparecerá de tu cuenta.',
+    confirmText: 'Eliminar perfil',
+    danger: true
+  });
+  if (!confirmed) return;
+
   const prevPresets = state.presetsList.map(p => ({ ...p }));
-  const target = prevPresets.find(p => p.id === id);
   const prevActiveId = state.perfilState.activeId;
   state.presetsList = state.presetsList.filter(p => p.id !== id);
   if (state.perfilState.activeId === id) {
@@ -1135,6 +1220,15 @@ async function eliminarPreset(id) {
 async function restaurarPresetsDefecto() {
   const uid = await ensureSignedIn();
   if (!uid) return;
+  const confirmed = await confirmAction({
+    title: 'Restaurar perfiles de ejemplo',
+    message: '¿Deseas restaurar los perfiles de ejemplo predeterminados?',
+    detail: 'Esto reemplazará la lista visible con los perfiles de ejemplo y sobrescribirá los que tengan el mismo identificador.',
+    confirmText: 'Restaurar ejemplos',
+    danger: true
+  });
+  if (!confirmed) return;
+
   const prevPresets = state.presetsList.map(p => ({ ...p }));
   state.presetsList = DEFAULT_PRESETS.map(p => ({ ...p }));
   try {
@@ -1158,6 +1252,36 @@ async function toggleSeguimiento(item) {
   const clave = obtenerClaveUnica(item);
   const hadPrev = Boolean(state.guardadosMap[clave]);
   const prevReg = hadPrev ? { ...state.guardadosMap[clave] } : null;
+
+  if (hadPrev) {
+    const warnings = [];
+    if (prevReg._estadoSeguimiento && prevReg._estadoSeguimiento !== 'Por revisar') {
+      warnings.push(`etapa "${prevReg._estadoSeguimiento}"`);
+    }
+    if (prevReg._notaSeguimiento && String(prevReg._notaSeguimiento).trim()) {
+      warnings.push('notas personales');
+    }
+    if (prevReg._fechaRecordatorio && String(prevReg._fechaRecordatorio).trim()) {
+      warnings.push(`recordatorio (${prevReg._fechaRecordatorio})`);
+    }
+    const checkedCount = prevReg._checklist && typeof prevReg._checklist === 'object'
+      ? Object.values(prevReg._checklist).filter(Boolean).length
+      : 0;
+    if (checkedCount > 0) {
+      warnings.push(`${checkedCount} paso(s) del checklist marcados`);
+    }
+    const refLabel = prevReg.referencia_del_proceso || prevReg.entidad || 'este proceso';
+    const confirmed = await confirmAction({
+      title: 'Quitar de Mis seguimientos',
+      message: `¿Deseas retirar "${refLabel}" de Mis seguimientos?`,
+      detail: warnings.length > 0
+        ? `Atención: se eliminarán definitivamente ${warnings.join(', ')}.`
+        : 'El proceso dejará de aparecer en tu tablero de seguimiento.',
+      confirmText: 'Dejar de seguir',
+      danger: true
+    });
+    if (!confirmed) return;
+  }
 
   try {
     if (hadPrev) {
@@ -1245,6 +1369,15 @@ async function vaciarPapelera() {
   }
   const uid = await ensureSignedIn();
   if (!uid) return;
+  const confirmed = await confirmAction({
+    title: 'Vaciar papelera',
+    message: `¿Deseas eliminar definitivamente los ${entries.length} proceso(s) de la papelera?`,
+    detail: 'Esta acción es irreversible. Los procesos volverán a aparecer en búsquedas futuras si cumplen tus filtros.',
+    confirmText: 'Vaciar papelera',
+    danger: true
+  });
+  if (!confirmed) return;
+
   const prevMap = { ...state.trashMap };
   state.trashMap = {};
   try {
@@ -1643,7 +1776,7 @@ async function exportarCSVSeguro(origen) {
   }
 
   try {
-    const { exportarRegistrosCSV } = await import('./js/export-csv.js?v=17');
+    const { exportarRegistrosCSV } = await import('./js/export-csv.js?v=18');
     const count = exportarRegistrosCSV(fuente, origen);
     showToast(`Archivo CSV exportado (${count} registros).`);
   } catch (err) {
@@ -1948,6 +2081,7 @@ function bindEvents() {
       ensureSignedIn,
       onCommitImport: (uid, payload) => window.FirebaseBridge.batchImportBackup(uid, payload),
       onRefreshAll: refrescarTodasLasVistas,
+      confirmAction,
       showToast
     })
   );

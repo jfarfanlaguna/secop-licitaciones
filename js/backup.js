@@ -3,8 +3,8 @@
    (Capa 2 · sin dependencia de app.js ni acceso directo a FirebaseBridge)
    ========================================================================== */
 
-import { getBogotaDateISO } from './security.js?v=17';
-import { state } from './state.js?v=17';
+import { getBogotaDateISO } from './security.js?v=18';
+import { state } from './state.js?v=18';
 
 function stripInternalFieldsMap(map) {
   const clean = {};
@@ -47,7 +47,7 @@ export function exportarRespaldoJSON({ showToast } = {}) {
 
 export async function importarRespaldoJSON(
   event,
-  { ensureSignedIn, onCommitImport, onRefreshAll, showToast } = {}
+  { ensureSignedIn, onCommitImport, onRefreshAll, confirmAction, showToast } = {}
 ) {
   const file = event.target.files[0];
   if (!file) return;
@@ -119,6 +119,24 @@ export async function importarRespaldoJSON(
           obsoleteProfileIds = prevPresets
             .filter(existing => existing && existing.id && !importedIds.has(existing.id))
             .map(existing => existing.id);
+        }
+      }
+
+      if (typeof confirmAction === 'function') {
+        const summary = `${trackedEntries.length} seguimiento(s), ${nextProfiles.length} perfil(es) y ${trashEntries.length} proceso(s) en papelera`;
+        const detail = obsoleteProfileIds.length > 0
+          ? `Esta acción sobrescribirá los registros coincidentes y eliminará ${obsoleteProfileIds.length} perfil(es) que no aparecen en el archivo.`
+          : 'Los registros coincidentes en tu cuenta se actualizarán con el contenido del archivo.';
+        const confirmed = await confirmAction({
+          title: 'Importar respaldo JSON',
+          message: `¿Deseas importar ${summary}?`,
+          detail,
+          confirmText: 'Importar respaldo',
+          danger: true
+        });
+        if (!confirmed) {
+          showToast?.('Importación cancelada.');
+          return;
         }
       }
 

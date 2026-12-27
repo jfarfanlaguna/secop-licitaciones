@@ -12,7 +12,7 @@ import {
   validateExternalUrl,
   formatDateBogota,
   formatCop
-} from './security.js?v=17';
+} from './security.js?v=18';
 import {
   fetchContractDetail,
   extraerEnlace,
@@ -20,7 +20,7 @@ import {
   obtenerClaveUnica,
   obtenerIdDetalle,
   abortScope
-} from './secop-api.js?v=17';
+} from './secop-api.js?v=18';
 
 const EMPTY_VALUE = '';
 

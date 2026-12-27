@@ -518,3 +518,116 @@ export function formatCopCompact(valor) {
   if (!Number.isFinite(n) || n <= 0) return '$ 0';
   return COP_COMPACT_FMT.format(n);
 }
+
+/* ==========================================================================
+   VALIDADORES PUROS DE FORMULARIOS Y FILTROS (Alineados con firestore.rules)
+   ========================================================================== */
+export const PROFILE_FIELD_LIMITS = Object.freeze({
+  nombre: 120,
+  descripcion: 400,
+  unspsc: 500,
+  query: 200,
+  depto: 80,
+  ciudad: 80,
+  modalidad: 120,
+  tipo: 80,
+  minPrice: 30,
+  maxPrice: 30,
+  fecha: 10
+});
+
+/**
+ * Valida un rango de cuantías (COP): no negativas y minPrice <= maxPrice.
+ */
+export function validatePriceRange(minRaw, maxRaw) {
+  const minStr = minRaw == null ? '' : String(minRaw).trim();
+  const maxStr = maxRaw == null ? '' : String(maxRaw).trim();
+
+  let minNum = null;
+  let maxNum = null;
+
+  if (minStr !== '') {
+    minNum = Number(minStr);
+    if (!Number.isFinite(minNum) || minNum < 0) {
+      return {
+        valid: false,
+        field: 'minPrice',
+        error: 'La cuantía mínima debe ser un número válido mayor o igual a 0.'
+      };
+    }
+  }
+
+  if (maxStr !== '') {
+    maxNum = Number(maxStr);
+    if (!Number.isFinite(maxNum) || maxNum < 0) {
+      return {
+        valid: false,
+        field: 'maxPrice',
+        error: 'La cuantía máxima debe ser un número válido mayor o igual a 0.'
+      };
+    }
+  }
+
+  if (minNum !== null && maxNum !== null && minNum > maxNum) {
+    return {
+      valid: false,
+      field: 'minPrice',
+      error: 'La cuantía mínima no puede ser mayor que la cuantía máxima.'
+    };
+  }
+
+  return { valid: true };
+}
+
+/**
+ * Valida el borrador de un perfil contra las longitudes y reglas de isValidSearchProfile.
+ */
+export function validateProfileDraft(draft) {
+  if (!draft || typeof draft !== 'object') {
+    return { valid: false, error: 'Datos de perfil inválidos.', focusStep: 5, focusId: 'cfgNombre' };
+  }
+
+  const str = v => (v == null ? '' : String(v).trim());
+  const nombre = str(draft.nombre);
+  if (!nombre) {
+    return { valid: false, error: 'Ingresa un nombre para tu perfil en el paso 5.', focusStep: 5, focusId: 'cfgNombre' };
+  }
+
+  const lengthChecks = [
+    ['nombre', 'Nombre del perfil', PROFILE_FIELD_LIMITS.nombre, 5, 'cfgNombre'],
+    ['descripcion', 'Descripción', PROFILE_FIELD_LIMITS.descripcion, 5, 'cfgDescripcion'],
+    ['unspsc', 'Códigos UNSPSC', PROFILE_FIELD_LIMITS.unspsc, 1, 'cfgUnspsc'],
+    ['query', 'Palabras clave', PROFILE_FIELD_LIMITS.query, 1, 'cfgQuery'],
+    ['depto', 'Departamento', PROFILE_FIELD_LIMITS.depto, 2, 'cfgDepto'],
+    ['ciudad', 'Municipio', PROFILE_FIELD_LIMITS.ciudad, 2, 'cfgCiudad'],
+    ['modalidad', 'Modalidad', PROFILE_FIELD_LIMITS.modalidad, 3, 'cfgModalidad'],
+    ['tipo', 'Tipo de contrato', PROFILE_FIELD_LIMITS.tipo, 3, 'cfgTipo'],
+    ['minPrice', 'Cuantía mínima', PROFILE_FIELD_LIMITS.minPrice, 4, 'cfgMinPrice'],
+    ['maxPrice', 'Cuantía máxima', PROFILE_FIELD_LIMITS.maxPrice, 4, 'cfgMaxPrice'],
+    ['fecha', 'Ventana de fechas', PROFILE_FIELD_LIMITS.fecha, 4, 'cfgFecha']
+  ];
+
+  for (const [key, label, maxLen, focusStep, focusId] of lengthChecks) {
+    const value = str(draft[key]);
+    if (value.length > maxLen) {
+      return {
+        valid: false,
+        error: `"${label}" supera el máximo permitido (${value.length}/${maxLen} caracteres).`,
+        focusStep,
+        focusId
+      };
+    }
+  }
+
+  const rangeCheck = validatePriceRange(draft.minPrice, draft.maxPrice);
+  if (!rangeCheck.valid) {
+    return {
+      valid: false,
+      error: rangeCheck.error,
+      focusStep: 4,
+      focusId: rangeCheck.field === 'maxPrice' ? 'cfgMaxPrice' : 'cfgMinPrice'
+    };
+  }
+
+  return { valid: true };
+}

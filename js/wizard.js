@@ -3,9 +3,9 @@
    (Capa 2 · sin dependencia de app.js ni acceso directo a FirebaseBridge)
    ========================================================================== */
 
-import { el, formatCop } from './security.js?v=17';
-import { ECONOMIC_CATEGORIES } from './catalogs.js?v=17';
-import { state } from './state.js?v=17';
+import { el, formatCop, validateProfileDraft } from './security.js?v=18';
+import { ECONOMIC_CATEGORIES } from './catalogs.js?v=18';
+import { state } from './state.js?v=18';
 
 export function construirActividadesWizard() {
   const grid = document.getElementById('wizardActivityGrid');
@@ -219,35 +219,37 @@ export function limpiarFormularioPreset() {
  * No escribe en Firestore; devuelve el objeto listo para que app.js lo persista.
  */
 export function readWizardProfileDraft() {
-  const nombre = document.getElementById('cfgNombre').value.trim();
-  if (!nombre) {
+  const editingId = state.editingPresetId;
+  const draft = {
+    id: editingId || `preset_${Date.now()}`,
+    nombre: document.getElementById('cfgNombre').value.trim(),
+    descripcion: document.getElementById('cfgDescripcion').value.trim(),
+    unspsc: obtenerUnspscCombinadoWizard(),
+    query: document.getElementById('cfgQuery').value.trim(),
+    portals: ['S2', 'S1'],
+    depto: document.getElementById('cfgDepto').value,
+    ciudad: document.getElementById('cfgCiudad').value.trim(),
+    modalidad: document.getElementById('cfgModalidad').value,
+    tipo: document.getElementById('cfgTipo').value,
+    minPrice: document.getElementById('cfgMinPrice').value.trim(),
+    maxPrice: document.getElementById('cfgMaxPrice').value.trim(),
+    fecha: document.getElementById('cfgFecha').value,
+    fija: document.getElementById('cfgFija').checked
+  };
+
+  const check = validateProfileDraft(draft);
+  if (!check.valid) {
     return {
       valid: false,
-      error: 'Ingresa un nombre para tu perfil en el paso 5.',
-      focusStep: 5,
-      focusId: 'cfgNombre'
+      error: check.error,
+      focusStep: check.focusStep,
+      focusId: check.focusId
     };
   }
 
-  const editingId = state.editingPresetId;
   return {
     valid: true,
     editingId,
-    draft: {
-      id: editingId || `preset_${Date.now()}`,
-      nombre,
-      descripcion: document.getElementById('cfgDescripcion').value.trim(),
-      unspsc: obtenerUnspscCombinadoWizard(),
-      query: document.getElementById('cfgQuery').value.trim(),
-      portals: ['S2', 'S1'],
-      depto: document.getElementById('cfgDepto').value,
-      ciudad: document.getElementById('cfgCiudad').value.trim(),
-      modalidad: document.getElementById('cfgModalidad').value,
-      tipo: document.getElementById('cfgTipo').value,
-      minPrice: document.getElementById('cfgMinPrice').value.trim(),
-      maxPrice: document.getElementById('cfgMaxPrice').value.trim(),
-      fecha: document.getElementById('cfgFecha').value,
-      fija: document.getElementById('cfgFija').checked
-    }
+    draft
   };
 }

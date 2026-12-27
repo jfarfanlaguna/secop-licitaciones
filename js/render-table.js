@@ -9,7 +9,7 @@ import {
   formatDateShort,
   formatCop,
   formatCopCompact
-} from './security.js?v=17';
+} from './security.js?v=18';
 
 import {
   PAGE_SIZE,
@@ -20,10 +20,10 @@ import {
   clasificarEstado,
   calcularEtiquetaFrescura,
   calcularDiasHastaCierre
-} from './secop-api.js?v=17';
+} from './secop-api.js?v=18';
 
-import { portalLabel } from './catalogs.js?v=17';
-import { state } from './state.js?v=17';
+import { portalLabel } from './catalogs.js?v=18';
+import { state } from './state.js?v=18';
 
 export function syncScopeLayoutContainers(scope, resolveLayout) {
   const isTodos = scope === 'todos';

@@ -13,14 +13,16 @@ import {
   neutralizeCsvCell,
   parseSecopDate,
   getBogotaDateISO,
-  shortDeterministicHash
-} from '../js/security.js?v=17';
+  shortDeterministicHash,
+  validatePriceRange,
+  validateProfileDraft
+} from '../js/security.js?v=18';
 
 import {
   mergeTrackedRecord,
   buildSecopIIListUrl,
   buildSecopIListUrl
-} from '../js/secop-api.js?v=17';
+} from '../js/secop-api.js?v=18';
 
 let passed = 0;
 let failed = 0;
@@ -197,6 +199,26 @@ test('sanitizeOfficialUrl valida <= 1000 chars tras percent-encoding y acepta S1
   assert.ok(rawUnder1000.length <= 1000);
   assert.equal(sanitizeOfficialUrl(rawUnder1000), '');
   assert.equal(sanitizeOfficialUrl('https://evil.example.com/secop'), '');
+});
+
+/* 11. validatePriceRange */
+test('validatePriceRange rechaza negativos o minPrice > maxPrice y acepta rangos válidos', () => {
+  assert.equal(validatePriceRange('', '').valid, true);
+  assert.equal(validatePriceRange('0', '50000000').valid, true);
+  assert.equal(validatePriceRange('10000000', '10000000').valid, true);
+  assert.equal(validatePriceRange('-5', '').valid, false);
+  assert.equal(validatePriceRange('', '-1').valid, false);
+  assert.equal(validatePriceRange('50000000', '10000000').valid, false);
+});
+
+/* 12. validateProfileDraft */
+test('validateProfileDraft valida longitudes máximas de firestore.rules y rango de cuantías', () => {
+  assert.equal(validateProfileDraft({ nombre: 'Obras Huila', minPrice: '1000', maxPrice: '5000' }).valid, true);
+  assert.equal(validateProfileDraft({ nombre: '' }).valid, false);
+  assert.equal(validateProfileDraft({ nombre: 'x'.repeat(121) }).valid, false);
+  assert.equal(validateProfileDraft({ nombre: 'Ok', descripcion: 'x'.repeat(401) }).valid, false);
+  assert.equal(validateProfileDraft({ nombre: 'Ok', unspsc: '8'.repeat(501) }).valid, false);
+  assert.equal(validateProfileDraft({ nombre: 'Ok', minPrice: '90000000', maxPrice: '10000000' }).valid, false);
 });
 
 console.log(`\nSmoke tests finalizados: ${passed} aprobadas, ${failed} fallidas.`);

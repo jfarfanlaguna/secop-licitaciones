@@ -14,20 +14,26 @@
   <meta property="og:title" content="SECOP Licitaciones — Monitor de Contratación Pública en Colombia">
   <meta property="og:description" content="Consulta SECOP 1 y SECOP 2 en tiempo real, crea perfiles por actividad UNSPSC y gestiona tus seguimientos en un solo lugar.">
   <meta property="og:url" content="https://jfarfanlaguna.github.io/secop-licitaciones/">
-  <meta name="twitter:card" content="summary">
+  <meta property="og:image" content="https://jfarfanlaguna.github.io/secop-licitaciones/assets/og-image.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="SECOP Licitaciones — Monitor de Contratación Pública en Colombia">
+  <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="SECOP Licitaciones — Monitor de Contratación Pública en Colombia">
   <meta name="twitter:description" content="Búsqueda avanzada, perfiles personalizados y seguimiento CRM de licitaciones en Colombia (SECOP 1 y 2).">
+  <meta name="twitter:image" content="https://jfarfanlaguna.github.io/secop-licitaciones/assets/og-image.png">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://www.gstatic.com https://apis.google.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self' https://www.datos.gov.co https://*.googleapis.com https://*.firebaseio.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com; frame-src https://essential-castle-0m2sj.firebaseapp.com https://accounts.google.com; object-src 'none'; base-uri 'self'; form-action 'self'">
   <title>SECOP Licitaciones — Monitor de Contratación Pública en Colombia</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='15' fill='%23dce6df' stroke='%234b6e5a' stroke-width='2'/%3E%3Ccircle cx='14' cy='14' r='6' fill='none' stroke='%231e2d25' stroke-width='2.6'/%3E%3Cline x1='18.5' y1='18.5' x2='24' y2='24' stroke='%231e2d25' stroke-width='2.6' stroke-linecap='round'/%3E%3C/svg%3E">
+  <link rel="apple-touch-icon" sizes="180x180" href="assets/apple-touch-icon.png">
   <link rel="preconnect" href="https://www.datos.gov.co" crossorigin>
   <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
   <link rel="preconnect" href="https://firestore.googleapis.com" crossorigin>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=17">
-  <script src="js/boot-hint.js?v=17"></script>
+  <link rel="stylesheet" href="styles.css?v=18">
+  <script src="js/boot-hint.js?v=18"></script>
 </head>
 <body>
   <a href="#mainSkipTarget" class="skip-link">Saltar al contenido principal</a>
@@ -83,7 +89,7 @@
           <a href="#secNosotros">Nosotros</a>
         </nav>
 
-        <button type="button" class="btn btn-primary" id="btnLandingHeaderLogin">
+        <button type="button" class="btn btn-outline-green" id="btnLandingHeaderLogin">
           <svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M21.35 11.1h-9.18v2.92h5.27c-.23 1.38-1.45 4.05-5.27 4.05-3.17 0-5.76-2.63-5.76-5.87s2.59-5.87 5.76-5.87c1.81 0 3.02.77 3.71 1.43l2.53-2.44C16.79 3.81 14.7 2.9 12.17 2.9 7.12 2.9 3.03 7 3.03 12.2s4.09 9.3 9.14 9.3c5.28 0 8.78-3.71 8.78-8.94 0-.6-.07-1.06-.15-1.46z"/></svg>
           <span>Ingresar con Google</span>
         </button>
@@ -1383,9 +1389,25 @@
     </div>
   </dialog>
 
+  <!-- Modal 9: Confirmación reutilizable para acciones destructivas -->
+  <dialog id="confirmModal" class="dialog-confirm" role="alertdialog" aria-modal="true" closedby="any" aria-labelledby="confirmModalTitle" aria-describedby="confirmModalMsg">
+    <div class="dialog-head">
+      <h1 id="confirmModalTitle">Confirmar acción</h1>
+      <button type="button" class="dialog-close-btn" id="btnCloseConfirmModal" aria-label="Cancelar y cerrar">✕</button>
+    </div>
+    <div class="dialog-body">
+      <p class="confirm-modal-msg" id="confirmModalMsg"></p>
+      <p class="confirm-modal-detail" id="confirmModalDetail" hidden></p>
+    </div>
+    <div class="dialog-foot">
+      <button type="button" class="btn" id="btnCancelConfirmModal">Cancelar</button>
+      <button type="button" class="btn btn-danger" id="btnAcceptConfirmModal">Confirmar</button>
+    </div>
+  </dialog>
+
   <div class="toast-stack" id="toastStack" aria-live="polite" aria-atomic="true"></div>
 
-  <script type="module" src="firebase-client.js?v=17"></script>
-  <script type="module" src="app.js?v=17"></script>
+  <script type="module" src="firebase-client.js?v=18"></script>
+  <script type="module" src="app.js?v=18"></script>
 </body>
 </html>
