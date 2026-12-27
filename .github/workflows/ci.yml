@@ -1,0 +1,35 @@
+name: CI — Verificación estática y Smoke Tests
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Syntax Check y Smoke Tests (Node 22)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout del repositorio
+        uses: actions/checkout@v4
+
+      - name: Configurar Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Verificar sintaxis JS/MJS (node --check)
+        run: |
+          for f in app.js firebase-client.js js/*.js scripts/*.mjs; do
+            node --check "$f"
+            echo "OK: $f"
+          done
+
+      - name: Ejecutar smoke tests (0 dependencias)
+        run: node scripts/smoke-tests.mjs

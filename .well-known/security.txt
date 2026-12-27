@@ -1,0 +1,5 @@
+Contact: https://github.com/jfarfanlaguna/secop-licitaciones/issues
+Expires: 2027-12-27T23:59:59.000Z
+Preferred-Languages: es, en
+Canonical: https://jfarfanlaguna.github.io/secop-licitaciones/.well-known/security.txt
+Policy: https://github.com/jfarfanlaguna/secop-licitaciones/blob/main/docs/SPEC.md

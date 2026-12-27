@@ -13,8 +13,15 @@ import {
   formatCop,
   formatCopCompact,
   getBogotaDateISO,
-  validatePriceRange
-} from './js/security.js?v=18';
+  validatePriceRange,
+  POLICY_VERSION,
+  hasAcceptedPolicyVersion,
+  recordPolicyConsent,
+  LAST_BACKUP_AT_KEY,
+  BACKUP_FIRST_DATA_KEY,
+  BACKUP_DISMISS_AT_KEY,
+  shouldShowBackupReminder
+} from './js/security.js?v=19';
 
 import {
   fetchContractsPage,
@@ -26,7 +33,7 @@ import {
   obtenerIdDetalle,
   extraerEnlace,
   clasificarEstado
-} from './js/secop-api.js?v=18';
+} from './js/secop-api.js?v=19';
 
 import {
   applySiteConfigToDOM,
@@ -43,16 +50,16 @@ import {
   resetAdminDirtyState,
   initLandingInteractions,
   getSiteConfig
-} from './js/site-config.js?v=18';
+} from './js/site-config.js?v=19';
 
 import {
   MUNICIPIOS_POR_DEPTO,
   DEFAULT_PRESETS,
   VIEW_TITLES,
   portalLabel
-} from './js/catalogs.js?v=18';
+} from './js/catalogs.js?v=19';
 
-import { state, resetStateOnSignOut } from './js/state.js?v=18';
+import { state, resetStateOnSignOut } from './js/state.js?v=19';
 
 import {
   syncScopeLayoutContainers,
@@ -63,7 +70,7 @@ import {
   getFilteredAndSorted,
   renderTableDOM,
   bindTableDelegation
-} from './js/render-table.js?v=18';
+} from './js/render-table.js?v=19';
 
 import {
   renderCardsDOM,
@@ -73,7 +80,7 @@ import {
   abrirAnalisisUbicacion,
   obtenerAlertasActivas,
   abrirModalNotificaciones
-} from './js/render-crm.js?v=18';
+} from './js/render-crm.js?v=19';
 
 import {
   construirActividadesWizard,
@@ -83,12 +90,12 @@ import {
   cerrarWizardPerfil,
   irPasoWizard,
   readWizardProfileDraft
-} from './js/wizard.js?v=18';
+} from './js/wizard.js?v=19';
 
 import {
   exportarRespaldoJSON,
   importarRespaldoJSON
-} from './js/backup.js?v=18';
+} from './js/backup.js?v=19';
 
 /* ==========================================================================
    ESTADO INTERNO DEL ORQUESTADOR
@@ -558,6 +565,7 @@ function conectarFirebaseBridge() {
 
 function refrescarTodasLasVistas() {
   actualizarContadores();
+  actualizarRecordatorioRespaldo();
   renderizarPerfiles();
   if (state.vistaActual === 'todos') renderScopeResults('todos');
   if (state.vistaActual === 'perfiles' && state.perfilState.activeId) renderScopeResults('perfiles');
@@ -565,11 +573,70 @@ function refrescarTodasLasVistas() {
   if (state.vistaActual === 'papelera') renderPapeleraUI();
 }
 
+function ensurePolicyConsentBeforeLogin() {
+  if (hasAcceptedPolicyVersion(window.localStorage, POLICY_VERSION)) {
+    return Promise.resolve(true);
+  }
+  const modal = document.getElementById('consentModal');
+  const chk = document.getElementById('chkConsentPolicy');
+  const btnAccept = document.getElementById('btnAcceptConsentModal');
+  const btnCancel = document.getElementById('btnCancelConsentModal');
+  const btnClose = document.getElementById('btnCloseConsentModal');
+  if (!modal || !chk || !btnAccept || !btnCancel) {
+    return Promise.resolve(true);
+  }
+
+  chk.checked = false;
+  btnAccept.disabled = true;
+
+  return new Promise(resolve => {
+    let settled = false;
+    const finish = accepted => {
+      if (settled) return;
+      settled = true;
+      chk.removeEventListener('change', onToggle);
+      btnAccept.removeEventListener('click', onAccept);
+      btnCancel.removeEventListener('click', onCancel);
+      btnClose?.removeEventListener('click', onCancel);
+      modal.removeEventListener('cancel', onNativeCancel);
+      modal.removeEventListener('close', onClose);
+      if (modal.open) modal.close();
+      resolve(accepted);
+    };
+    const onToggle = () => {
+      btnAccept.disabled = !chk.checked;
+    };
+    const onAccept = () => {
+      if (!chk.checked) return;
+      recordPolicyConsent(window.localStorage, POLICY_VERSION);
+      finish(true);
+    };
+    const onCancel = () => finish(false);
+    const onNativeCancel = e => {
+      e.preventDefault();
+      finish(false);
+    };
+    const onClose = () => finish(false);
+
+    chk.addEventListener('change', onToggle);
+    btnAccept.addEventListener('click', onAccept);
+    btnCancel.addEventListener('click', onCancel);
+    btnClose?.addEventListener('click', onCancel);
+    modal.addEventListener('cancel', onNativeCancel);
+    modal.addEventListener('close', onClose);
+    modal.showModal();
+    chk.focus();
+  });
+}
+
 async function iniciarSesionGoogle() {
   if (!window.FirebaseBridge) {
     showToast('Cargando acceso con Google, intenta en un segundo...', 'warn');
     return null;
   }
+  const consentOk = await ensurePolicyConsentBeforeLogin();
+  if (!consentOk) return null;
+
   try {
     const user = await window.FirebaseBridge.signInWithGoogle();
     return user ? user.uid : null;
@@ -667,7 +734,7 @@ async function abrirDetalleContrato(itemOrRef, { standalone = false } = {}) {
   }
 
   try {
-    const mod = await import('./js/detail-modal.js?v=18');
+    const mod = await import('./js/detail-modal.js?v=19');
     detailModuleRef = mod;
     await mod.openContractDetail({
       portal,
@@ -758,11 +825,33 @@ function getPerfilFiltros() {
   };
 }
 
+function safeUserApiError(err) {
+  const raw = String(err && err.message ? err.message : '');
+  if (/429|límite de consultas|demasiadas solicitudes/i.test(raw)) {
+    return 'Datos Abiertos está recibiendo muchas consultas. Intenta de nuevo en unos segundos.';
+  }
+  if (/tardó demasiado|timeout|abort/i.test(raw)) {
+    return 'Datos Abiertos tardó demasiado en responder. Intenta nuevamente.';
+  }
+  if (/http\s+5\d\d/i.test(raw)) {
+    return 'El servicio oficial de Datos Abiertos presenta intermitencia temporal. Intenta más tarde.';
+  }
+  return 'No se pudo conectar con Datos Abiertos. Verifica tu conexión e intenta nuevamente.';
+}
+
+const scopeLastForceAt = { todos: 0, perfiles: 0 };
+
 async function ejecutarConsultaScope(scope, { forceRefresh = false } = {}) {
   const isTodos = scope === 'todos';
   const scopeState = isTodos ? state.todosState : state.perfilState;
   const filtros = isTodos ? getTodosFiltros() : getPerfilFiltros();
   if (!filtros) return;
+
+  if (forceRefresh) {
+    const now = Date.now();
+    if (now - scopeLastForceAt[scope] < 1200) return;
+    scopeLastForceAt[scope] = now;
+  }
 
   const priceCheck = validatePriceRange(filtros.minPrice, filtros.maxPrice);
   if (!priceCheck.valid) {
@@ -786,15 +875,21 @@ async function ejecutarConsultaScope(scope, { forceRefresh = false } = {}) {
 
   if (isTodos) {
     const btn = document.getElementById('btnBuscar');
+    const btnQuick = document.getElementById('btnQuickSearch');
+    const btnRef = document.getElementById('btnRefreshTodos');
     const btnText = document.getElementById('btnText');
     if (btn) btn.disabled = true;
+    if (btnQuick) btnQuick.disabled = true;
+    if (btnRef) btnRef.disabled = true;
     if (btnText) {
       btnText.textContent = '';
       btnText.appendChild(el('span', { className: 'loader', 'aria-hidden': 'true' }));
     }
   } else {
     const btnRef = document.getElementById('btnRefreshPerfil');
+    const btnQuickP = document.getElementById('btnPerfilQuickSearch');
     if (btnRef) btnRef.disabled = true;
+    if (btnQuickP) btnQuickP.disabled = true;
   }
 
   renderActiveFiltersChips(scope, getChipActions());
@@ -848,20 +943,26 @@ async function ejecutarConsultaScope(scope, { forceRefresh = false } = {}) {
     announceSR(`Página ${scopeState.page + 1}: ${res.items.length} procesos cargados.`);
   } catch (err) {
     if (err && err.isUserAbort) return;
-    console.error(err);
-    const msg = err && err.message ? err.message : 'Error de conexión con Datos Abiertos.';
+    console.error('SECOP API error:', err && err.status ? `HTTP ${err.status}` : 'network');
+    const msg = safeUserApiError(err);
     renderErrorState(scope, msg, () => ejecutarConsultaScope(scope, { forceRefresh: true }), resolverLayoutScope);
     announceSR(`Error al consultar: ${msg}`);
   } finally {
     scopeState.loading = false;
     if (isTodos) {
       const btn = document.getElementById('btnBuscar');
+      const btnQuick = document.getElementById('btnQuickSearch');
+      const btnRef = document.getElementById('btnRefreshTodos');
       const btnText = document.getElementById('btnText');
       if (btn) btn.disabled = false;
+      if (btnQuick) btnQuick.disabled = false;
+      if (btnRef) btnRef.disabled = false;
       if (btnText) btnText.textContent = 'Buscar';
     } else {
       const btnRef = document.getElementById('btnRefreshPerfil');
+      const btnQuickP = document.getElementById('btnPerfilQuickSearch');
       if (btnRef) btnRef.disabled = false;
+      if (btnQuickP) btnQuickP.disabled = false;
     }
   }
 }
@@ -1436,7 +1537,40 @@ function toggleChecklistItem(clave, checkId, checked) {
   });
 }
 
+function actualizarRecordatorioRespaldo() {
+  const banner = document.getElementById('backupReminderBanner');
+  if (!banner) return;
+  if (!state.authState.uid) {
+    banner.hidden = true;
+    return;
+  }
+  const hasTracked = Object.keys(state.guardadosMap || {}).length > 0;
+  const hasCustomProfiles = (state.presetsList || []).some(p => p && !String(p.id || '').startsWith('preset_huila_'));
+  const hasUserData = hasTracked || hasCustomProfiles;
+
+  let lastBackupIso = '';
+  let firstDataIso = '';
+  let dismissedAtIso = '';
+  try {
+    lastBackupIso = window.localStorage.getItem(LAST_BACKUP_AT_KEY) || '';
+    firstDataIso = window.localStorage.getItem(BACKUP_FIRST_DATA_KEY) || '';
+    dismissedAtIso = window.localStorage.getItem(BACKUP_DISMISS_AT_KEY) || '';
+    if (hasUserData && !firstDataIso) {
+      firstDataIso = new Date().toISOString();
+      window.localStorage.setItem(BACKUP_FIRST_DATA_KEY, firstDataIso);
+    }
+  } catch { /* noop */ }
+
+  banner.hidden = !shouldShowBackupReminder({
+    hasUserData,
+    lastBackupIso,
+    firstDataIso,
+    dismissedAtIso
+  });
+}
+
 function renderSeguimientos() {
+  actualizarRecordatorioRespaldo();
   const todos = Object.values(state.guardadosMap);
   const filtroEstado = document.getElementById('filtroSegEstado')?.value || '';
   const layoutMode = document.getElementById('segLayoutMode')?.value || 'cards';
@@ -1776,7 +1910,7 @@ async function exportarCSVSeguro(origen) {
   }
 
   try {
-    const { exportarRegistrosCSV } = await import('./js/export-csv.js?v=18');
+    const { exportarRegistrosCSV } = await import('./js/export-csv.js?v=19');
     const count = exportarRegistrosCSV(fuente, origen);
     showToast(`Archivo CSV exportado (${count} registros).`);
   } catch (err) {
@@ -1786,7 +1920,7 @@ async function exportarCSVSeguro(origen) {
 }
 
 /* ==========================================================================
-   FALLBACK SAFARI <dialog closedby="any"> Y REGISTRO DE EVENTOS
+   FALLBACK SAFARI <dialog closedby="any"> + FOCUS TRAP Y RETORNO DE FOCO
    ========================================================================== */
 function initDialogClosedByFallback() {
   if ('closedBy' in HTMLDialogElement.prototype) return;
@@ -1799,6 +1933,49 @@ function initDialogClosedByFallback() {
     dialog.addEventListener('pointerdown', e => { pressedOutside = outside(e, dialog); });
     dialog.addEventListener('pointerup', e => {
       if (pressedOutside && outside(e, dialog)) dialog.close();
+    });
+  });
+}
+
+function initDialogAccessibility() {
+  const FOCUSABLE_SEL = 'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+  const returnFocusMap = new WeakMap();
+
+  document.querySelectorAll('dialog').forEach(dialog => {
+    const observer = new MutationObserver(() => {
+      if (dialog.hasAttribute('open')) {
+        const active = document.activeElement;
+        if (active && active !== document.body && !dialog.contains(active)) {
+          returnFocusMap.set(dialog, active);
+        }
+      }
+    });
+    observer.observe(dialog, { attributes: true, attributeFilter: ['open'] });
+
+    dialog.addEventListener('keydown', e => {
+      if (e.key !== 'Tab' || !dialog.open) return;
+      const focusables = Array.from(dialog.querySelectorAll(FOCUSABLE_SEL))
+        .filter(node => !node.hidden && node.offsetParent !== null);
+      if (focusables.length === 0) return;
+      const first = focusables[0];
+      const last = focusables[focusables.length - 1];
+      if (e.shiftKey && (document.activeElement === first || !dialog.contains(document.activeElement))) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && (document.activeElement === last || !dialog.contains(document.activeElement))) {
+        e.preventDefault();
+        first.focus();
+      }
+    });
+
+    dialog.addEventListener('close', () => {
+      const trigger = returnFocusMap.get(dialog);
+      returnFocusMap.delete(dialog);
+      if (trigger && trigger.isConnected && typeof trigger.focus === 'function') {
+        requestAnimationFrame(() => {
+          try { trigger.focus(); } catch { /* noop */ }
+        });
+      }
     });
   });
 }
@@ -2074,7 +2251,20 @@ function bindEvents() {
   document.getElementById('btnVaciarPapelera')?.addEventListener('click', vaciarPapelera);
 
   document.getElementById('btnGoogleSignOut')?.addEventListener('click', cerrarSesionGoogle);
-  document.getElementById('btnExportarJSON')?.addEventListener('click', () => exportarRespaldoJSON({ showToast }));
+  document.getElementById('btnExportarJSON')?.addEventListener('click', () => {
+    exportarRespaldoJSON({ showToast });
+    actualizarRecordatorioRespaldo();
+  });
+  document.getElementById('btnBackupReminderExport')?.addEventListener('click', () => {
+    exportarRespaldoJSON({ showToast });
+    actualizarRecordatorioRespaldo();
+  });
+  document.getElementById('btnBackupReminderDismiss')?.addEventListener('click', () => {
+    try {
+      window.localStorage.setItem(BACKUP_DISMISS_AT_KEY, new Date().toISOString());
+    } catch { /* noop */ }
+    actualizarRecordatorioRespaldo();
+  });
   document.getElementById('btnImportarJSON')?.addEventListener('click', () => document.getElementById('inputImportarJSON').click());
   document.getElementById('inputImportarJSON')?.addEventListener('change', event =>
     importarRespaldoJSON(event, {
@@ -2221,6 +2411,7 @@ window.addEventListener('auth-boot-timeout', () => {
 
 document.addEventListener('DOMContentLoaded', () => {
   initDialogClosedByFallback();
+  initDialogAccessibility();
   initLayoutSelectors();
   applySiteConfigToDOM();
   initLandingInteractions();

@@ -240,8 +240,13 @@ button, input, select, textarea {
   color: inherit;
 }
 
+::placeholder {
+  color: var(--text-muted);
+  opacity: 1;
+}
+
 :focus-visible {
-  outline: 2px solid var(--brand-btn-bg);
+  outline: 2.5px solid var(--brand-btn-bg);
   outline-offset: 2px;
 }
 
@@ -1681,8 +1686,14 @@ tbody tr.data-row:hover td {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .skel-line, .view-section, .toast, .loader {
-    animation: none;
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+  .hero-live-card {
+    transform: none !important;
   }
 }
 
@@ -3559,6 +3570,62 @@ dialog::backdrop {
   font-size: 0.86rem;
   line-height: 1.5;
   color: var(--text-secondary);
+}
+
+.consent-legal-links,
+.legal-official-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 12px 0 14px;
+}
+
+.consent-check-label {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-strong);
+  background: var(--surface-subtle);
+  font-size: 0.88rem;
+  line-height: 1.45;
+  color: var(--text-main);
+  cursor: pointer;
+}
+
+.consent-check-label input[type="checkbox"] {
+  margin-top: 3px;
+  flex-shrink: 0;
+  width: 16px;
+  height: 16px;
+  accent-color: var(--brand-btn-bg);
+}
+
+.backup-reminder-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 10px 14px;
+  margin-bottom: 12px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--sage-300);
+  background: var(--brand-tint);
+  color: var(--text-main);
+  font-size: 0.86rem;
+}
+
+.backup-reminder-text {
+  flex: 1 1 260px;
+  line-height: 1.45;
+}
+
+a.footer-link-btn {
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
 }
 
 .feature-card h3 {

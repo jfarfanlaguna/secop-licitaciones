@@ -3,8 +3,8 @@
    (Capa 2 · sin dependencia de app.js ni acceso directo a FirebaseBridge)
    ========================================================================== */
 
-import { getBogotaDateISO } from './security.js?v=18';
-import { state } from './state.js?v=18';
+import { getBogotaDateISO, LAST_BACKUP_AT_KEY } from './security.js?v=19';
+import { state } from './state.js?v=19';
 
 function stripInternalFieldsMap(map) {
   const clean = {};
@@ -42,6 +42,9 @@ export function exportarRespaldoJSON({ showToast } = {}) {
   a.click();
   document.body.removeChild(a);
   setTimeout(() => URL.revokeObjectURL(url), 1000);
+  try {
+    window.localStorage.setItem(LAST_BACKUP_AT_KEY, new Date().toISOString());
+  } catch { /* noop */ }
   showToast?.('Respaldo JSON descargado.');
 }
 

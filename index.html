@@ -22,6 +22,7 @@
   <meta name="twitter:title" content="SECOP Licitaciones — Monitor de Contratación Pública en Colombia">
   <meta name="twitter:description" content="Búsqueda avanzada, perfiles personalizados y seguimiento CRM de licitaciones en Colombia (SECOP 1 y 2).">
   <meta name="twitter:image" content="https://jfarfanlaguna.github.io/secop-licitaciones/assets/og-image.png">
+  <meta name="twitter:image:alt" content="SECOP Licitaciones — Monitor de Contratación Pública en Colombia">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://www.gstatic.com https://apis.google.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self' https://www.datos.gov.co https://*.googleapis.com https://*.firebaseio.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com; frame-src https://essential-castle-0m2sj.firebaseapp.com https://accounts.google.com; object-src 'none'; base-uri 'self'; form-action 'self'">
   <title>SECOP Licitaciones — Monitor de Contratación Pública en Colombia</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='15' fill='%23dce6df' stroke='%234b6e5a' stroke-width='2'/%3E%3Ccircle cx='14' cy='14' r='6' fill='none' stroke='%231e2d25' stroke-width='2.6'/%3E%3Cline x1='18.5' y1='18.5' x2='24' y2='24' stroke='%231e2d25' stroke-width='2.6' stroke-linecap='round'/%3E%3C/svg%3E">
@@ -32,8 +33,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=18">
-  <script src="js/boot-hint.js?v=18"></script>
+  <link rel="stylesheet" href="styles.css?v=19">
+  <script src="js/boot-hint.js?v=19"></script>
 </head>
 <body>
   <a href="#mainSkipTarget" class="skip-link">Saltar al contenido principal</a>
@@ -270,7 +271,7 @@
         <div class="footer-brand-block">
           <strong id="landingFooterBrand">SECOP Licitaciones</strong>
           <p class="footer-rights">
-            © 2026 Todos los derechos reservados. Prohibida la reproducción total o parcial del diseño, estructura o contenido sin autorización previa.
+            © 2026 Todos los derechos reservados. Datos públicos vía datos.gov.co (SECOP 1 y 2). Servicio independiente sin afiliación estatal.
           </p>
         </div>
 
@@ -278,6 +279,7 @@
           <button type="button" class="footer-link-btn" data-legal="privacy">Política de privacidad</button>
           <button type="button" class="footer-link-btn" data-legal="terms">Términos y condiciones</button>
           <button type="button" class="footer-link-btn" data-legal="cookies">Política de cookies</button>
+          <a href="https://www.sic.gov.co" target="_blank" rel="noopener noreferrer" class="footer-link-btn">SIC ↗</a>
         </div>
       </div>
     </footer>
@@ -1086,6 +1088,16 @@
           </div>
         </div>
 
+        <div id="backupReminderBanner" class="backup-reminder-banner" role="status" hidden>
+          <span class="backup-reminder-text">
+            Sugerencia: descarga una copia JSON de tus seguimientos y perfiles para mantener un respaldo local actualizado.
+          </span>
+          <div class="btn-row">
+            <button type="button" class="btn btn-sm btn-outline-green" id="btnBackupReminderExport">Exportar JSON</button>
+            <button type="button" class="btn btn-sm" id="btnBackupReminderDismiss" aria-label="Descartar recordatorio de respaldo">Más tarde</button>
+          </div>
+        </div>
+
         <div id="contenedorSeguimientos"></div>
       </section>
 
@@ -1185,12 +1197,13 @@
       <footer class="app-legal-footer" aria-label="Información legal de la plataforma">
         <div class="app-legal-footer-brand">
           <strong id="appFooterBrand">SECOP Licitaciones</strong>
-          <span>© 2026 Todos los derechos reservados. Prohibida la reproducción total o parcial sin autorización previa.</span>
+          <span>© 2026 Datos públicos vía datos.gov.co (SECOP 1 y 2). Servicio independiente sin afiliación estatal.</span>
         </div>
         <div class="footer-legal-links">
           <button type="button" class="footer-link-btn" data-legal="privacy">Política de privacidad</button>
           <button type="button" class="footer-link-btn" data-legal="terms">Términos y condiciones</button>
           <button type="button" class="footer-link-btn" data-legal="cookies">Política de cookies</button>
+          <a href="https://www.sic.gov.co" target="_blank" rel="noopener noreferrer" class="footer-link-btn">SIC ↗</a>
         </div>
       </footer>
     </main>
@@ -1405,9 +1418,38 @@
     </div>
   </dialog>
 
-  <div class="toast-stack" id="toastStack" aria-live="polite" aria-atomic="true"></div>
+  <!-- Modal 10: Consentimiento previo e informado (Ley 1581 / Ley 527) -->
+  <dialog id="consentModal" class="dialog-confirm" role="dialog" aria-modal="true" closedby="any" aria-labelledby="consentModalTitle" aria-describedby="consentModalDesc">
+    <div class="dialog-head">
+      <h1 id="consentModalTitle">Autorización y términos de acceso</h1>
+      <button type="button" class="dialog-close-btn" id="btnCloseConsentModal" aria-label="Cancelar y cerrar">✕</button>
+    </div>
+    <div class="dialog-body">
+      <p class="confirm-modal-msg" id="consentModalDesc">
+        Para ingresar con tu cuenta de Google, necesitamos tu autorización previa para tratar únicamente tu identificador de cuenta, nombre visible y los perfiles/seguimientos que guardes en la plataforma.
+      </p>
+      <p class="confirm-modal-detail">
+        Puedes consultar los documentos vigentes antes de continuar:
+      </p>
+      <div class="consent-legal-links">
+        <button type="button" class="btn btn-sm" data-legal="privacy">Política de privacidad</button>
+        <button type="button" class="btn btn-sm" data-legal="terms">Términos y condiciones</button>
+        <button type="button" class="btn btn-sm" data-legal="cookies">Política de cookies</button>
+      </div>
+      <label class="consent-check-label" for="chkConsentPolicy">
+        <input type="checkbox" id="chkConsentPolicy">
+        <span>He leído y autorizo el tratamiento de mis datos personales y acepto los Términos y condiciones.</span>
+      </label>
+    </div>
+    <div class="dialog-foot">
+      <button type="button" class="btn" id="btnCancelConsentModal">Cancelar</button>
+      <button type="button" class="btn btn-primary" id="btnAcceptConsentModal" disabled>Continuar con Google</button>
+    </div>
+  </dialog>
 
-  <script type="module" src="firebase-client.js?v=18"></script>
-  <script type="module" src="app.js?v=18"></script>
+  <div class="toast-stack" id="toastStack" role="status" aria-live="polite" aria-atomic="true"></div>
+
+  <script type="module" src="firebase-client.js?v=19"></script>
+  <script type="module" src="app.js?v=19"></script>
 </body>
 </html>

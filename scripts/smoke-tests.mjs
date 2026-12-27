@@ -15,14 +15,20 @@ import {
   getBogotaDateISO,
   shortDeterministicHash,
   validatePriceRange,
-  validateProfileDraft
-} from '../js/security.js?v=18';
+  validateProfileDraft,
+  POLICY_VERSION,
+  hasAcceptedPolicyVersion,
+  recordPolicyConsent,
+  shouldShowBackupReminder
+} from '../js/security.js?v=19';
 
 import {
   mergeTrackedRecord,
   buildSecopIIListUrl,
   buildSecopIListUrl
-} from '../js/secop-api.js?v=18';
+} from '../js/secop-api.js?v=19';
+
+import { DEFAULT_SITE_CONFIG } from '../js/site-config.js?v=19';
 
 let passed = 0;
 let failed = 0;
@@ -219,6 +225,50 @@ test('validateProfileDraft valida longitudes máximas de firestore.rules y rango
   assert.equal(validateProfileDraft({ nombre: 'Ok', descripcion: 'x'.repeat(401) }).valid, false);
   assert.equal(validateProfileDraft({ nombre: 'Ok', unspsc: '8'.repeat(501) }).valid, false);
   assert.equal(validateProfileDraft({ nombre: 'Ok', minPrice: '90000000', maxPrice: '10000000' }).valid, false);
+});
+
+/* 13. POLICY_VERSION y consentimiento previo */
+test('POLICY_VERSION y helpers de consentimiento registran y validan la versión vigente', () => {
+  assert.match(POLICY_VERSION, /^\d{4}-\d{2}-\d{2}$/);
+  const store = new Map();
+  const mockStorage = {
+    getItem: k => (store.has(k) ? store.get(k) : null),
+    setItem: (k, v) => { store.set(k, String(v)); }
+  };
+  assert.equal(hasAcceptedPolicyVersion(mockStorage, POLICY_VERSION), false);
+  assert.equal(recordPolicyConsent(mockStorage, POLICY_VERSION, '2026-12-27T12:00:00.000Z'), true);
+  assert.equal(hasAcceptedPolicyVersion(mockStorage, POLICY_VERSION), true);
+  assert.equal(hasAcceptedPolicyVersion(mockStorage, '2027-01-01'), false);
+});
+
+/* 14. shouldShowBackupReminder */
+test('shouldShowBackupReminder dispara solo tras >30d sin respaldo o >7d inicial y respeta descarte', () => {
+  const DAY = 24 * 60 * 60 * 1000;
+  const now = Date.parse('2026-12-27T12:00:00.000Z');
+  assert.equal(shouldShowBackupReminder({ hasUserData: false, firstDataIso: new Date(now - 20 * DAY).toISOString(), nowMs: now }), false);
+  assert.equal(shouldShowBackupReminder({ hasUserData: true, firstDataIso: new Date(now - 3 * DAY).toISOString(), nowMs: now }), false);
+  assert.equal(shouldShowBackupReminder({ hasUserData: true, firstDataIso: new Date(now - 8 * DAY).toISOString(), nowMs: now }), true);
+  assert.equal(shouldShowBackupReminder({ hasUserData: true, lastBackupIso: new Date(now - 10 * DAY).toISOString(), nowMs: now }), false);
+  assert.equal(shouldShowBackupReminder({ hasUserData: true, lastBackupIso: new Date(now - 31 * DAY).toISOString(), nowMs: now }), true);
+  assert.equal(shouldShowBackupReminder({ hasUserData: true, lastBackupIso: new Date(now - 40 * DAY).toISOString(), dismissedAtIso: new Date(now - 2 * DAY).toISOString(), nowMs: now }), false);
+});
+
+/* 15. Textos legales Colombia */
+test('DEFAULT_SITE_CONFIG incluye marco legal Colombia (Ley 1581, Ley 1480, datos.gov.co, sic.gov.co) sin placeholders', () => {
+  const priv = DEFAULT_SITE_CONFIG.privacyPolicy;
+  const terms = DEFAULT_SITE_CONFIG.termsConditions;
+  const cookies = DEFAULT_SITE_CONFIG.cookiesPolicy;
+  assert.ok(priv.includes('Ley 1581 de 2012'), 'Privacidad debe citar Ley 1581 de 2012');
+  assert.ok(priv.includes('https://www.sic.gov.co'), 'Privacidad debe incluir enlace a SIC');
+  assert.ok(priv.includes(`v${POLICY_VERSION}`), 'Privacidad debe incluir versión de política');
+  assert.ok(terms.includes('Ley 1480 de 2011'), 'Términos debe citar Ley 1480 de 2011');
+  assert.ok(terms.includes('Ley 527 de 1999'), 'Términos debe citar Ley 527 de 1999');
+  assert.ok(terms.includes('https://www.datos.gov.co'), 'Términos debe citar datos.gov.co');
+  assert.ok(terms.includes('https://www.sic.gov.co'), 'Términos debe citar sic.gov.co');
+  assert.ok(cookies.includes('localStorage') && cookies.includes('IndexedDB'), 'Cookies debe documentar localStorage e IndexedDB');
+  for (const txt of [priv, terms, cookies, DEFAULT_SITE_CONFIG.aboutText]) {
+    assert.ok(!/\[(?:completar|placeholder|todo|insertar)[^\]]*\]/i.test(txt), `No debe contener placeholders con corchetes: ${txt.slice(0, 60)}`);
+  }
 });
 
 console.log(`\nSmoke tests finalizados: ${passed} aprobadas, ${failed} fallidas.`);

@@ -7,7 +7,7 @@
      (excepción dinámica documentada: transform / --mx / --my según puntero)
    ========================================================================== */
 
-import { el, formatCop, EMAIL_REGEX } from './security.js?v=18';
+import { el, formatCop, EMAIL_REGEX, POLICY_VERSION } from './security.js?v=19';
 
 export const DEFAULT_SITE_CONFIG = Object.freeze({
   brandName: 'SECOP Licitaciones',
@@ -30,63 +30,71 @@ export const DEFAULT_SITE_CONFIG = Object.freeze({
   stat4Label: 'Acceso desde computador o celular',
   privacyPolicy: `POLÍTICA DE PRIVACIDAD Y TRATAMIENTO DE DATOS PERSONALES
 
-Última actualización: 2026
+Versión: v${POLICY_VERSION}
 
-1. Responsable del tratamiento
-SECOP Licitaciones, con correo de contacto lakendew@gmail.com, actúa como responsable del tratamiento de los datos personales recolectados a través de esta plataforma, en cumplimiento de la Ley 1581 de 2012 y el Decreto 1377 de 2013 de la República de Colombia.
+1. Responsable del tratamiento y marco legal
+SECOP Licitaciones actúa como responsable del tratamiento de los datos personales recolectados a través de esta plataforma, en cumplimiento de la Ley 1581 de 2012, el Decreto 1377 de 2013 y el Decreto 1074 de 2015 de la República de Colombia. La identificación del titular del servicio y el canal oficial de atención se encuentran publicados en la sección "Sobre nosotros" y en el correo de contacto configurado en la plataforma.
 
-2. Datos recolectados
-Para el acceso mediante cuenta de Google, la plataforma solicita y almacena únicamente el identificador técnico de sesión y el nombre visible asociado a tu cuenta de Google. Los perfiles de búsqueda, notas y procesos en seguimiento que registres son almacenados de forma estrictamente privada y aislada por usuario.
+2. Datos recolectados (sin datos sensibles)
+Al iniciar sesión mediante Google, la plataforma recibe únicamente el identificador técnico de cuenta y el nombre visible asociado a tu perfil de Google. Adicionalmente, almacena de forma privada y aislada los perfiles de búsqueda, procesos en seguimiento, notas, recordatorios, listas de chequeo y papelera que tú mismo registres. La plataforma no solicita ni trata datos sensibles (salud, biometría, orientación política o religiosa) ni datos de menores de edad.
 
-3. Finalidad del tratamiento
-Los datos se utilizan exclusivamente para:
-- Autenticar de manera segura tu acceso a la plataforma.
-- Guardar y sincronizar tus seguimientos, notas y perfiles de búsqueda.
-- Atender solicitudes de soporte, información o suscripción enviadas al correo de contacto.
+3. Finalidades del tratamiento
+Tus datos se utilizan exclusivamente para:
+- Autenticar tu acceso mediante Google y gestionar el control de sesión única por dispositivo.
+- Almacenar, sincronizar y respaldar tus perfiles de búsqueda, seguimientos y papelera en Cloud Firestore.
+- Atender consultas, reclamos, soporte técnico y, cuando se habiliten planes pagos, gestionar la facturación y el estado de tu suscripción.
 
-4. Seguridad y confidencialidad
-Cada usuario solo puede consultar, modificar y eliminar sus propios registros. Ningún otro usuario tiene acceso a tus notas, seguimientos ni perfiles guardados. No vendemos ni compartimos tu información con terceros.
+4. Transferencia y transmisión internacional de datos
+Para operar el servicio, los datos se alojan y procesan en infraestructura en la nube de Google Firebase / Google Cloud y en el proveedor de alojamiento web estático bajo estándares internacionales de cifrado en tránsito y en reposo. No vendemos, alquilamos ni compartimos tu información personal con terceros con fines publicitarios.
 
-5. Derechos del titular (Habeas Data)
-Puedes conocer, actualizar, rectificar o solicitar la eliminación de tus datos personales escribiendo a lakendew@gmail.com.`,
+5. Derechos de los titulares, canal PQRS y plazos legales
+Como titular puedes conocer, actualizar, rectificar, suprimir tus datos y revocar la autorización otorgada escribiendo al correo de contacto publicado en la plataforma. Las consultas serán atendidas en un plazo máximo de diez (10) días hábiles y los reclamos en un plazo máximo de quince (15) días hábiles, prorrogables únicamente conforme a los términos previstos en la Ley 1581 de 2012.
+
+6. Eliminación total de cuenta y datos
+Puedes solicitar la supresión definitiva de tu cuenta y de todos los registros asociados en Firestore enviando una solicitud desde tu correo registrado al canal de contacto publicado en la plataforma. Una vez verificada tu identidad, procederemos a eliminar tus datos dentro del plazo legal y te enviaremos confirmación.
+
+7. Autoridad de control
+Si consideras que tus derechos de protección de datos personales no han sido atendidos adecuadamente tras agotar el reclamo directo ante la plataforma, puedes acudir ante la Superintendencia de Industria y Comercio (https://www.sic.gov.co).`,
 
   termsConditions: `TÉRMINOS Y CONDICIONES DE USO
 
-Última actualización: 2026
+Versión: v${POLICY_VERSION}
 
-1. Aceptación de los términos
-Al ingresar y utilizar SECOP Licitaciones aceptas estos Términos y Condiciones. Si no estás de acuerdo con alguna disposición, debes abstenerte de usar la plataforma.
+1. Aceptación electrónica y marco normativo
+Al ingresar y utilizar SECOP Licitaciones aceptas estos Términos y Condiciones con plena validez jurídica conforme a la Ley 527 de 1999 (comercio electrónico y mensajes de datos), la Ley 1480 de 2011 (Estatuto del Consumidor), la Ley 1712 de 2014 (transparencia y acceso a la información pública), la Ley 23 de 1982 (derechos de autor) y la Ley 1273 de 2009 (protección de la información y de los datos).
 
-2. Naturaleza del servicio y fuente de datos
-SECOP Licitaciones es una herramienta tecnológica de consulta, organización y seguimiento que consume información pública oficial publicada en el portal de Datos Abiertos de Colombia (SECOP 1 y SECOP 2). La veracidad, disponibilidad, cronogramas y documentos definitivos de cada proceso corresponden exclusivamente a la entidad contratante y a Colombia Compra Eficiente. El usuario debe verificar siempre los pliegos y anexos directamente en el portal oficial antes de presentar una oferta.
+2. Plataforma independiente (sin afiliación estatal) y atribución de datos
+SECOP Licitaciones es una plataforma privada e independiente; NO está afiliada, patrocinada ni avalada por Colombia Compra Eficiente, SECOP ni ninguna entidad estatal de Colombia. La información de procesos contractuales se consulta directamente desde el portal oficial de Datos Abiertos de Colombia (https://www.datos.gov.co — SECOP 1 y SECOP 2). Todas las marcas, siglas y nombres de entidades públicas pertenecen a sus respectivos titulares.
 
-3. Cuenta de acceso
-El acceso a la plataforma es personal e intransferible mediante cuenta de Google. El usuario es responsable del uso que realice bajo su sesión.
+3. Alcance informativo y responsabilidad sobre plazos
+Esta plataforma es una herramienta de apoyo para consulta y organización sujeta a la disponibilidad, integridad y eventuales demoras de actualización de https://www.datos.gov.co. Es responsabilidad exclusiva del usuario verificar pliegos definitivos, adendas, cronogramas, cierres y requisitos habilitantes directamente en el portal oficial de SECOP antes de preparar o radicar cualquier oferta.
 
-4. Suscripción y tarifas
-El servicio opera bajo un plan único de suscripción mensual o anual (con descuento por pago anual equivalente a los meses publicados en la página de inicio). Los valores vigentes y condiciones comerciales pueden actualizarse con aviso previo en la plataforma.
+4. Elegibilidad y cuenta de acceso
+El servicio está dirigido exclusivamente a personas naturales mayores de 18 años o personas jurídicas con capacidad legal en Colombia. El acceso mediante cuenta de Google es personal, intransferible y opera bajo control de sesión única por dispositivo.
 
-5. Propiedad intelectual y derechos reservados
-Todos los derechos sobre el diseño visual, interfaz, estructura, código fuente, textos, marcas y organización de SECOP Licitaciones están reservados. Queda prohibida la copia, reproducción total o parcial, ingeniería inversa, redistribución comercial o extracción automatizada del diseño o del código sin autorización escrita previa del titular.
+5. Uso aceptable, seguridad y propiedad intelectual
+Todos los derechos sobre el diseño, interfaz, código fuente y estructura de SECOP Licitaciones están reservados (Ley 23 de 1982). Conforme a la Ley 1273 de 2009, queda prohibido el scraping abusivo, la ingeniería inversa con fines maliciosos, el uso automatizado no autorizado, la suplantación o cualquier intento de vulnerar la seguridad o acceder a datos de otros usuarios.
 
-6. Contacto
-Para información comercial, soporte o solicitudes legales, escribe a lakendew@gmail.com.`,
+6. Condiciones comerciales, cancelación, retracto y reversión del pago
+Actualmente la plataforma se encuentra en fase de acceso sin cobros activos. Cuando se habiliten planes de suscripción pagos, los precios se informarán siempre en pesos colombianos (COP) indicando los impuestos aplicables y su periodicidad (mensual o anual), sin cláusulas de permanencia mínima y con cancelación disponible en cualquier momento para el siguiente periodo. De conformidad con los artículos 47, 50 y 51 de la Ley 1480 de 2011 y el Decreto 587 de 2016, los consumidores contarán con derecho de retracto dentro de los cinco (5) días hábiles siguientes a la compra (sujeto a las excepciones legales aplicables) y con el procedimiento de reversión del pago electrónico cuando proceda.
+
+7. Atención al usuario y autoridad de protección al consumidor
+Para soporte, peticiones, quejas o reclamos (PQR), comunícate a través del correo de contacto publicado en la plataforma. Para información sobre tus derechos como consumidor en Colombia, puedes consultar el portal de la Superintendencia de Industria y Comercio en https://www.sic.gov.co.`,
 
   cookiesPolicy: `POLÍTICA DE COOKIES Y ALMACENAMIENTO LOCAL
 
-Última actualización: 2026
+Versión: v${POLICY_VERSION}
 
-1. ¿Qué tecnologías de almacenamiento utilizamos?
-SECOP Licitaciones utiliza únicamente almacenamiento técnico esencial del navegador para:
-- Mantener tu sesión segura autenticada con Google (cookies y almacenamiento técnico de Firebase Authentication).
-- Guardar en caché local del navegador (IndexedDB con expiración automática y revalidación en segundo plano) los resultados públicos de consultas a Datos Abiertos y la caché offline de tus datos sincronizados de Firestore para acelerar la carga.
-- Almacenar en localStorage únicamente preferencias técnicas no sensibles (indicador de sesión activa para evitar parpadeos al recargar y caché breve de textos/tarifas de portada).
+1. Almacenamiento técnico estrictamente necesario
+SECOP Licitaciones utiliza únicamente mecanismos técnicos esenciales del navegador para funcionar de manera segura y rápida:
+- localStorage: guarda preferencias de interfaz (tema visual y vista Tabla o Tarjetas), registro de aceptación de políticas vigentes, fecha del último respaldo JSON exportado, caché breve de textos de portada e indicadores técnicos de sesión única por dispositivo.
+- IndexedDB y almacenamiento técnico de Firebase: mantiene la sesión autenticada con Google (Firebase Authentication), la caché offline de tus registros en Cloud Firestore y la caché temporal de consultas públicas a Datos Abiertos (con expiración y revalidación en segundo plano).
 
-2. Cookies de terceros y publicidad
-No utilizamos cookies de rastreo publicitario ni vendemos perfiles de navegación a redes de anuncios.
+2. Sin cookies publicitarias ni rastreo invasivo
+Actualmente esta plataforma NO utiliza cookies publicitarias, píxeles de seguimiento de redes de anuncios ni rastreadores de analítica invasiva de terceros.
 
-3. Control del usuario
-Puedes cerrar tu sesión en cualquier momento desde la sección "Mi cuenta" o borrar las cookies, IndexedDB y almacenamiento local desde la configuración de tu navegador. Ten en cuenta que bloquear el almacenamiento técnico de autenticación impedirá iniciar sesión con Google.`
+3. Cómo gestionar o borrar los datos del sitio
+Puedes cerrar sesión desde "Mi cuenta" o eliminar cookies, localStorage e IndexedDB en cualquier momento desde la configuración de privacidad de tu navegador (Borrar datos de navegación / Datos del sitio). Ten en cuenta que bloquear el almacenamiento técnico esencial impedirá iniciar sesión con Google.`
 });
 
 const ADMIN_FIELD_IDS = [
@@ -267,6 +275,26 @@ export function openLegalModal(type) {
     if (!trimmed) return;
     frag.appendChild(el('p', { className: 'legal-paragraph', text: trimmed }));
   });
+  if (type === 'privacy' || type === 'terms') {
+    frag.appendChild(
+      el('div', { className: 'legal-official-links' },
+        el('a', {
+          href: 'https://www.sic.gov.co',
+          target: '_blank',
+          rel: 'noopener noreferrer',
+          className: 'btn btn-sm',
+          text: 'Portal Superintendencia de Industria y Comercio (SIC) ↗'
+        }),
+        el('a', {
+          href: 'https://www.datos.gov.co',
+          target: '_blank',
+          rel: 'noopener noreferrer',
+          className: 'btn btn-sm',
+          text: 'Portal Datos Abiertos Colombia ↗'
+        })
+      )
+    );
+  }
   bodyEl.appendChild(frag);
   dialog.showModal();
 }

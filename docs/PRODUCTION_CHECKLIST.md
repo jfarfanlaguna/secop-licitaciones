@@ -87,7 +87,23 @@ Actualmente `REQUIRE_ACTIVE_SUB = false` en `firebase-client.js` para permitir p
 
 ---
 
-## 8. Cambio a dominio propio (SEO y vistas previas sociales)
+## 8. Cambio a dominio propio (SEO, vistas previas y `security.txt`)
 Cuando conectes un dominio personalizado en lugar de `https://jfarfanlaguna.github.io/secop-licitaciones/`, actualiza las URLs absolutas en:
 - `index.html`: `<link rel="canonical">`, `og:url`, `og:image` (`https://<tu-dominio>/assets/og-image.png`) y `twitter:image`.
 - `robots.txt` (`Sitemap:`) y `sitemap.xml` (`<loc>`).
+- `.well-known/security.txt`: cambia `Canonical:` al dominio propio y `Contact:` a `mailto:security@<tu-dominio>`.
+
+---
+
+## 9. Lista consolidada de pasos manuales (al regresar al computador)
+1. **Reglas de Firestore (`4eb5329`):** publicar `firestore.rules` vigente en `secop-licitaciones-db` (`firebase deploy --only firestore:rules` o consola Firebase).
+2. **Seguridad de cuentas (2FA):** activar verificación en 2 pasos (2FA) en GitHub, Google Cloud / Firebase, Cloudflare y el correo comercial.
+3. **Panel Admin (`Ctrl + Shift + A`) — Plantilla de datos del negocio y textos legales:**
+   - Si ya existe `/siteConfig/public` en Firestore, actualiza desde el Panel Admin:
+     - **Sobre nosotros (`aboutText`):** añade tu razón social o nombre del titular del servicio, NIT (o identificación comercial), ciudad/domicilio en Colombia y canal de atención PQRS.
+     - **Política de privacidad, Términos y condiciones y Política de cookies:** pega los textos actualizados de `v2026-12-27` (disponibles en `js/site-config.js`) para que reemplacen cualquier versión anterior almacenada en Firestore.
+4. **Revisión legal Colombia:** valida con asesoría jurídica local antes de activar cobros (Ley 1581 de 2012, Ley 1480 de 2011, Decreto 587 de 2016, RUT/facturación electrónica DIAN).
+5. **Prueba con 2 cuentas Google distintas:** verifica aislamiento de datos por `uid`, sesión única por dispositivo (`activeSessionId`), modal de consentimiento previo y flujos de Seguimientos/Perfiles/Papelera.
+6. **Hosting de producción + seguridad:** conectar Cloudflare Pages (con `_headers` y HSTS activo) o Firebase Hosting (`firebase.json`), restringir API key por HTTP referrer y activar **Firebase App Check**.
+7. **Respaldos en GCP:** programar exportación periódica de Firestore en Google Cloud Storage cuando pases a plan Blaze.
+8. **Persistencia de consentimiento en servidor (próxima edición de `firestore.rules`):** añadir campos opcionales `consentVersion` y `consentAcceptedAt` en `isValidUserProfile` (`/users/{uid}`) y sincronizar `firebase-blueprint.json`.

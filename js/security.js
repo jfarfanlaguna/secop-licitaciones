@@ -11,15 +11,20 @@ const ALLOWED_EXTERNAL_HOSTS = new Set([
   'colombiacompra.gov.co',
   'www.colombiacompra.gov.co',
   'datos.gov.co',
-  'www.datos.gov.co'
+  'www.datos.gov.co',
+  'sic.gov.co',
+  'www.sic.gov.co'
 ]);
 
 const ALLOWED_EXTERNAL_SUFFIXES = [
   '.secop.gov.co',
   '.contratos.gov.co',
   '.colombiacompra.gov.co',
-  '.datos.gov.co'
+  '.datos.gov.co',
+  '.sic.gov.co'
 ];
+
+export const POLICY_VERSION = '2026-12-27';
 
 export const EMAIL_REGEX = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
 
@@ -630,4 +635,79 @@ export function validateProfileDraft(draft) {
   }
 
   return { valid: true };
+}
+
+/* ==========================================================================
+   CONSENTIMIENTO INFORMADO (LEY 1581 / LEY 527) Y RECORDATORIO DE RESPALDO
+   ========================================================================== */
+export const CONSENT_VERSION_KEY = 'secop_consent_version';
+export const CONSENT_AT_KEY = 'secop_consent_at';
+export const LAST_BACKUP_AT_KEY = 'secop_last_backup_at';
+export const BACKUP_FIRST_DATA_KEY = 'secop_first_data_at';
+export const BACKUP_DISMISS_AT_KEY = 'secop_backup_remind_dismissed_at';
+
+/**
+ * Verifica si el almacenamiento recibido registra la versión vigente de políticas.
+ */
+export function hasAcceptedPolicyVersion(storage, version = POLICY_VERSION) {
+  try {
+    return Boolean(storage && storage.getItem(CONSENT_VERSION_KEY) === version);
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Persiste la aceptación de políticas en localStorage (versión y timestamp ISO).
+ */
+export function recordPolicyConsent(storage, version = POLICY_VERSION, nowIso = new Date().toISOString()) {
+  try {
+    if (!storage) return false;
+    storage.setItem(CONSENT_VERSION_KEY, String(version));
+    storage.setItem(CONSENT_AT_KEY, String(nowIso));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Determina si debe mostrarse el aviso sutil de respaldo JSON:
+ * - Solo si el usuario tiene >= 1 seguimiento o perfil propio.
+ * - Si ya exportó antes: > 30 días desde el último respaldo.
+ * - Si nunca exportó: > 7 días desde la primera vez que tuvo datos.
+ * - Respeta descarte reciente (7 días).
+ */
+export function shouldShowBackupReminder({
+  hasUserData = false,
+  lastBackupIso = '',
+  firstDataIso = '',
+  dismissedAtIso = '',
+  nowMs = Date.now()
+} = {}) {
+  if (!hasUserData) return false;
+  const DAY_MS = 24 * 60 * 60 * 1000;
+
+  if (dismissedAtIso) {
+    const disMs = Date.parse(dismissedAtIso);
+    if (Number.isFinite(disMs) && (nowMs - disMs) < 7 * DAY_MS) {
+      return false;
+    }
+  }
+
+  if (lastBackupIso) {
+    const lastMs = Date.parse(lastBackupIso);
+    if (Number.isFinite(lastMs)) {
+      return (nowMs - lastMs) > 30 * DAY_MS;
+    }
+  }
+
+  if (firstDataIso) {
+    const firstMs = Date.parse(firstDataIso);
+    if (Number.isFinite(firstMs)) {
+      return (nowMs - firstMs) > 7 * DAY_MS;
+    }
+  }
+
+  return false;
 }
