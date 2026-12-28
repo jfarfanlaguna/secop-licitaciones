@@ -20,15 +20,15 @@ import {
   hasAcceptedPolicyVersion,
   recordPolicyConsent,
   shouldShowBackupReminder
-} from '../js/security.js?v=19';
+} from '../js/security.js?v=20';
 
 import {
   mergeTrackedRecord,
   buildSecopIIListUrl,
   buildSecopIListUrl
-} from '../js/secop-api.js?v=19';
+} from '../js/secop-api.js?v=20';
 
-import { DEFAULT_SITE_CONFIG } from '../js/site-config.js?v=19';
+import { DEFAULT_SITE_CONFIG } from '../js/site-config.js?v=20';
 
 let passed = 0;
 let failed = 0;
@@ -253,20 +253,22 @@ test('shouldShowBackupReminder dispara solo tras >30d sin respaldo o >7d inicial
   assert.equal(shouldShowBackupReminder({ hasUserData: true, lastBackupIso: new Date(now - 40 * DAY).toISOString(), dismissedAtIso: new Date(now - 2 * DAY).toISOString(), nowMs: now }), false);
 });
 
-/* 15. Textos legales Colombia */
-test('DEFAULT_SITE_CONFIG incluye marco legal Colombia (Ley 1581, Ley 1480, datos.gov.co, sic.gov.co) sin placeholders', () => {
+/* 15. Textos legales Colombia y marca LiciDesk */
+test('DEFAULT_SITE_CONFIG valida marca LiciDesk y marco legal Colombia (Ley 1581, Ley 1480, datos.gov.co, sic.gov.co) sin placeholders', () => {
+  assert.equal(DEFAULT_SITE_CONFIG.brandName, 'LiciDesk');
   const priv = DEFAULT_SITE_CONFIG.privacyPolicy;
   const terms = DEFAULT_SITE_CONFIG.termsConditions;
   const cookies = DEFAULT_SITE_CONFIG.cookiesPolicy;
-  assert.ok(priv.includes('Ley 1581 de 2012'), 'Privacidad debe citar Ley 1581 de 2012');
+  assert.ok(priv.includes('LiciDesk') && priv.includes('Ley 1581 de 2012'), 'Privacidad debe citar LiciDesk y Ley 1581 de 2012');
   assert.ok(priv.includes('https://www.sic.gov.co'), 'Privacidad debe incluir enlace a SIC');
   assert.ok(priv.includes(`v${POLICY_VERSION}`), 'Privacidad debe incluir versión de política');
-  assert.ok(terms.includes('Ley 1480 de 2011'), 'Términos debe citar Ley 1480 de 2011');
+  assert.ok(terms.includes('LiciDesk') && terms.includes('Ley 1480 de 2011'), 'Términos debe citar LiciDesk y Ley 1480 de 2011');
   assert.ok(terms.includes('Ley 527 de 1999'), 'Términos debe citar Ley 527 de 1999');
   assert.ok(terms.includes('https://www.datos.gov.co'), 'Términos debe citar datos.gov.co');
   assert.ok(terms.includes('https://www.sic.gov.co'), 'Términos debe citar sic.gov.co');
-  assert.ok(cookies.includes('localStorage') && cookies.includes('IndexedDB'), 'Cookies debe documentar localStorage e IndexedDB');
-  for (const txt of [priv, terms, cookies, DEFAULT_SITE_CONFIG.aboutText]) {
+  assert.ok(cookies.includes('LiciDesk') && cookies.includes('localStorage') && cookies.includes('IndexedDB'), 'Cookies debe documentar LiciDesk, localStorage e IndexedDB');
+  for (const txt of [priv, terms, cookies, DEFAULT_SITE_CONFIG.aboutText, DEFAULT_SITE_CONFIG.heroTitle]) {
+    assert.ok(!/SECOP Licitaciones/i.test(txt), `No debe quedar la marca anterior en: ${txt.slice(0, 60)}`);
     assert.ok(!/\[(?:completar|placeholder|todo|insertar)[^\]]*\]/i.test(txt), `No debe contener placeholders con corchetes: ${txt.slice(0, 60)}`);
   }
 });

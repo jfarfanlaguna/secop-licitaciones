@@ -148,9 +148,9 @@ export const DEFAULT_PRESETS = [
 ];
 
 export const VIEW_TITLES = {
-  todos: 'Contratos | SECOP Licitaciones',
-  perfiles: 'Perfiles | SECOP Licitaciones',
-  seguimientos: 'Mis seguimientos | SECOP Licitaciones',
-  papelera: 'Papelera | SECOP Licitaciones',
-  ajustes: 'Mi cuenta | SECOP Licitaciones'
+  todos: 'Contratos | LiciDesk',
+  perfiles: 'Perfiles | LiciDesk',
+  seguimientos: 'Mis seguimientos | LiciDesk',
+  papelera: 'Papelera | LiciDesk',
+  ajustes: 'Mi cuenta | LiciDesk'
 };

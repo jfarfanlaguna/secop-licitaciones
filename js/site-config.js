@@ -7,19 +7,19 @@
      (excepción dinámica documentada: transform / --mx / --my según puntero)
    ========================================================================== */
 
-import { el, formatCop, EMAIL_REGEX, POLICY_VERSION } from './security.js?v=19';
+import { el, formatCop, EMAIL_REGEX, POLICY_VERSION } from './security.js?v=20';
 
 export const DEFAULT_SITE_CONFIG = Object.freeze({
-  brandName: 'SECOP Licitaciones',
-  heroTitle: 'Licitaciones públicas de Colombia, listas para ganar',
+  brandName: 'LiciDesk',
+  heroTitle: 'Licitaciones de Colombia, *bajo control*',
   heroSubtitle:
-    'Busca procesos al instante, activa perfiles a tu medida y lleva el seguimiento de cada oferta en un solo lugar.',
+    'Búsqueda y seguimiento en SECOP 1 y 2 para PYMEs, consultores y personas naturales.',
   monthlyPrice: 9900,
   annualMonthsCharged: 10,
   contactEmail: 'lakendew@gmail.com',
-  aboutTitle: 'Sobre nosotros',
+  aboutTitle: 'Sobre LiciDesk',
   aboutText:
-    'Ayudamos a empresas, consultores y contratistas en Colombia a monitorear y gestionar licitaciones de SECOP 1 y SECOP 2 de forma ágil, clara y segura.',
+    'LiciDesk ayuda a PYMEs, consultores y personas naturales en Colombia a buscar y gestionar licitaciones de SECOP 1 y SECOP 2 de forma ágil, clara y segura.',
   stat1Value: 'SECOP 1 + 2',
   stat1Label: 'Portales oficiales unificados',
   stat2Value: '50 / pág.',
@@ -33,7 +33,7 @@ export const DEFAULT_SITE_CONFIG = Object.freeze({
 Versión: v${POLICY_VERSION}
 
 1. Responsable del tratamiento y marco legal
-SECOP Licitaciones actúa como responsable del tratamiento de los datos personales recolectados a través de esta plataforma, en cumplimiento de la Ley 1581 de 2012, el Decreto 1377 de 2013 y el Decreto 1074 de 2015 de la República de Colombia. La identificación del titular del servicio y el canal oficial de atención se encuentran publicados en la sección "Sobre nosotros" y en el correo de contacto configurado en la plataforma.
+LiciDesk actúa como responsable del tratamiento de los datos personales recolectados a través de esta plataforma, en cumplimiento de la Ley 1581 de 2012, el Decreto 1377 de 2013 y el Decreto 1074 de 2015 de la República de Colombia. La identificación del titular del servicio y el canal oficial de atención se encuentran publicados en la sección "Sobre LiciDesk" y en el correo de contacto configurado en la plataforma.
 
 2. Datos recolectados (sin datos sensibles)
 Al iniciar sesión mediante Google, la plataforma recibe únicamente el identificador técnico de cuenta y el nombre visible asociado a tu perfil de Google. Adicionalmente, almacena de forma privada y aislada los perfiles de búsqueda, procesos en seguimiento, notas, recordatorios, listas de chequeo y papelera que tú mismo registres. La plataforma no solicita ni trata datos sensibles (salud, biometría, orientación política o religiosa) ni datos de menores de edad.
@@ -61,10 +61,10 @@ Si consideras que tus derechos de protección de datos personales no han sido at
 Versión: v${POLICY_VERSION}
 
 1. Aceptación electrónica y marco normativo
-Al ingresar y utilizar SECOP Licitaciones aceptas estos Términos y Condiciones con plena validez jurídica conforme a la Ley 527 de 1999 (comercio electrónico y mensajes de datos), la Ley 1480 de 2011 (Estatuto del Consumidor), la Ley 1712 de 2014 (transparencia y acceso a la información pública), la Ley 23 de 1982 (derechos de autor) y la Ley 1273 de 2009 (protección de la información y de los datos).
+Al ingresar y utilizar LiciDesk aceptas estos Términos y Condiciones con plena validez jurídica conforme a la Ley 527 de 1999 (comercio electrónico y mensajes de datos), la Ley 1480 de 2011 (Estatuto del Consumidor), la Ley 1712 de 2014 (transparencia y acceso a la información pública), la Ley 23 de 1982 (derechos de autor) y la Ley 1273 de 2009 (protección de la información y de los datos).
 
 2. Plataforma independiente (sin afiliación estatal) y atribución de datos
-SECOP Licitaciones es una plataforma privada e independiente; NO está afiliada, patrocinada ni avalada por Colombia Compra Eficiente, SECOP ni ninguna entidad estatal de Colombia. La información de procesos contractuales se consulta directamente desde el portal oficial de Datos Abiertos de Colombia (https://www.datos.gov.co — SECOP 1 y SECOP 2). Todas las marcas, siglas y nombres de entidades públicas pertenecen a sus respectivos titulares.
+LiciDesk es una plataforma privada e independiente; NO está afiliada, patrocinada ni avalada por Colombia Compra Eficiente, SECOP ni ninguna entidad estatal de Colombia. La información de procesos contractuales se consulta directamente desde el portal oficial de Datos Abiertos de Colombia (https://www.datos.gov.co — SECOP 1 y SECOP 2). Todas las marcas, siglas y nombres de entidades públicas pertenecen a sus respectivos titulares.
 
 3. Alcance informativo y responsabilidad sobre plazos
 Esta plataforma es una herramienta de apoyo para consulta y organización sujeta a la disponibilidad, integridad y eventuales demoras de actualización de https://www.datos.gov.co. Es responsabilidad exclusiva del usuario verificar pliegos definitivos, adendas, cronogramas, cierres y requisitos habilitantes directamente en el portal oficial de SECOP antes de preparar o radicar cualquier oferta.
@@ -73,7 +73,7 @@ Esta plataforma es una herramienta de apoyo para consulta y organización sujeta
 El servicio está dirigido exclusivamente a personas naturales mayores de 18 años o personas jurídicas con capacidad legal en Colombia. El acceso mediante cuenta de Google es personal, intransferible y opera bajo control de sesión única por dispositivo.
 
 5. Uso aceptable, seguridad y propiedad intelectual
-Todos los derechos sobre el diseño, interfaz, código fuente y estructura de SECOP Licitaciones están reservados (Ley 23 de 1982). Conforme a la Ley 1273 de 2009, queda prohibido el scraping abusivo, la ingeniería inversa con fines maliciosos, el uso automatizado no autorizado, la suplantación o cualquier intento de vulnerar la seguridad o acceder a datos de otros usuarios.
+Todos los derechos sobre el diseño, interfaz, código fuente y estructura de LiciDesk están reservados (Ley 23 de 1982). Conforme a la Ley 1273 de 2009, queda prohibido el scraping abusivo, la ingeniería inversa con fines maliciosos, el uso automatizado no autorizado, la suplantación o cualquier intento de vulnerar la seguridad o acceder a datos de otros usuarios.
 
 6. Condiciones comerciales, cancelación, retracto y reversión del pago
 Actualmente la plataforma se encuentra en fase de acceso sin cobros activos. Cuando se habiliten planes de suscripción pagos, los precios se informarán siempre en pesos colombianos (COP) indicando los impuestos aplicables y su periodicidad (mensual o anual), sin cláusulas de permanencia mínima y con cancelación disponible en cualquier momento para el siguiente periodo. De conformidad con los artículos 47, 50 y 51 de la Ley 1480 de 2011 y el Decreto 587 de 2016, los consumidores contarán con derecho de retracto dentro de los cinco (5) días hábiles siguientes a la compra (sujeto a las excepciones legales aplicables) y con el procedimiento de reversión del pago electrónico cuando proceda.
@@ -86,7 +86,7 @@ Para soporte, peticiones, quejas o reclamos (PQR), comunícate a través del cor
 Versión: v${POLICY_VERSION}
 
 1. Almacenamiento técnico estrictamente necesario
-SECOP Licitaciones utiliza únicamente mecanismos técnicos esenciales del navegador para funcionar de manera segura y rápida:
+LiciDesk utiliza únicamente mecanismos técnicos esenciales del navegador para funcionar de manera segura y rápida:
 - localStorage: guarda preferencias de interfaz (tema visual y vista Tabla o Tarjetas), registro de aceptación de políticas vigentes, fecha del último respaldo JSON exportado, caché breve de textos de portada e indicadores técnicos de sesión única por dispositivo.
 - IndexedDB y almacenamiento técnico de Firebase: mantiene la sesión autenticada con Google (Firebase Authentication), la caché offline de tus registros en Cloud Firestore y la caché temporal de consultas públicas a Datos Abiertos (con expiración y revalidación en segundo plano).
 
@@ -145,6 +145,36 @@ export function setCurrentAdminEmails(emails) {
   if (input) input.value = currentAdminEmails.join(', ');
 }
 
+function renderEditorialHeroTitle(node, rawText) {
+  if (!node) return;
+  const text = String(rawText == null ? '' : rawText).trim();
+  node.textContent = '';
+  if (!text) return;
+
+  if (/\*[^*]+\*/.test(text)) {
+    const parts = text.split(/(\*[^*]+\*)/g);
+    parts.forEach(part => {
+      if (!part) return;
+      if (part.startsWith('*') && part.endsWith('*') && part.length > 2) {
+        node.appendChild(el('em', { text: part.slice(1, -1) }));
+      } else {
+        node.appendChild(document.createTextNode(part));
+      }
+    });
+    return;
+  }
+
+  const words = text.split(/\s+/);
+  if (words.length >= 4) {
+    const lead = words.slice(0, -2).join(' ') + ' ';
+    const accent = words.slice(-2).join(' ');
+    node.appendChild(document.createTextNode(lead));
+    node.appendChild(el('em', { text: accent }));
+  } else {
+    node.textContent = text;
+  }
+}
+
 export function applySiteConfigToDOM(cfg = currentConfig) {
   const setText = (id, text) => {
     const node = document.getElementById(id);
@@ -154,7 +184,7 @@ export function applySiteConfigToDOM(cfg = currentConfig) {
   setText('landingBrandName', cfg.brandName);
   setText('landingFooterBrand', cfg.brandName);
   setText('appFooterBrand', cfg.brandName);
-  setText('landingHeroTitle', cfg.heroTitle);
+  renderEditorialHeroTitle(document.getElementById('landingHeroTitle'), cfg.heroTitle);
   setText('landingHeroSubtitle', cfg.heroSubtitle);
 
   setText('stat1Value', cfg.stat1Value);
@@ -260,6 +290,7 @@ export function openLegalModal(type) {
   if (!dialog || !titleEl || !bodyEl) return;
 
   const map = {
+    about: { title: currentConfig.aboutTitle || 'Sobre LiciDesk', text: currentConfig.aboutText },
     privacy: { title: 'Política de privacidad', text: currentConfig.privacyPolicy },
     terms: { title: 'Términos y condiciones', text: currentConfig.termsConditions },
     cookies: { title: 'Política de cookies', text: currentConfig.cookiesPolicy }
@@ -275,6 +306,19 @@ export function openLegalModal(type) {
     if (!trimmed) return;
     frag.appendChild(el('p', { className: 'legal-paragraph', text: trimmed }));
   });
+  if (type === 'about') {
+    const candidateEmail = String(currentConfig.contactEmail || '').trim();
+    const safeEmail = EMAIL_REGEX.test(candidateEmail) ? candidateEmail : DEFAULT_SITE_CONFIG.contactEmail;
+    frag.appendChild(
+      el('div', { className: 'legal-official-links' },
+        el('a', {
+          href: `mailto:${safeEmail}?subject=${encodeURIComponent(`Contacto — ${currentConfig.brandName || 'LiciDesk'}`)}`,
+          className: 'btn btn-sm btn-outline-green',
+          text: `Contacto: ${safeEmail}`
+        })
+      )
+    );
+  }
   if (type === 'privacy' || type === 'terms') {
     frag.appendChild(
       el('div', { className: 'legal-official-links' },

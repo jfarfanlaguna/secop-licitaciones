@@ -1,66 +1,80 @@
 /* ==========================================================================
-   SECOP Licitaciones — Paleta Verde Salvia Neutro & UX SaaS Profesional
-   Optimizado para escritorio, tablet y celular (WCAG 2.2 AA · cero CLS)
+   LiciDesk — Paleta 3 Colores (Blanco/Grises · Azul Marino #0F2942 · Terracota #C2410C)
+   Tipografía Editorial + Funcional · WCAG 2.1 AA · cero dependencias externas
    ========================================================================== */
 
 :root {
   color-scheme: light;
 
-  /* Paleta Verde Salvia Neutro */
-  --sage-50: #f6f8f7;
-  --sage-100: #ebf1ed;
-  --sage-200: #d8e3dc;
-  --sage-300: #bfd0c5;
-  --sage-400: #8fa999;
-  --sage-500: #5c806c;
-  --sage-600: #496b58;
-  --sage-700: #395747;
-  --sage-800: #294034;
-  --sage-900: #1d2d25;
+  /* Tipografía editorial + funcional (fuentes de sistema, 0 CDN externos) */
+  --font-display: "Iowan Old Style", "Palatino Linotype", "Book Antiqua", Georgia, serif;
+  --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
 
-  /* Tokens semánticos */
-  --brand-header-bg: #dce6df;
-  --brand-header-border: #c3d2c8;
-  --brand-header-ink: #1e2d25;
-  --brand-pill-bg: #e4ede7;
-  --brand-pill-hover: #d5e2da;
-  --brand-tint: #f1f5f2;
-  --brand-tint-strong: #e4ede7;
-  --brand-accent: #3d614d;
-  --brand-accent-hover: #2d4939;
-  --brand-btn-bg: #4b6e5a;
-  --brand-btn-hover: #3c5b49;
-  --brand-btn-ink: #ffffff;
+  /* Paleta canónica LiciDesk */
+  --bg: #FFFFFF;
+  --bg-alt: #F4F6F9;
+  --ink: #0F2942;
+  --ink-muted: #475569;
+  --navy: #0F2942;
+  --navy-hover: #163A5C;
+  --accent: #C2410C;
+  --accent-hover: #9A3412;
 
-  /* Portales */
-  --portal-s2-bg: #4b6e5a;
-  --portal-s2-ink: #ffffff;
-  --portal-s1-bg: #dce4d2;
-  --portal-s1-ink: #2c3a21;
+  /* Escala neutra y de marca mapeada para toda la app */
+  --sage-50: #F8FAFC;
+  --sage-100: #F4F6F9;
+  --sage-200: #E2E8F0;
+  --sage-300: #CBD5E1;
+  --sage-400: #94A3B8;
+  --sage-500: #C2410C;
+  --sage-600: #163A5C;
+  --sage-700: #0F2942;
+  --sage-800: #0F2942;
+  --sage-900: #0F2942;
+
+  /* Tokens semánticos de marca */
+  --brand-header-bg: #0F2942;
+  --brand-header-border: #0B1F33;
+  --brand-header-ink: #FFFFFF;
+  --brand-pill-bg: #F4F6F9;
+  --brand-pill-hover: #E2E8F0;
+  --brand-tint: #F4F6F9;
+  --brand-tint-strong: #E9EEF5;
+  --brand-accent: #C2410C;
+  --brand-accent-hover: #9A3412;
+  --brand-btn-bg: #C2410C;
+  --brand-btn-hover: #9A3412;
+  --brand-btn-ink: #FFFFFF;
+
+  /* Portales oficiales (SECOP 1 y SECOP 2) */
+  --portal-s2-bg: #0F2942;
+  --portal-s2-ink: #FFFFFF;
+  --portal-s1-bg: #E9EEF5;
+  --portal-s1-ink: #0F2942;
 
   /* Superficies y tipografía */
-  --bg-page: #f5f7f6;
-  --surface: #ffffff;
-  --surface-subtle: #f9fbfa;
-  --border: #e0e6e2;
-  --border-strong: #c5d0c9;
-  --text-main: #202b25;
-  --text-secondary: #43524a;
-  --text-muted: #5a6961;
+  --bg-page: #F4F6F9;
+  --surface: #FFFFFF;
+  --surface-subtle: #F8FAFC;
+  --border: #E2E8F0;
+  --border-strong: #CBD5E1;
+  --text-main: #0F2942;
+  --text-secondary: #334155;
+  --text-muted: #475569;
 
-  /* Estados semánticos */
-  --status-open-bg: #e7f1eb;
-  --status-open-ink: #234c35;
-  --status-eval-bg: #f6efe0;
-  --status-eval-ink: #724f16;
-  --status-closed-bg: #eff2f0;
-  --status-closed-ink: #4a5850;
-  --danger-bg: #fae8e8;
-  --danger-ink: #992626;
-  --danger-solid: #b84444;
-  --amber-bg: #f6efe0;
-  --amber-ink: #724f16;
-  --amber-border: #e3cfa3;
+  /* Estados semánticos (>= 4.5:1 WCAG AA) */
+  --status-open-bg: #E8F5EE;
+  --status-open-ink: #165B33;
+  --status-eval-bg: #FEF3C7;
+  --status-eval-ink: #78350F;
+  --status-closed-bg: #F1F5F9;
+  --status-closed-ink: #334155;
+  --danger-bg: #FEE2E2;
+  --danger-ink: #991B1B;
+  --danger-solid: #B91C1C;
+  --amber-bg: #FEF3C7;
+  --amber-ink: #78350F;
+  --amber-border: #FCD34D;
 
   /* Geometría */
   --topbar-h: 56px;
@@ -69,16 +83,13 @@
   --radius-md: 10px;
   --radius-lg: 14px;
   --radius-pill: 999px;
-  --shadow-xs: 0 1px 2px rgba(29, 45, 37, 0.04);
-  --shadow-sm: 0 2px 8px rgba(29, 45, 37, 0.05);
-  --shadow-md: 0 8px 24px rgba(29, 45, 37, 0.09);
-  --shadow-lg: 0 20px 44px rgba(29, 45, 37, 0.16);
+  --shadow-xs: 0 1px 2px rgba(15, 41, 66, 0.05);
+  --shadow-sm: 0 2px 8px rgba(15, 41, 66, 0.06);
+  --shadow-md: 0 8px 24px rgba(15, 41, 66, 0.1);
+  --shadow-lg: 0 20px 44px rgba(15, 41, 66, 0.18);
 }
 
-/* Tema alternativo corporativo (opt-in vía <html data-theme="corporate">)
-   Paleta: #AB2917, #FF4310, #000000, #222222, #ACACAC.
-   Los tokens semánticos (--status-*, --danger-*, --amber-*) se conservan
-   reservados para estados de proceso y alertas sin conflicto visual. */
+/* Tema alternativo corporativo (opt-in vía <html data-theme="corporate">) */
 [data-theme="corporate"] {
   --sage-50: #fafafa;
   --sage-100: #f2f2f2;
@@ -117,11 +128,6 @@
   --text-main: #000000;
   --text-secondary: #222222;
   --text-muted: #595959;
-
-  --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.05);
-  --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.07);
-  --shadow-md: 0 8px 24px rgba(0, 0, 0, 0.11);
-  --shadow-lg: 0 20px 44px rgba(0, 0, 0, 0.18);
 }
 
 [hidden] {
@@ -133,7 +139,7 @@
 }
 
 html {
-  font-size: 14px;
+  font-size: 16px;
   -webkit-text-size-adjust: 100%;
 }
 
@@ -161,6 +167,7 @@ html {
   stroke-linejoin: round;
   flex-shrink: 0;
   vertical-align: -0.15em;
+  transition: opacity 150ms ease, transform 150ms ease;
 }
 
 .auth-boot-loader {
@@ -170,7 +177,7 @@ html {
   justify-content: center;
   flex-direction: column;
   gap: 12px;
-  color: var(--sage-800);
+  color: var(--navy);
   font-weight: 600;
   background: var(--bg-page);
 }
@@ -186,7 +193,7 @@ html[data-auth-pending="true"] #authBootLoader {
 
 .sub-gate-banner {
   background: var(--surface);
-  border: 1.5px solid var(--sage-400);
+  border: 1.5px solid var(--border-strong);
   border-radius: var(--radius-lg);
   padding: 28px 24px;
   margin: 24px auto;
@@ -201,12 +208,12 @@ html[data-auth-pending="true"] #authBootLoader {
 
 .admin-errors-banner {
   background: var(--danger-bg);
-  border: 1px solid #e8bcbc;
+  border: 1px solid #f5bcbc;
   color: var(--danger-ink);
   border-radius: var(--radius-md);
   padding: 12px 14px;
   margin-bottom: 14px;
-  font-size: 0.84rem;
+  font-size: 0.875rem;
 }
 
 .admin-errors-banner ul {
@@ -222,9 +229,9 @@ body {
   margin: 0;
   background-color: var(--bg-page);
   color: var(--text-main);
-  font-family: "Inter", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-  font-size: 0.9rem;
-  line-height: 1.48;
+  font-family: var(--font-sans);
+  font-size: 0.875rem;
+  line-height: 1.5;
   min-height: 100dvh;
   overflow-x: hidden;
   accent-color: var(--brand-btn-bg);
@@ -246,7 +253,7 @@ button, input, select, textarea {
 }
 
 :focus-visible {
-  outline: 2.5px solid var(--brand-btn-bg);
+  outline: 2.5px solid var(--accent);
   outline-offset: 2px;
 }
 
@@ -4053,7 +4060,7 @@ dialog.dialog-wide {
   padding: 24px;
   background: var(--bg-page);
   color: var(--text-main);
-  font-family: 'Inter', system-ui, -apple-system, sans-serif;
+  font-family: var(--font-sans);
 }
 
 .error-page-card {
@@ -4069,8 +4076,9 @@ dialog.dialog-wide {
 
 .error-page-title {
   margin: 14px 0 10px;
-  font-size: 1.5rem;
-  color: var(--sage-900);
+  font-family: var(--font-display);
+  font-size: 1.65rem;
+  color: var(--ink);
 }
 
 .error-page-desc {
@@ -4078,4 +4086,440 @@ dialog.dialog-wide {
   color: var(--text-secondary);
   line-height: 1.55;
 }
+
+/* ==========================================================================
+   LICIDESK — ESCALA TIPOGRÁFICA EDITORIAL + FUNCIONAL & PORTADA MINIMALISTA
+   ========================================================================== */
+.page-header h2 {
+  font-family: var(--font-display);
+  font-size: 1.35rem;
+  line-height: 1.2;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.box-card-title,
+.dialog-head h1,
+.detail-section-head h2 {
+  font-family: var(--font-sans);
+  font-size: 1.08rem;
+  font-weight: 600;
+}
+
+.col-num,
+.amount-val,
+.pricing-figure strong,
+.kpi-pill strong,
+.preview-card-meta {
+  font-variant-numeric: tabular-nums;
+}
+
+.strip-label,
+.preview-kicker,
+.landing-kicker {
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+/* Navbar minimalista sobre Azul Marino #0F2942 */
+.landing-view {
+  font-size: 1rem;
+  line-height: 1.55;
+  background: var(--bg);
+}
+
+.landing-header {
+  background: var(--navy);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+  backdrop-filter: none;
+}
+
+.landing-header .landing-brand {
+  color: #FFFFFF;
+  font-family: var(--font-display);
+  font-size: 1.35rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.landing-header .brand-icon {
+  background: rgba(255, 255, 255, 0.1);
+  border-color: rgba(255, 255, 255, 0.24);
+  color: #FFFFFF;
+}
+
+.landing-header .landing-links a {
+  color: #E2E8F0;
+  font-size: 0.94rem;
+  font-weight: 500;
+}
+
+.landing-header .landing-links a:hover {
+  color: #FFFFFF;
+}
+
+/* Botón outline blanco en header sobre #0F2942 (contraste >= 13:1) */
+.btn-outline-light {
+  background: transparent;
+  border: 1.5px solid rgba(255, 255, 255, 0.72);
+  color: #FFFFFF;
+  font-weight: 600;
+}
+
+.btn-outline-light:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.12);
+  border-color: #FFFFFF;
+  color: #FFFFFF;
+}
+
+.btn-outline-light:focus-visible {
+  outline: 2.5px solid #FFFFFF;
+  outline-offset: 2px;
+}
+
+/* Banda 1 — Hero Editorial Azul Marino (#0F2942) */
+.landing-hero {
+  background: var(--navy);
+  color: #FFFFFF;
+  padding: clamp(44px, 6.5vw, 84px) 0 clamp(44px, 6vw, 76px);
+}
+
+.landing-hero .hero-grid {
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+  gap: clamp(28px, 4.5vw, 56px);
+  align-items: center;
+}
+
+.landing-hero .hero-copy h1 {
+  font-family: var(--font-display);
+  font-size: clamp(2.35rem, 5vw, 4.1rem);
+  line-height: 1.05;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  color: #FFFFFF;
+  margin: 0 0 18px;
+  animation: editorialReveal 480ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.landing-hero .hero-copy h1 em {
+  font-style: italic;
+  font-weight: 400;
+  color: #FFFFFF;
+}
+
+.landing-hero .hero-subtitle {
+  margin: 0 0 28px;
+  font-family: var(--font-sans);
+  font-size: 1.0625rem;
+  line-height: 1.55;
+  color: #E2E8F0;
+  max-width: 500px;
+}
+
+.landing-hero .hero-cta-row {
+  margin-bottom: 14px;
+}
+
+.landing-hero #btnLandingHeroLogin {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #FFFFFF;
+  min-height: 48px;
+  padding: 13px 26px;
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.landing-hero #btnLandingHeroLogin:hover:not(:disabled) {
+  background: var(--accent-hover);
+  border-color: var(--accent-hover);
+}
+
+.landing-hero #btnLandingHeroLogin:focus-visible {
+  outline: 2.5px solid #FFFFFF;
+  outline-offset: 3px;
+}
+
+.landing-hero .hero-trust-note {
+  color: #CBD5E1;
+  font-size: 0.875rem;
+}
+
+/* Tarjeta única minimalista de Vista Previa en Hero */
+.hero-preview-card {
+  background: #FFFFFF;
+  color: var(--ink);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: var(--radius-lg);
+  padding: 22px 24px;
+  box-shadow: 0 20px 44px rgba(5, 16, 28, 0.32);
+}
+
+.preview-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-bottom: 12px;
+  margin-bottom: 14px;
+  border-bottom: 1px solid var(--border);
+}
+
+.preview-kicker {
+  color: var(--ink-muted);
+}
+
+.preview-portal-pill {
+  font-size: 0.75rem;
+  font-weight: 700;
+  padding: 3px 10px;
+  border-radius: var(--radius-pill);
+  background: var(--navy);
+  color: #FFFFFF;
+}
+
+.preview-card-entity {
+  margin: 0 0 4px;
+  font-family: var(--font-sans);
+  font-size: 1.05rem;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.preview-card-obj {
+  margin: 0 0 16px;
+  font-size: 0.9rem;
+  color: var(--ink-muted);
+  line-height: 1.45;
+}
+
+.preview-stage-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 14px;
+  flex-wrap: wrap;
+}
+
+.preview-stage-badge {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  padding: 4px 12px;
+  border-radius: var(--radius-pill);
+  background: var(--bg-alt);
+  color: var(--navy);
+  border: 1px solid var(--border);
+}
+
+.preview-card-meta {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--ink-muted);
+}
+
+.preview-progress-wrap {
+  margin-bottom: 14px;
+}
+
+.preview-progress-head {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.8125rem;
+  color: var(--ink);
+  font-weight: 600;
+  margin-bottom: 6px;
+}
+
+.preview-progress-track {
+  height: 7px;
+  border-radius: var(--radius-pill);
+  background: var(--bg-alt);
+  overflow: hidden;
+}
+
+.preview-progress-fill {
+  width: 66.6%;
+  height: 100%;
+  border-radius: var(--radius-pill);
+  background: var(--accent);
+}
+
+.preview-card-foot {
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+  font-size: 0.8125rem;
+  color: var(--ink-muted);
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+/* Banda 2 — Qué hace (#FFFFFF, mucho aire, 3 líneas sin cajas) */
+.landing-what-band {
+  background: var(--bg);
+  padding: clamp(52px, 7vw, 88px) 0;
+}
+
+.landing-editorial-h2 {
+  margin: 0 0 36px;
+  font-family: var(--font-display);
+  font-size: clamp(1.6rem, 3vw, 2.35rem);
+  line-height: 1.12;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  color: var(--ink);
+  text-align: center;
+}
+
+.landing-editorial-h2 em {
+  font-style: italic;
+  font-weight: 400;
+  color: var(--accent);
+}
+
+.landing-pillars-row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 28px;
+  max-width: 920px;
+  margin: 0 auto;
+  list-style: none;
+  padding: 0;
+}
+
+.landing-pillars-row li {
+  padding-top: 16px;
+  border-top: 2px solid var(--border);
+  font-size: 1rem;
+  line-height: 1.5;
+  color: var(--ink-muted);
+}
+
+.landing-pillars-row li strong {
+  display: block;
+  font-size: 1.08rem;
+  font-weight: 700;
+  color: var(--ink);
+  margin-bottom: 4px;
+}
+
+/* Banda 3 — Planes (#F4F6F9) + Footer */
+.landing-pricing-band {
+  background: var(--bg-alt);
+  border-top: 1px solid var(--border);
+  padding: clamp(48px, 6vw, 76px) 0;
+}
+
+.pricing-phase-note {
+  text-align: center;
+  margin: 0 auto 24px;
+  max-width: 560px;
+  font-size: 0.94rem;
+  color: var(--ink-muted);
+}
+
+.landing-footer {
+  background: var(--navy);
+  color: #E2E8F0;
+  padding: 28px 0;
+}
+
+.landing-footer .footer-rights {
+  color: #CBD5E1;
+}
+
+.landing-footer .footer-link-btn {
+  color: #E2E8F0;
+}
+
+/* Micro-interacciones ligeras (respetan prefers-reduced-motion) */
+@keyframes editorialReveal {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+    clip-path: inset(0 0 100% 0);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+    clip-path: inset(0 0 0 0);
+  }
+}
+
+@keyframes pulseConfirm {
+  0% { transform: scale(1); }
+  45% { transform: scale(1.06); }
+  100% { transform: scale(1); }
+}
+
+@keyframes dialogStageIn {
+  from {
+    opacity: 0;
+    transform: scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.is-pulsing {
+  animation: pulseConfirm 210ms ease-out;
+}
+
+dialog[open] {
+  animation: dialogStageIn 180ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+dialog::backdrop {
+  background: rgba(15, 41, 66, 0.52);
+  backdrop-filter: blur(3px);
+}
+
+/* Transición suave en notas y checklist dentro de Seguimientos */
+.crm-bar,
+.checklist-strip,
+.crm-note-input {
+  transition: background-color 160ms ease, border-color 160ms ease, max-height 200ms ease, opacity 160ms ease;
+}
+
+@media (max-width: 960px) {
+  .landing-hero .hero-grid {
+    grid-template-columns: 1fr;
+  }
+  .landing-pillars-row {
+    grid-template-columns: 1fr;
+    gap: 18px;
+  }
+}
+
+/* Móvil: evitar auto-zoom Safari iOS (>= 16px) y áreas táctiles >= 44x44px (Fitts) */
+@media (max-width: 900px) {
+  input:not([type="checkbox"]):not([type="radio"]),
+  select,
+  textarea {
+    font-size: 1rem;
+  }
+  .btn,
+  .icon-action,
+  .page-btn,
+  .dialog-close-btn,
+  .quick-search-btn {
+    min-height: 44px;
+    min-width: 44px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .landing-hero .hero-copy h1,
+  dialog[open],
+  .is-pulsing {
+    animation: none !important;
+    clip-path: none !important;
+  }
+}
+
 

@@ -10,22 +10,22 @@ import {
   formatDateBogota,
   formatCop,
   formatCopCompact
-} from './security.js?v=19';
+} from './security.js?v=20';
 
 import {
   obtenerClaveUnica,
   extraerEnlace,
   clasificarEstado,
   calcularDiasHastaCierre
-} from './secop-api.js?v=19';
+} from './secop-api.js?v=20';
 
 import {
   DEFAULT_CHECKLIST,
   KANBAN_STAGES,
   portalLabel
-} from './catalogs.js?v=19';
+} from './catalogs.js?v=20';
 
-import { state } from './state.js?v=19';
+import { state } from './state.js?v=20';
 
 export function renderCardsDOM(lista, contenedorId, esVistaSeguimientos = false, actions = {}) {
   const contenedor = document.getElementById(contenedorId);

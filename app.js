@@ -21,7 +21,7 @@ import {
   BACKUP_FIRST_DATA_KEY,
   BACKUP_DISMISS_AT_KEY,
   shouldShowBackupReminder
-} from './js/security.js?v=19';
+} from './js/security.js?v=20';
 
 import {
   fetchContractsPage,
@@ -33,7 +33,7 @@ import {
   obtenerIdDetalle,
   extraerEnlace,
   clasificarEstado
-} from './js/secop-api.js?v=19';
+} from './js/secop-api.js?v=20';
 
 import {
   applySiteConfigToDOM,
@@ -50,16 +50,16 @@ import {
   resetAdminDirtyState,
   initLandingInteractions,
   getSiteConfig
-} from './js/site-config.js?v=19';
+} from './js/site-config.js?v=20';
 
 import {
   MUNICIPIOS_POR_DEPTO,
   DEFAULT_PRESETS,
   VIEW_TITLES,
   portalLabel
-} from './js/catalogs.js?v=19';
+} from './js/catalogs.js?v=20';
 
-import { state, resetStateOnSignOut } from './js/state.js?v=19';
+import { state, resetStateOnSignOut } from './js/state.js?v=20';
 
 import {
   syncScopeLayoutContainers,
@@ -70,7 +70,7 @@ import {
   getFilteredAndSorted,
   renderTableDOM,
   bindTableDelegation
-} from './js/render-table.js?v=19';
+} from './js/render-table.js?v=20';
 
 import {
   renderCardsDOM,
@@ -80,7 +80,7 @@ import {
   abrirAnalisisUbicacion,
   obtenerAlertasActivas,
   abrirModalNotificaciones
-} from './js/render-crm.js?v=19';
+} from './js/render-crm.js?v=20';
 
 import {
   construirActividadesWizard,
@@ -90,12 +90,12 @@ import {
   cerrarWizardPerfil,
   irPasoWizard,
   readWizardProfileDraft
-} from './js/wizard.js?v=19';
+} from './js/wizard.js?v=20';
 
 import {
   exportarRespaldoJSON,
   importarRespaldoJSON
-} from './js/backup.js?v=19';
+} from './js/backup.js?v=20';
 
 /* ==========================================================================
    ESTADO INTERNO DEL ORQUESTADOR
@@ -286,10 +286,18 @@ function setAuthGateVisibility(isSignedIn) {
 
   if (!isSignedIn) {
     const cfg = getSiteConfig();
-    document.title = `${cfg.brandName} — Monitor de Contratación Pública en Colombia`;
+    document.title = `${cfg.brandName || 'LiciDesk'} — Licitaciones de Colombia, bajo control`;
   } else {
-    document.title = VIEW_TITLES[state.vistaActual] || 'SECOP Licitaciones';
+    document.title = VIEW_TITLES[state.vistaActual] || 'LiciDesk';
   }
+}
+
+function pulseElement(node) {
+  if (!node || !node.classList) return;
+  node.classList.remove('is-pulsing');
+  void node.offsetWidth;
+  node.classList.add('is-pulsing');
+  setTimeout(() => node.classList.remove('is-pulsing'), 240);
 }
 
 function abrirAdminModal() {
@@ -690,7 +698,7 @@ function switchView(vista) {
     nav.setAttribute('aria-current', 'page');
   }
 
-  document.title = VIEW_TITLES[normalizedVista] || 'SECOP Licitaciones';
+  document.title = VIEW_TITLES[normalizedVista] || 'LiciDesk';
 
   if (normalizedVista === 'todos') {
     renderScopeResults('todos');
@@ -734,7 +742,7 @@ async function abrirDetalleContrato(itemOrRef, { standalone = false } = {}) {
   }
 
   try {
-    const mod = await import('./js/detail-modal.js?v=19');
+    const mod = await import('./js/detail-modal.js?v=20');
     detailModuleRef = mod;
     await mod.openContractDetail({
       portal,
@@ -1400,6 +1408,7 @@ async function toggleSeguimiento(item) {
       };
       state.guardadosMap[clave] = nuevo;
       await window.FirebaseBridge.saveTrackedProcess(uid, clave, nuevo);
+      pulseElement(document.activeElement);
       showToast('Agregado a Mis seguimientos.');
     }
     // El listener onSnapshot de Firestore refresca la tabla/vistas automáticamente (sin doble render)
@@ -1523,6 +1532,9 @@ function actualizarCRM(clave, campo, valor) {
 
 function toggleChecklistItem(clave, checkId, checked) {
   if (!state.guardadosMap[clave] || !state.authState.uid) return;
+  if (checked && document.activeElement) {
+    pulseElement(document.activeElement.closest('label') || document.activeElement);
+  }
   const prevChecklist = { ...(state.guardadosMap[clave]._checklist || {}) };
   const nextChecklist = { ...prevChecklist, [checkId]: checked };
   state.guardadosMap[clave]._checklist = nextChecklist;
@@ -1887,11 +1899,15 @@ function aplicarDatosUsuarioUI() {
 }
 
 function compartirProceso(item) {
+  const trigger = document.activeElement;
   const url = extraerEnlace(item);
   const texto = `[${item._portal || 'S2'}] ${item.referencia_del_proceso} | ${item.entidad}\nObjeto: ${item.nombre_del_procedimiento}\nCuantía: ${formatCop(item.precio_base)}\nEnlace: ${url}`;
   if (navigator.clipboard && navigator.clipboard.writeText) {
     navigator.clipboard.writeText(texto)
-      .then(() => showToast(`Resumen y enlace copiados (${item.referencia_del_proceso}).`))
+      .then(() => {
+        pulseElement(trigger);
+        showToast(`Resumen y enlace copiados (${item.referencia_del_proceso}).`);
+      })
       .catch(() => showToast('No se pudo copiar al portapapeles.', 'warn'));
   } else {
     showToast(`Referencia: ${item.referencia_del_proceso}`);
@@ -1910,7 +1926,7 @@ async function exportarCSVSeguro(origen) {
   }
 
   try {
-    const { exportarRegistrosCSV } = await import('./js/export-csv.js?v=19');
+    const { exportarRegistrosCSV } = await import('./js/export-csv.js?v=20');
     const count = exportarRegistrosCSV(fuente, origen);
     showToast(`Archivo CSV exportado (${count} registros).`);
   } catch (err) {

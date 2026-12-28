@@ -2,7 +2,7 @@
    js/state.js — Estado mutable compartido (Capa 0 · depende solo de catalogs.js)
    ========================================================================== */
 
-import { DEFAULT_PRESETS } from './catalogs.js?v=19';
+import { DEFAULT_PRESETS } from './catalogs.js?v=20';
 
 export const state = {
   guardadosMap: {},

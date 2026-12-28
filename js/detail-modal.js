@@ -12,7 +12,7 @@ import {
   validateExternalUrl,
   formatDateBogota,
   formatCop
-} from './security.js?v=19';
+} from './security.js?v=20';
 import {
   fetchContractDetail,
   extraerEnlace,
@@ -20,7 +20,7 @@ import {
   obtenerClaveUnica,
   obtenerIdDetalle,
   abortScope
-} from './secop-api.js?v=19';
+} from './secop-api.js?v=20';
 
 const EMPTY_VALUE = '';
 
@@ -981,7 +981,7 @@ export async function openContractDetail({
       subEl.textContent = `${safePortal === 'S1' ? 'SECOP 1' : 'SECOP 2'} · ${detail.normalized.entidad}`;
     }
     renderFullDetailContent(bodyEl, detail, actions);
-    document.title = `${detail.normalized.referencia_del_proceso || id} | SECOP Licitaciones`;
+    document.title = `${detail.normalized.referencia_del_proceso || id} | LiciDesk`;
   };
 
   const loadData = async (forceRefresh = false) => {
